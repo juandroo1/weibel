@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\FakeChatClient.cs;..\Shared\ActivityRecorder.cs;..\Shared\TestConfiguration.cs" LinkBase="Shared" />
+    <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Mocks\Weibel.Mocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <!-- Learning tests for the spike (task 1.1) run the spike's workflows unchanged. -->

@@ -13,4 +13,9 @@
     <EmbeddedResource Include="..\..\prompts\*.md" LogicalName="prompts/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- Without prompts/ (e.g. missing in a Docker build context) the build fails instead of the first agent run. -->
+  <Target Name="RequirePrompts" BeforeTargets="CoreCompile">
+    <Error Condition="'@(EmbeddedResource->WithMetadataValue('Extension', '.md'))' == ''" Text="Keine Instruktionen in prompts/*.md gefunden." />
+  </Target>
+
 </Project>

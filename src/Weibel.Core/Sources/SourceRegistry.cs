@@ -48,6 +48,9 @@ public sealed record RetrievedSource(
     string? Url,
     IReadOnlyList<string> Texts);
 
+/// <summary>The sources of a run and their coverage, for a checkpoint (AK-6.3).</summary>
+public sealed record SourceSnapshot(IReadOnlyList<RetrievedSource> Sources, Coverage? Coverage);
+
 /// <summary>
 /// The sources retrieved in one run (AK-2.2), filled from the results of the Parlament tools. A source counts only
 /// once its text was in a tool result: hits of search_debates (a section), get_document (the whole text) and the
@@ -118,6 +121,23 @@ public sealed class SourceRegistry
             coverage = coverage is null
                 ? reported
                 : new Coverage(Min(coverage.First, reported.First), Max(coverage.Last, reported.Last), coverage.Partial || reported.Partial);
+        }
+    }
+
+    public SourceSnapshot Snapshot() => new(All.ToList(), Coverage);
+
+    /// <summary>Adds the sources and coverage of a checkpoint, e.g. when a run continues in a new process.</summary>
+    public void Restore(SourceSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        foreach (var source in snapshot.Sources)
+        {
+            Add(source);
+        }
+
+        if (snapshot.Coverage is { } reported)
+        {
+            AddCoverage(reported);
         }
     }
 

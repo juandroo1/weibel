@@ -26,7 +26,7 @@ public class WeibelConfigurationTests
         Assert.Equal("claude-sonnet-5-5", config.Models.Research);
         Assert.Equal("claude-opus-5-5", config.Models.Judge);
         Assert.Equal(["claude-sonnet-5-5", "claude-opus-5-5"], config.Models.Distinct);
-        Assert.Equal(0.50m, config.Budget.MaxCostUsd);
+        Assert.Equal(1.50m, config.Budget.MaxCostUsd);
         Assert.Equal(40, config.Budget.MaxLlmCalls);
         Assert.Equal(3, config.Workflow.MaxRejections);
         Assert.Equal(10, config.Workflow.WalkMinutes);

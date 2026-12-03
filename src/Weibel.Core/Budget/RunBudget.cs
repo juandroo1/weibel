@@ -59,6 +59,28 @@ public sealed class RunBudget(BudgetOptions limits)
         }
     }
 
+    /// <summary>
+    /// Continues the run's usage from a checkpoint (AK-6.3): the budget applies to the whole run, also across
+    /// processes. Only for a fresh budget, before the first call.
+    /// </summary>
+    public void Restore(BudgetUsage usage)
+    {
+        ArgumentNullException.ThrowIfNull(usage);
+        lock (gate)
+        {
+            if (calls > 0)
+            {
+                throw new InvalidOperationException("Das Budget wurde in diesem Prozess schon verwendet.");
+            }
+
+            calls = usage.LlmCalls;
+            inputTokens = usage.InputTokens;
+            outputTokens = usage.OutputTokens;
+            cost = usage.CostUsd;
+            estimated = usage.CostEstimated;
+        }
+    }
+
     /// <summary>Books the usage of a finished call.</summary>
     /// <param name="costEstimated">True on the subscription backend: the cost is Claude Code's estimate.</param>
     public void Record(long input, long output, decimal callCost, bool costEstimated)

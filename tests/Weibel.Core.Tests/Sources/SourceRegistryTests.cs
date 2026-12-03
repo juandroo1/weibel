@@ -91,4 +91,22 @@ public class SourceRegistryTests
     {
         Assert.False(SourceId.TryParse(value, out _));
     }
+
+    [Fact]
+    public void A_snapshot_restores_sources_and_coverage_in_a_new_registry()
+    {
+        var registry = new SourceRegistry();
+        var id = new SourceId("transcript:1", "de");
+        registry.Add(new RetrievedSource(id, "transcript", null, "Roth David", "S", "NR", new DateOnly(2024, 2, 26), [], "https://x", ["Erster Text"]));
+        registry.Add(new RetrievedSource(id, "transcript", null, "Roth David", "S", "NR", new DateOnly(2024, 2, 26), [], "https://x", ["Zweiter Text"]));
+        registry.AddCoverage(new Coverage(new DateOnly(2019, 12, 2), new DateOnly(2026, 10, 2), false));
+
+        var restored = new SourceRegistry();
+        restored.Restore(registry.Snapshot());
+
+        Assert.True(restored.TryGet(id, out var source));
+        Assert.Equal(["Erster Text", "Zweiter Text"], source.Texts);
+        Assert.Equal(id, restored.Resolve("transcript:1"));
+        Assert.Equal(registry.Coverage, restored.Coverage);
+    }
 }

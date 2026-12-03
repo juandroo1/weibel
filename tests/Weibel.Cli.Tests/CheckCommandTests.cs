@@ -43,7 +43,7 @@ public class CheckCommandTests
         Assert.Equal("", error);
         var lines = Lines(output);
         Assert.Equal(6, lines.Length);
-        Assert.Equal("Konfiguration ok      Backend claude-code (Claude-Abo über die Claude-Code-CLI) · Budget 0.50 USD und 40 LLM-Aufrufe pro Lauf", lines[0]);
+        Assert.Equal("Konfiguration ok      Backend claude-code (Claude-Abo über die Claude-Code-CLI) · Budget 1.50 USD und 40 LLM-Aufrufe pro Lauf", lines[0]);
         Assert.Matches(@"^Parlament-RAG ok +frag-das-parlament 0\.1\.0 · Protokoll \S+ · 3 Tools · \d+ ms \(http://127\.0\.0\.1:8000/mcp\)$", lines[1]);
         Assert.Matches(@"^Perron +ok +perron-rich 1\.0\.0 · Protokoll \S+ · 3 Tools · \d+ ms \(http://127\.0\.0\.1:8080/mcp\)$", lines[2]);
         Assert.Matches(@"^Modell +ok +claude-sonnet-5-5 · Antwort «OK» · \d+ ms · 1005 Tokens · 0\.0021 USD$", lines[3]);

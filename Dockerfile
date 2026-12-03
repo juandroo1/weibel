@@ -19,6 +19,8 @@ RUN dotnet restore src/Weibel.Cli/Weibel.Cli.csproj \
  && dotnet restore src/Weibel.Mocks/Weibel.Mocks.csproj
 
 COPY src/ src/
+# Instructions of the agents, embedded into Weibel.Agents at build time.
+COPY prompts/ prompts/
 
 FROM build AS publish-weibel
 RUN dotnet publish src/Weibel.Cli/Weibel.Cli.csproj -c Release -o /app --no-restore -p:UseAppHost=false

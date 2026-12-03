@@ -3,7 +3,6 @@ using System.Globalization;
 
 using Microsoft.Extensions.Configuration;
 
-using Weibel.Core;
 using Weibel.Core.Configuration;
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
@@ -24,19 +23,8 @@ public sealed class CheckCommand(IConfiguration configuration, CliServices servi
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
 
-        WeibelConfiguration config;
-        try
+        if (await CliConfiguration.LoadAsync(configuration, error) is not { } config)
         {
-            config = WeibelConfiguration.Load(configuration);
-        }
-        catch (WeibelConfigurationException exception)
-        {
-            await error.WriteLineAsync("Konfiguration ungültig:");
-            foreach (var line in exception.Message.Split(Environment.NewLine))
-            {
-                await error.WriteLineAsync($"  {line}");
-            }
-
             return ExitCodes.Error;
         }
 

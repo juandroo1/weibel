@@ -99,7 +99,7 @@ public sealed class BudgetOptions
     [ConfigurationKeyName("WEIBEL_BUDGET_MAX_COST_USD")]
     [Range(typeof(decimal), "0.01", "50", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "WEIBEL_BUDGET_MAX_COST_USD muss zwischen 0.01 und 50 liegen.")]
-    public decimal MaxCostUsd { get; set; } = 0.50m;
+    public decimal MaxCostUsd { get; set; } = 1.50m;
 
     [ConfigurationKeyName("WEIBEL_BUDGET_MAX_LLM_CALLS")]
     [Range(1, 500, ErrorMessage = "WEIBEL_BUDGET_MAX_LLM_CALLS muss eine ganze Zahl von 1 bis 500 sein.")]
