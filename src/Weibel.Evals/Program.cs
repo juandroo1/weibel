@@ -1,3 +1,12 @@
-// The eval runner follows in task 3.2 (spec.md, AK-10.1 to AK-10.3).
-await Console.Error.WriteLineAsync("Weibel.Evals: Eval-Runner folgt in Task 3.2.");
-return 1;
+using Weibel.Core.Configuration;
+using Weibel.Evals;
+using Weibel.Evals.Running;
+
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellation.Cancel();
+};
+
+return await EvalCommand.RunAsync(args, Console.Out, Console.Error, WeibelConfiguration.FromEnvironment(), EvalServices.Default, cancellation.Token);
