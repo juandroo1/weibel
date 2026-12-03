@@ -1,0 +1,106 @@
+name: weibel
+
+# Parlament-RAG and Perron run in their own stacks on the host; Weibel reaches them through
+# host.docker.internal (plan.md, section 3). Ports are bound to 127.0.0.1 only.
+
+services:
+  # Traces of every run (OTLP from weibel and evals inside the Compose network); UI http://127.0.0.1:18888
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    ports:
+      - "127.0.0.1:18888:18888"
+    environment:
+      # Local only: no login for the UI and no API key for OTLP.
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    restart: unless-stopped
+
+  # CLI, used with `docker compose run --rm weibel <command>`. `up --build` builds the image but starts no
+  # container (scale 0), so `up --wait` waits only for the long-running services.
+  weibel:
+    scale: 0
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: weibel
+    image: weibel:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Defaults for runs without .env (e.g. CI); values from .env take precedence.
+      PARLAMENT_MCP_URL: ${PARLAMENT_MCP_URL:-http://host.docker.internal:8000/mcp}
+      PERRON_MCP_URL: ${PERRON_MCP_URL:-http://host.docker.internal:8080/mcp}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - weibel-data:/data
+
+  # Replay mock MCP servers with the recorded fixtures; reachable inside the Compose network only
+  # (http://mock-parlament:8080/mcp, http://mock-perron:8080/mcp).
+  mock-parlament:
+    profiles: ["evals", "test"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: mocks
+    image: weibel-mocks:dev
+    environment:
+      WEIBEL_MOCK_SERVER: parlament
+      WEIBEL_FIXTURES_DIR: /fixtures
+    volumes:
+      - ./tests/fixtures:/fixtures:ro
+    healthcheck:
+      # No curl/wget in the runtime image; the mock ships its own probe.
+      test: ["CMD", "dotnet", "Weibel.Mocks.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  mock-perron:
+    profiles: ["evals", "test"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: mocks
+    image: weibel-mocks:dev
+    environment:
+      WEIBEL_MOCK_SERVER: perron
+      WEIBEL_FIXTURES_DIR: /fixtures
+    volumes:
+      - ./tests/fixtures:/fixtures:ro
+    healthcheck:
+      test: ["CMD", "dotnet", "Weibel.Mocks.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  # Eval runner (task 3.2): docker compose --profile evals run --rm evals --suite smoke --mode recorded
+  evals:
+    profiles: ["evals"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: evals
+    image: weibel-evals:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PARLAMENT_MCP_URL: ${PARLAMENT_MCP_URL:-http://host.docker.internal:8000/mcp}
+      PERRON_MCP_URL: ${PERRON_MCP_URL:-http://host.docker.internal:8080/mcp}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mock-parlament:
+        condition: service_healthy
+      mock-perron:
+        condition: service_healthy
+
+volumes:
+  weibel-data:

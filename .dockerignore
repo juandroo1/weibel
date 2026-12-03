@@ -1,0 +1,17 @@
+.git
+.gitignore
+.gitattributes
+.vs
+.vscode
+.idea
+.claude
+bin/
+obj/
+**/bin
+**/obj
+evals/results/
+data/
+.env
+tests/
+specs/
+*.md
