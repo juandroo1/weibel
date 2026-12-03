@@ -13,6 +13,7 @@ namespace Weibel.Workflow.Runs;
 /// <summary>What <c>weibel runs</c> lists (AK-1.3): one file <c>run.json</c> per run.</summary>
 /// <param name="TraceIds">One trace per process that worked on the run (brief, then each resume).</param>
 /// <param name="Message">Why the run ended with an error or at the budget; null otherwise.</param>
+/// <param name="ActiveSeconds">Machine time of the run, without waiting for the approval (plan.md, section 8).</param>
 public sealed record RunRecord(
     string RunId,
     RunStatus Status,
@@ -24,7 +25,8 @@ public sealed record RunRecord(
     BudgetUsage Usage,
     int Rejections,
     IReadOnlyList<string> TraceIds,
-    string? Message);
+    string? Message,
+    double ActiveSeconds = 0);
 
 /// <summary>
 /// Runs under <c>WEIBEL_DATA_DIR</c>: <c>runs/&lt;run-id&gt;/run.json</c> and the checkpoints of the run in

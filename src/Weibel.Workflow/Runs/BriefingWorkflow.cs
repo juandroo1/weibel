@@ -48,6 +48,14 @@ public static class BriefingWorkflow
             .Build();
     }
 
+    private static async Task<(T Result, StepTiming Step)> Timed<T>(TimeProvider clock, string name, Func<Task<T>> work)
+    {
+        var startedAt = clock.GetUtcNow();
+        var started = clock.GetTimestamp();
+        var result = await work();
+        return (result, new StepTiming(name, startedAt, clock.GetElapsedTime(started).TotalSeconds));
+    }
+
     private sealed class StartExecutor() : Executor<BriefingRequest, BriefingRequest>("start")
     {
         public override ValueTask<BriefingRequest> HandleAsync(BriefingRequest message, IWorkflowContext context, CancellationToken cancellationToken = default) =>
@@ -60,7 +68,8 @@ public static class BriefingWorkflow
         {
             var tools = services.ParlamentTools ?? throw new InvalidOperationException("Recherche ohne Verbindung zu Parlament-RAG.");
             var agent = new ResearchAgent(services.Configuration, tools, services.Sources, services.Budget, services.Backends.Research);
-            return new ResearchDone(message, await agent.RunAsync(message, cancellationToken));
+            var (findings, step) = await Timed(services.Clock, "research", () => agent.RunAsync(message, cancellationToken));
+            return new ResearchDone(message, findings, step);
         }
     }
 
@@ -70,7 +79,8 @@ public static class BriefingWorkflow
         {
             var tools = services.PerronTools ?? throw new InvalidOperationException("Reiseplanung ohne Verbindung zu Perron.");
             var agent = new TravelAgent(services.Configuration, tools, services.TravelLog, services.Budget, services.Backends.Travel);
-            return new TravelDone(await agent.RunAsync(message, cancellationToken));
+            var (plan, step) = await Timed(services.Clock, "travel", () => agent.RunAsync(message, cancellationToken));
+            return new TravelDone(plan, step);
         }
     }
 
@@ -113,19 +123,25 @@ public static class BriefingWorkflow
             }
 
             var request = research.Request;
-            var check = await FactCheck().RunAsync(request, research.Findings, travel.Plan, null, cancellationToken);
-            state = new RunState(request, research.Findings, travel.Plan, check, 0, services.Sources.Snapshot(), services.Budget.Usage);
+            var (check, step) = await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, cancellationToken));
+            state = new RunState(
+                request, research.Findings, travel.Plan, check, 0, services.Sources.Snapshot(), services.Budget.Usage, services.Budget.Agents,
+                [research.Step, travel.Step, step], [Summary(0, check)], []);
             await RequestApprovalAsync(context, cancellationToken);
         }
 
         private async ValueTask DecideAsync(ApprovalDecision decision, IWorkflowContext context, CancellationToken cancellationToken)
         {
-            var current = state ?? throw new InvalidOperationException("Entscheid ohne Briefing.");
+            var current = (state ?? throw new InvalidOperationException("Entscheid ohne Briefing.")) with
+            {
+                Approvals = [.. state.Approvals, new ApprovalRecord(decision.Approved, decision.Comment, services.Clock.GetUtcNow())],
+            };
             using var activity = WeibelTelemetry.Source.StartActivity("approval.decision");
             activity?.SetTag("weibel.approval.approved", decision.Approved);
             if (decision.Approved)
             {
-                await context.YieldOutputAsync(new RunOutcome(RunStatus.Approved, current.Rejections), cancellationToken);
+                state = Snapshot(current);
+                await context.YieldOutputAsync(new RunOutcome(RunStatus.Approved, current.Rejections, state, Render(state)), cancellationToken);
                 return;
             }
 
@@ -133,25 +149,46 @@ public static class BriefingWorkflow
             activity?.SetTag("weibel.approval.rejections", rejections);
             if (rejections >= services.Configuration.Workflow.MaxRejections)
             {
-                state = current with { Rejections = rejections };
-                await context.YieldOutputAsync(new RunOutcome(RunStatus.Rejected, rejections), cancellationToken);
+                state = Snapshot(current with { Rejections = rejections });
+                await context.YieldOutputAsync(new RunOutcome(RunStatus.Rejected, rejections, state, null), cancellationToken);
                 return;
             }
 
             // AK-6.2: the author revises with the comment; the fact check starts again with its own round counter.
             var revision = new AuthorRevision(current.Checked.Briefing, [], decision.Comment);
-            var check = await FactCheck().RunAsync(current.Request, current.Research, current.Travel, revision, cancellationToken);
-            state = current with { Checked = check, Rejections = rejections, Usage = services.Budget.Usage };
+            var (check, step) = await Timed(
+                services.Clock, $"factcheck nach Ablehnung {rejections}", () => FactCheck().RunAsync(current.Request, current.Research, current.Travel, revision, cancellationToken));
+            state = Snapshot(current with
+            {
+                Checked = check,
+                Rejections = rejections,
+                Steps = [.. current.Steps, step],
+                FactChecks = [.. current.FactChecks, Summary(rejections, check)],
+            });
             await RequestApprovalAsync(context, cancellationToken);
         }
 
         private async ValueTask RequestApprovalAsync(IWorkflowContext context, CancellationToken cancellationToken)
         {
             var current = state!;
-            var markdown = BriefingMarkdown.Render(current.Checked.Briefing, current.Request, services.Sources, current.Checked.Travel, current.Checked.Note);
             await context.SendMessageAsync(
-                new ApprovalRequest(markdown, current.Checked.Note.Passed, current.Rejections, services.Configuration.Workflow.MaxRejections),
+                new ApprovalRequest(Render(current), current.Checked.Note.Passed, current.Rejections, services.Configuration.Workflow.MaxRejections),
                 cancellationToken: cancellationToken);
+        }
+
+        /// <summary>The view for the approval, and after it the content of <c>briefing.md</c>.</summary>
+        private string Render(RunState current) =>
+            BriefingMarkdown.Render(current.Checked.Briefing, current.Request, services.Sources, current.Checked.Travel, current.Checked.Note);
+
+        /// <summary>The state with the current sources and usage of the budget.</summary>
+        private RunState Snapshot(RunState current) =>
+            current with { Sources = services.Sources.Snapshot(), Usage = services.Budget.Usage, Agents = services.Budget.Agents };
+
+        private static FactCheckSummary Summary(int rejection, CheckedBriefing check)
+        {
+            var (references, valid) = Checks.FactCheck.References(check.Briefing);
+            return new FactCheckSummary(
+                rejection, check.Note, check.Rounds, check.CitationValidityBeforeCleanup, references == 0 ? 1.0 : (double)valid / references);
         }
 
         private FactCheck FactCheck() => new(
@@ -163,7 +200,7 @@ public static class BriefingWorkflow
         {
             if (state is not null)
             {
-                await context.QueueStateUpdateAsync(StateKey, state with { Sources = services.Sources.Snapshot(), Usage = services.Budget.Usage }, cancellationToken: cancellationToken);
+                await context.QueueStateUpdateAsync(StateKey, Snapshot(state), cancellationToken: cancellationToken);
             }
         }
 
@@ -173,7 +210,7 @@ public static class BriefingWorkflow
             if (state is not null)
             {
                 services.Sources.Restore(state.Sources);
-                services.Budget.Restore(state.Usage);
+                services.Budget.Restore(state.Usage, state.Agents);
             }
         }
     }
