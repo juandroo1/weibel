@@ -77,7 +77,7 @@ dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded
 - Services in `docker-compose.yml`:
   - `weibel`: CLI-Image (`run --rm`), Volume `weibel-data` für Checkpoints, Läufe und Ausgaben. `scale: 0`: `up --build` baut das Image, startet aber keinen Container.
   - `aspire-dashboard`: Image `mcr.microsoft.com/dotnet/aspire-dashboard`, empfängt OpenTelemetry über OTLP.
-  - `mock-parlament`, `mock-perron` (Profile `evals` und `test`): zwei Instanzen des Replay-Mock-MCP-Servers mit den Fixtures aus `tests/fixtures/` (schreibgeschützt eingehängt), nur im Compose-Netz erreichbar (`http://mock-<server>:8080/mcp`).
+  - `mock-parlament`, `mock-perron` (Profile `evals` und `test`): zwei Instanzen des Replay-Mock-MCP-Servers mit den Fixtures aus `tests/fixtures/` (schreibgeschützt eingehängt), im Compose-Netz unter `http://mock-<server>:8080/mcp`, für lokale Evals mit dem Abo-Backend auch auf `127.0.0.1:18081` (Parlament) und `127.0.0.1:18082` (Perron).
   - `evals` (Profil `evals`): Eval-Runner.
 - `Dockerfile`: ein Multi-Stage-Build mit den Zielen `weibel`, `evals` und `mocks` (`mcr.microsoft.com/dotnet/sdk` in der Version aus `global.json` zum Bauen, `runtime:10.0` bzw. `aspnet:10.0` zur Laufzeit), Ausführung als Non-Root-User (`$APP_UID`).
 - Konfiguration nur über `.env` (`env_file`). Keine Secrets im Image und keine in `docker-compose.yml`.

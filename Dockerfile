@@ -44,6 +44,9 @@ ENTRYPOINT ["dotnet", "weibel.dll"]
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS evals
 WORKDIR /app
 COPY --from=publish-evals /app .
+# Runs of the evals are working data only; the results go to /evals/results (bind mount).
+RUN mkdir /data && chown "$APP_UID" /data
+ENV WEIBEL_DATA_DIR=/data
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Weibel.Evals.dll"]
 

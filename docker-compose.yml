@@ -38,8 +38,8 @@ services:
     volumes:
       - weibel-data:/data
 
-  # Replay mock MCP servers with the recorded fixtures; reachable inside the Compose network only
-  # (http://mock-parlament:8080/mcp, http://mock-perron:8080/mcp).
+  # Replay mock MCP servers with the recorded fixtures: http://mock-parlament:8080/mcp/<set> in the Compose network,
+  # http://127.0.0.1:18081/mcp/<set> (Parlament) and :18082 (Perron) on the host for local evals.
   mock-parlament:
     profiles: ["evals", "test"]
     build:
@@ -50,6 +50,9 @@ services:
     environment:
       WEIBEL_MOCK_SERVER: parlament
       WEIBEL_FIXTURES_DIR: /fixtures
+    ports:
+      # Local evals with the subscription backend run outside Docker (WEIBEL_EVAL_PARLAMENT_MOCK_URL).
+      - "127.0.0.1:18081:8080"
     volumes:
       - ./tests/fixtures:/fixtures:ro
     healthcheck:
@@ -71,6 +74,8 @@ services:
     environment:
       WEIBEL_MOCK_SERVER: perron
       WEIBEL_FIXTURES_DIR: /fixtures
+    ports:
+      - "127.0.0.1:18082:8080"
     volumes:
       - ./tests/fixtures:/fixtures:ro
     healthcheck:
@@ -96,8 +101,15 @@ services:
       PARLAMENT_MCP_URL: ${PARLAMENT_MCP_URL:-http://host.docker.internal:8000/mcp}
       PERRON_MCP_URL: ${PERRON_MCP_URL:-http://host.docker.internal:8080/mcp}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
+      # Inside the Compose network always the mock services (values for local runs in .env do not apply here).
+      WEIBEL_EVAL_PARLAMENT_MOCK_URL: http://mock-parlament:8080/mcp
+      WEIBEL_EVAL_PERRON_MOCK_URL: http://mock-perron:8080/mcp
+      WEIBEL_EVALS_DIR: /evals
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      # Scenarios in, results out (evals/results is committed).
+      - ./evals:/evals
     depends_on:
       mock-parlament:
         condition: service_healthy

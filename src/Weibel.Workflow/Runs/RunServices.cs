@@ -42,4 +42,10 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
 
     /// <summary>Why Perron could not be connected at the start; the run goes on without travel plan (AK-8.3).</summary>
     public string? PerronError { get; init; }
+
+    /// <summary>
+    /// For the eval runner: the state of every version that goes to approval, also in runs that end rejected. Nothing
+    /// is written; the output after approval stays as it is.
+    /// </summary>
+    public Action<RunState>? OnApprovalRequested { get; init; }
 }

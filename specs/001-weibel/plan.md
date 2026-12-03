@@ -289,6 +289,15 @@ Tags: `basis`, `ablehnung`, `geschaeftsnummer`, `fr`, `puffer`, `fehlerhaft`, `i
 ### Metriken
 Erfolg pro Prüfung, Gesamterfolg, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten, Latenz (p50, p95), `fixture_miss`, jeweils pro Variante. Auswertung paarweise pro Szenario mit Spannweiten über die Wiederholungen; keine Signifikanzaussagen.
 
+### Umsetzung (Task 3.2)
+- `Weibel.Evals` (System.CommandLine): `--suite smoke|full`, `--mode recorded|live`, `--variant`, `--repeat`, `--dry-run`. Szenarien laufen nacheinander, jedes als eigener Trace (`weibel.eval.scenario`), mit eigenem `RunBudget` und durch den `BriefingRunner` mit `RunServices.Variant`; Läufe unter `WEIBEL_DATA_DIR/evals`.
+- `recorded`: `<WEIBEL_EVAL_*_MOCK_URL>/<fixtures>`; `live`: `PARLAMENT_MCP_URL`/`PERRON_MCP_URL`, Szenarien mit Tag `injection` oder `ausfall` übersprungen, vorher eine Suche zum Aufwärmen.
+- Freigabe: `PolicyPrompt` beantwortet jede Runde mit dem nächsten Schritt der Policy, hält jede gezeigte Fassung fest und prüft bei jeder Frage, ob schon eine Ausgabedatei existiert. Ist die Policy aufgebraucht, wartet der Lauf und das Szenario gilt als nicht bestanden.
+- Daten der Prüfungen: `RunServices.OnApprovalRequested` (Zustand der zuletzt gezeigten Fassung), `run.json` (Verbrauch, Maschinenzeit, Ablehnungen), `FixtureMissCounter` (Ereignisse `fixture_miss` der Quellen `Weibel*`).
+- Bestanden: keine Prüfung nicht bestanden, mindestens eine bestanden, Policy nicht aufgebraucht.
+- `--dry-run`: pro Szenario die mittleren Kosten im letzten Lauf derselben Reihe, sonst Pauschalen (workflow 0.80, workflow-no-reviewer 0.65, single-agent 0.60 USD, +0.40 pro Ablehnung, 0.10 ohne Parlament-RAG, 0 bei abgelehntem Intake), höchstens das Budget pro Lauf; Obergrenze = Läufe mit LLM × Budget.
+- Ergebnisse: `evals/results/<suite>-<mode>-<variant>/<yyyyMMdd-HHmmss>/` mit `results.json`, `summary.md` (mit Vergleich zum neuesten früheren Lauf derselben Reihe) und `briefings/<szenario>-<wiederholung>.md`.
+
 ### Geplante Auswertungen fürs README
 1. `single-agent` vs. `workflow-no-reviewer` vs. `workflow` (Qualität, Kosten, Latenz).
 
@@ -389,6 +398,10 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 3.1: Die 12 Szenarien von `dev` entwirft Claude, Sandro prüft und gibt sie frei; `test` (Task 3.5) schreibt Sandro (Entscheid Sandro) | Abweichung von spec.md, Abschnitt 5, und tasks.md 3.1. Das zurückgehaltene Test-Set bleibt unabhängig von dem, der das System baut |
 | 2026-12-03 | Task 3.1: Szenarioformat um `request.to` und die Prüfung `intake_rejected` ergänzt (Entscheid Sandro) | Zielhaltestelle ist nach AK-1.1 optional, das Injection-Set von Perron braucht sie; fehlerhafte Angaben müssen vor jedem LLM-Aufruf scheitern (AK-1.2) |
 | 2026-12-03 | Task 3.1: Drei neue Fixture-Sets (`geschaeft-24-045`, `bahn-fr`, `individualbesteuerung`) mit je einem Lauf `brief --no-wait` gegen die echten Server aufgezeichnet (Entscheid Sandro) | Die Aufzeichnung trifft genau Datum, Zeit und Orte der Szenarien; `expected_travel` stammt aus dem aufgezeichneten Perron-Ergebnis |
+| 2026-12-03 | Task 3.2: Suite `smoke` = Szenarien mit dem Tag `smoke` (dev-01, dev-07, dev-09, dev-11), `full` = alle Szenarien von `dev` (Entscheid Sandro) | Je ein Szenario für Basis, fehlerhafte Angaben, Injection und Ausfall; 3 Läufe mit LLM pro Variante |
+| 2026-12-03 | Task 3.2: Mocks zusätzlich auf `127.0.0.1:18081` (Parlament) und `127.0.0.1:18082` (Perron) veröffentlicht; Mock-URLs der Evals über `WEIBEL_EVAL_PARLAMENT_MOCK_URL` und `WEIBEL_EVAL_PERRON_MOCK_URL` (Entscheid Sandro) | Abweichung von CLAUDE.md («nur im Compose-Netz»): Evals mit dem Abo-Backend laufen nur ausserhalb des Containers |
+| 2026-12-03 | Task 3.2: Haken `RunServices.OnApprovalRequested` liefert dem Eval-Runner den Zustand jeder Fassung, die zur Freigabe kommt (Entscheid Sandro) | Metriken und Prüfungen auch für abgelehnte Läufe, ohne vor der Freigabe etwas auszugeben |
+| 2026-12-03 | Task 3.2: `travel_check` und `judge` gelten bis Task 3.3 bzw. 3.4 als übersprungen und zählen nicht zum Gesamterfolg | Reihenfolge von tasks.md |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |

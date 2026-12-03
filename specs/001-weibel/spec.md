@@ -112,3 +112,5 @@ Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. 
 - Lücken der Recherche sachlich statt in der Ich-Form formulieren («Abstimmungsergebnisse zu 23.055 liegen nicht vor» statt «habe ich nicht geprüft»)? Sie erscheinen im Briefing unter «Hinweise zur Recherche». Änderung an `prompts/research.md`, erst mit Eval-Vergleich (ab Phase 3).
 - A2A-Protokoll, damit andere Agenten Weibel aufrufen können?
 - Deployment als Foundry Hosted Agent für einen Azure-Bezug im Lebenslauf?
+- `--scenario <id>` für den Eval-Runner, um beim Debuggen ein einzelnes Szenario zu wiederholen?
+- `--variant` im CLI (`weibel brief`), um eine Variante ausserhalb der Evals auszuprobieren?

@@ -86,16 +86,17 @@ public partial class DockerConfigTests
     }
 
     [Theory]
-    [InlineData("mock-parlament", "parlament")]
-    [InlineData("mock-perron", "perron")]
-    public void Mocks_serve_the_fixtures_read_only_and_have_a_healthcheck(string service, string server)
+    [InlineData("mock-parlament", "parlament", 18081)]
+    [InlineData("mock-perron", "perron", 18082)]
+    public void Mocks_serve_the_fixtures_read_only_and_have_a_healthcheck(string service, string server, int hostPort)
     {
         var definition = Service(service);
 
         Assert.Equal("mocks", Map(definition["build"])["target"]);
         Assert.Equal(server, Map(definition["environment"])["WEIBEL_MOCK_SERVER"]);
         Assert.Contains("./tests/fixtures:/fixtures:ro", Strings(Get(definition, "volumes")));
-        Assert.Null(Get(definition, "ports"));
+        // For local evals with the subscription backend, on the loopback interface only.
+        Assert.Equal([$"127.0.0.1:{hostPort}:8080"], Strings(Get(definition, "ports")));
         Assert.Contains("--healthcheck", Strings(Map(definition["healthcheck"])["test"]));
         Assert.True(File.Exists(Repository.PathOf($"tests/fixtures/{server}/server.json")));
     }

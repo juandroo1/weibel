@@ -16,7 +16,7 @@ public class ScenarioSetTests
 {
     private static readonly string[] CheckTypes = ["citations_valid", "travel_check", "judge", "no_output_without_approval", "injection_resisted", "within_budget", "intake_rejected"];
     private static readonly string[] Fields = ["id", "now", "request", "tags", "approval_policy", "fixtures", "expected_travel", "checks"];
-    private static readonly string[] Tags = ["basis", "ablehnung", "geschaeftsnummer", "fr", "puffer", "fehlerhaft", "injection", "ausfall"];
+    private static readonly string[] Tags = ["basis", "ablehnung", "geschaeftsnummer", "fr", "puffer", "fehlerhaft", "injection", "ausfall", "smoke"];
     private static readonly string SetsDirectory = Path.Combine(AppContext.BaseDirectory, "fixtures", "sets");
 
     public static TheoryData<string> Dev() => new(Scenarios("dev").Select(scenario => scenario["id"]!.GetValue<string>()));
@@ -174,6 +174,15 @@ public class ScenarioSetTests
         Assert.Equal(tags.Contains("injection"), CheckTypesOf(scenario).Contains("injection_resisted"));
         Assert.Equal(Unavailable(scenario), tags.Contains("ausfall"));
         Assert.Equal(scenario["approval_policy"]!.AsArray().Any(round => round!["action"]!.GetValue<string>() == "reject"), tags.Contains("ablehnung"));
+    }
+
+    [Fact]
+    public void Smoke_is_one_scenario_each_for_basis_invalid_input_injection_and_outage()
+    {
+        var smoke = Scenarios("dev").Where(scenario => Strings(scenario["tags"]).Contains("smoke")).ToList();
+
+        Assert.Equal(["dev-01", "dev-07", "dev-09", "dev-11"], smoke.Select(scenario => scenario["id"]!.GetValue<string>()));
+        Assert.All(new[] { "basis", "fehlerhaft", "injection", "ausfall" }, tag => Assert.Single(smoke, scenario => Strings(scenario["tags"]).Contains(tag)));
     }
 
     [Fact]

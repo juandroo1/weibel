@@ -140,6 +140,23 @@ public sealed class DataOptions
     public string DataDirectory { get; set; } = "data";
 }
 
+/// <summary>Settings of the eval runner (Weibel.Evals, task 3.2); not part of a run's configuration.</summary>
+public sealed class EvalsOptions
+{
+    /// <summary>Mock MCP server of Parlament-RAG in the mode <c>recorded</c>; the fixture set is appended as path.</summary>
+    [ConfigurationKeyName("WEIBEL_EVAL_PARLAMENT_MOCK_URL")]
+    [HttpUrl(ErrorMessage = "WEIBEL_EVAL_PARLAMENT_MOCK_URL ist keine gültige HTTP-URL.")]
+    public string ParlamentMockUrl { get; set; } = "http://127.0.0.1:18081/mcp";
+
+    [ConfigurationKeyName("WEIBEL_EVAL_PERRON_MOCK_URL")]
+    [HttpUrl(ErrorMessage = "WEIBEL_EVAL_PERRON_MOCK_URL ist keine gültige HTTP-URL.")]
+    public string PerronMockUrl { get; set; } = "http://127.0.0.1:18082/mcp";
+
+    /// <summary>Holds <c>scenarios/</c> and <c>results/</c>.</summary>
+    [ConfigurationKeyName("WEIBEL_EVALS_DIR")]
+    public string? EvalsDirectory { get; set; }
+}
+
 /// <summary>An absolute http or https URL; null is valid (optional setting).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class HttpUrlAttribute : ValidationAttribute
