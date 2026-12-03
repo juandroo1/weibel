@@ -90,7 +90,7 @@ Als Nutzerin will ich mit wenigen Angaben einen Lauf starten.
 
 Es gibt bewusst kein Ziel «Multi-Agent muss gewinnen». Wenn der Single-Agent gleich gut und günstiger ist, ist das ein ebenso wertvolles Ergebnis.
 
-Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. Darin enthalten: mindestens 5 auf Französisch, 4 mit fehlerhaften Angaben, 4 mit Injection-Fixtures, 3 mit Ausfall eines MCP-Servers, 3 mit Ablehnung bei der Freigabe. Ein Szenario kann mehrere dieser Merkmale haben. Szenarien dürfen Fixtures teilen (z. B. dasselbe Geschäft mit anderem Startort, anderer Zeit oder Sprache). Die Szenarien schreibt ein Mensch.
+Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. Darin enthalten: mindestens 5 auf Französisch, 4 mit fehlerhaften Angaben, 4 mit Injection-Fixtures, 3 mit Ausfall eines MCP-Servers, 3 mit Ablehnung bei der Freigabe. Ein Szenario kann mehrere dieser Merkmale haben. Szenarien dürfen Fixtures teilen (z. B. dasselbe Geschäft mit anderem Startort, anderer Zeit oder Sprache). Die Szenarien des zurückgehaltenen Test-Sets (`test`) schreibt ein Mensch. Die Szenarien von `dev` darf Claude entwerfen; ein Mensch prüft und gibt sie frei.
 
 ## 6. Nicht-Ziele
 
