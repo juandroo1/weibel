@@ -44,6 +44,7 @@ Parlament-RAG     Perron
 | `Weibel.Cli` | CLI `weibel` (`brief`, `resume`, `runs`, `check`) |
 | `Weibel.Evals` | Eval-Runner, Prüfungen, Judge, Report |
 | `Weibel.Mocks` | Replay-Mock-MCP-Server für Tests und Evals |
+| `samples/Weibel.Spike` | Spike zum Agent Framework (Task 1.1): Agent mit MCP-Tools, strukturierte Ausgabe, Fan-out, Freigabe mit Checkpoint über Prozessgrenzen |
 
 ## Entwicklung
 
@@ -57,6 +58,24 @@ dotnet run --project src/Weibel.Cli -- --help
 ```
 
 Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Ohne `.env` erwartet `weibel check` Parlament-RAG unter `http://127.0.0.1:8000/mcp` und Perron unter `http://127.0.0.1:8080/mcp`.
+
+### LLM-Backend
+
+| `WEIBEL_LLM_BACKEND` | Weg zu Claude | Wofür |
+|---|---|---|
+| `claude-code` (Standard) | Eigenes Claude-Abo über die lokal angemeldete [Claude-Code-CLI](https://docs.claude.com/en/docs/claude-code) (`claude -p`) | Eigene, lokale Entwicklung; Kosten nur geschätzt, nicht verrechnet |
+| `api` | Anthropic API mit `ANTHROPIC_API_KEY` | Demo und Container |
+
+Das Abo-Backend ruft die unveränderte CLI ohne deren eigene Tools, MCP-Server und Einstellungen auf; die Tools der Agenten führt Weibel selbst aus, auf beiden Wegen gleich. Ein API-Key in `.env` wird nur mit `WEIBEL_LLM_BACKEND=api` verwendet. Im Container gibt es die CLI nicht, dort braucht es `api`. Anmeldung prüfen mit `claude auth status`.
+
+```bash
+dotnet run --project samples/Weibel.Spike -- agent        # Agent mit Parlament-RAG-Tools (LLM)
+dotnet run --project samples/Weibel.Spike -- structured   # Anreise als strukturierte Ausgabe mit Perron (LLM)
+dotnet run --project samples/Weibel.Spike -- fanout       # zwei Zweige parallel (ohne LLM)
+dotnet run --project samples/Weibel.Spike -- approval start                       # endet mit Exit-Code 2 und run-id
+dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --reject "Quellen fehlen"
+dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --approve
+```
 
 ## Docker
 

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+  <!-- Learning tests for the spike (task 1.1) run the spike's workflows unchanged. -->
+  <ItemGroup>
+    <Compile Include="..\..\samples\Weibel.Spike\Workflows\*.cs" LinkBase="Spike" />
+  </ItemGroup>
+
+</Project>

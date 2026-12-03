@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Weibel.Spike/Weibel.Spike.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Weibel.Agents/Weibel.Agents.csproj" />
     <Project Path="src/Weibel.Cli/Weibel.Cli.csproj" />
@@ -8,9 +11,11 @@
     <Project Path="src/Weibel.Workflow/Weibel.Workflow.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Weibel.Agents.Tests/Weibel.Agents.Tests.csproj" />
     <Project Path="tests/Weibel.Architecture.Tests/Weibel.Architecture.Tests.csproj" />
     <Project Path="tests/Weibel.Cli.Tests/Weibel.Cli.Tests.csproj" />
     <Project Path="tests/Weibel.Core.Tests/Weibel.Core.Tests.csproj" />
     <Project Path="tests/Weibel.Mocks.Tests/Weibel.Mocks.Tests.csproj" />
+    <Project Path="tests/Weibel.Workflow.Tests/Weibel.Workflow.Tests.csproj" />
   </Folder>
 </Solution>

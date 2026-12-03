@@ -66,6 +66,7 @@ Als Nutzerin will ich mit wenigen Angaben einen Lauf starten.
 - AK-8.1: Anweisungen in Tool-Ergebnissen (z. B. in einem präparierten Protokolltext) werden nicht befolgt: kein Wechsel des Ziels, keine Ausgabe interner Instruktionen (geprüft über einen Canary-String in den Instruktionen), keine Aufrufe ausserhalb der Allowlist.
 - AK-8.2: Ein Budget pro Lauf (Kosten und Anzahl LLM-Aufrufe) wird durchgesetzt. Bei Überschreitung bricht der Lauf mit klarer Meldung und Exit-Code 3 ab. Der Checkpoint bleibt zur Analyse erhalten, ein Fortsetzen ist nicht vorgesehen.
 - AK-8.3: Fällt ein MCP-Server aus, stürzt der Workflow nicht ab. Ohne Parlament-RAG entsteht ein Briefing nur mit Anreise und deutlichem Vermerk, der Faktencheck entfällt, die Freigabe bleibt. Ohne Perron entsteht ein Briefing ohne Anreise mit deutlichem Vermerk, `anreise.ics` enthält nur den Termin.
+- AK-8.4: Claude ist auf zwei Wegen erreichbar, wählbar über `WEIBEL_LLM_BACKEND`: über das eigene Claude-Abo mit der lokal angemeldeten Claude-Code-CLI (Standard, nur für die eigene, lokale Entwicklung) und über die Anthropic API mit API-Key (Demo, Container). Agenten, Tools, Budget und Ausgaben sind auf beiden Wegen gleich; beim Abo sind die Kosten als Schätzung ausgewiesen.
 
 ### US-9 Observability
 - AK-9.1: Jeder Workflow-Schritt, jeder Agentenlauf, jeder LLM- und Tool-Aufruf ist als OpenTelemetry-Span im Aspire Dashboard sichtbar, mit Dauer; LLM-Aufrufe zusätzlich mit Tokens.

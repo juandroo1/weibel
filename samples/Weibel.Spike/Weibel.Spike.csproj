@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Spike for task 1.1 (plan.md, section 2): not part of the product, built in CI so it keeps compiling. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>weibel-spike</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Weibel.Core\Weibel.Core.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+</Project>
