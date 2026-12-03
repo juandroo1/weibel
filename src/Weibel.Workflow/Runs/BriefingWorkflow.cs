@@ -296,6 +296,7 @@ public static class BriefingWorkflow
                 throw new InvalidOperationException("Interne Kennung der Instruktionen im Briefing: Lauf abgebrochen, nichts ausgegeben.");
             }
 
+            services.OnApprovalRequested?.Invoke(Snapshot(current));
             var maxRejections = current.WithoutResearch ? current.Rejections + 1 : services.Configuration.Workflow.MaxRejections;
             await context.SendMessageAsync(
                 new ApprovalRequest(markdown, current.Checked.Note.Passed, current.Rejections, maxRejections),
