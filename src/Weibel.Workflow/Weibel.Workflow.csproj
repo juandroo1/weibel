@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Weibel.Agents\Weibel.Agents.csproj" />
+    <ProjectReference Include="..\Weibel.Core\Weibel.Core.csproj" />
+  </ItemGroup>
+
+</Project>

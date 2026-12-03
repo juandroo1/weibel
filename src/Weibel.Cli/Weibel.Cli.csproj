@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>weibel</AssemblyName>
+    <RootNamespace>Weibel.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Weibel.Core\Weibel.Core.csproj" />
+    <ProjectReference Include="..\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+</Project>

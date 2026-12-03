@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Weibel.Agents/Weibel.Agents.csproj" />
+    <Project Path="src/Weibel.Cli/Weibel.Cli.csproj" />
+    <Project Path="src/Weibel.Core/Weibel.Core.csproj" />
+    <Project Path="src/Weibel.Evals/Weibel.Evals.csproj" />
+    <Project Path="src/Weibel.Mocks/Weibel.Mocks.csproj" />
+    <Project Path="src/Weibel.Workflow/Weibel.Workflow.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Weibel.Architecture.Tests/Weibel.Architecture.Tests.csproj" />
+  </Folder>
+</Solution>

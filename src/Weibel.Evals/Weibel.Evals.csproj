@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Weibel.Agents\Weibel.Agents.csproj" />
+    <ProjectReference Include="..\Weibel.Core\Weibel.Core.csproj" />
+    <ProjectReference Include="..\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+</Project>
