@@ -6,6 +6,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 
+using Weibel.Agents.Author;
 using Weibel.Agents.Research;
 using Weibel.Agents.Travel;
 using Weibel.Core.Budget;
@@ -19,12 +20,14 @@ using Weibel.Core.Travel;
 using Weibel.Spike;
 using Weibel.Spike.Workflows;
 using Weibel.Workflow.Intake;
+using Weibel.Workflow.Output;
 
 // Spike for task 1.1. Usage:
 //   weibel-spike agent                         agent with Parlament-RAG tools (LLM)
 //   weibel-spike structured                    structured output with Perron tools (LLM)
 //   weibel-spike research [topic]              research agent of task 2.2 against Parlament-RAG (LLM)
 //   weibel-spike travel [from]                 travel agent of task 2.3 against Perron (LLM)
+//   weibel-spike author [topic [fr]]           research, travel and author of task 2.4, as Markdown (LLM)
 //   weibel-spike fanout                        two branches of 2 s in parallel (no LLM)
 //   weibel-spike approval start                runs until the approval request, then ends the process (no LLM)
 //   weibel-spike approval resume <run-id> --approve | --reject "<comment>"
@@ -49,6 +52,9 @@ return args switch
     ["research", var topic] => await ResearchAsync(topic),
     ["travel"] => await TravelAsync("Muri bei Bern"),
     ["travel", var from] => await TravelAsync(from),
+    ["author"] => await AuthorAsync("Ausbau Bahninfrastruktur", BriefingLanguage.De),
+    ["author", var topic] => await AuthorAsync(topic, BriefingLanguage.De),
+    ["author", var topic, "fr"] => await AuthorAsync(topic, BriefingLanguage.Fr),
     ["approval", "start"] => await ApprovalAsync(null, null),
     ["approval", "resume", var runId, "--approve"] => await ApprovalAsync(runId, new Decision(true, null)),
     ["approval", "resume", var runId, "--reject", var comment] => await ApprovalAsync(runId, new Decision(false, comment)),
@@ -57,7 +63,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine("weibel-spike agent | structured | research [thema] | travel [startort] | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
+    Console.Error.WriteLine("weibel-spike agent | structured | research [thema] | travel [startort] | author [thema [fr]] | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
     return 1;
 }
 
@@ -148,6 +154,41 @@ async Task<int> ResearchAsync(string topic)
     var usage = budget.Usage;
     Console.WriteLine($"{usage.LlmCalls} LLM-Aufrufe · {usage.InputTokens + usage.OutputTokens} Tokens · {(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000} USD · "
         + $"{sources.All.Count} Quellen abgerufen · {stopwatch.Elapsed.TotalSeconds:0.0} s · Trace {activity?.TraceId}");
+    return 0;
+}
+
+// Research, travel (in parallel) and the author of task 2.4, rendered as Markdown: against Parlament-RAG and Perron.
+async Task<int> AuthorAsync(string topic, BriefingLanguage language)
+{
+    var configuration = WeibelConfiguration.Load(WeibelConfiguration.FromEnvironment());
+    using var telemetry = WeibelTelemetry.Start(configuration.Telemetry, "weibel-spike");
+    var settings = configuration.McpSettings;
+    Console.WriteLine($"Backend {configuration.Llm.Backend}, Modelle {configuration.Models.Research}/{configuration.Models.Travel}/{configuration.Models.Author}, "
+        + $"Budget {configuration.Budget.MaxCostUsd} USD");
+    await using var parlament = await McpToolSource.ConnectAsync(settings.Parlament, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+    await using var perron = await McpToolSource.ConnectAsync(settings.Perron, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+
+    var request = new Intake(TimeProvider.System, configuration.Workflow)
+        .Validate(new BriefingInput { Date = "2026-12-08", Time = "10:00", From = "Muri bei Bern", Topic = topic, Language = language == BriefingLanguage.Fr ? "fr" : "de" })
+        .Request!;
+    var budget = new RunBudget(configuration.Budget);
+    var sources = new SourceRegistry();
+    var stopwatch = Stopwatch.StartNew();
+    using var activity = WeibelTelemetry.Source.StartActivity("spike.author");
+    var researchTask = new ResearchAgent(configuration, parlament.Tools, sources, budget).RunAsync(request, token);
+    var travelTask = new TravelAgent(configuration, perron.Tools, new TravelLog(), budget).RunAsync(request, token);
+    var research = await researchTask;
+    var travel = await travelTask;
+    var researchSeconds = stopwatch.Elapsed.TotalSeconds;
+    var before = budget.Usage;
+    var briefing = await new AuthorAgent(configuration, sources, budget).WriteAsync(request, research, null, token);
+
+    Console.WriteLine(BriefingMarkdown.Render(briefing, request, sources, travel));
+    Console.WriteLine($"Issues Autor: {(briefing.Issues.Count == 0 ? "keine" : string.Join(" | ", briefing.Issues))}; Reise: {(travel.Issues.Count == 0 ? "keine" : string.Join(" | ", travel.Issues))}");
+    var usage = budget.Usage;
+    Console.WriteLine($"Recherche und Reise: {before.LlmCalls} LLM-Aufrufe, {before.CostUsd:0.0000} USD, {researchSeconds:0.0} s · "
+        + $"Autor: {usage.LlmCalls - before.LlmCalls} Aufrufe, {usage.InputTokens + usage.OutputTokens - before.InputTokens - before.OutputTokens} Tokens, {usage.CostUsd - before.CostUsd:0.0000} USD, {stopwatch.Elapsed.TotalSeconds - researchSeconds:0.0} s · "
+        + $"Total {(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000} USD, {briefing.Words} Wörter · Trace {activity?.TraceId}");
     return 0;
 }
 

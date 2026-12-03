@@ -80,6 +80,26 @@ public sealed class SourceRegistry
     public IReadOnlyList<SourceId> WithKey(string sourceKey) =>
         [.. sources.Keys.Where(id => id.SourceKey == sourceKey).OrderBy(id => id.Language, StringComparer.Ordinal)];
 
+    /// <summary>
+    /// The id of a source retrieved in this run: <c>key@language</c> as given, or a key without language when it was
+    /// read in one language only; otherwise null.
+    /// </summary>
+    public SourceId? Resolve(string? raw)
+    {
+        var text = raw?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        if (SourceId.TryParse(text, out var id))
+        {
+            return TryGet(id, out _) ? id : null;
+        }
+
+        return WithKey(text) is [var only] ? only : null;
+    }
+
     /// <summary>Adds a source or, if it is already known, the text not yet recorded.</summary>
     public void Add(RetrievedSource source)
     {

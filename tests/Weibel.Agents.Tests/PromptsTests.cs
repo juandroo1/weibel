@@ -22,8 +22,8 @@ public class PromptsTests
     }
 
     [Fact]
-    public void Both_agents_have_instructions()
+    public void Every_agent_has_instructions()
     {
-        Assert.Equal(["research", "travel"], Names.Select(row => row.Data).Order(StringComparer.Ordinal));
+        Assert.Equal(["author", "research", "travel"], Names.Select(row => row.Data).Order(StringComparer.Ordinal));
     }
 }

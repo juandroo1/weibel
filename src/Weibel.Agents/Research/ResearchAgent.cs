@@ -108,7 +108,7 @@ public sealed class ResearchAgent
             var valid = new List<SourceId>();
             foreach (var raw in ids)
             {
-                if (Resolve(raw, sources) is { } id)
+                if (sources.Resolve(raw) is { } id)
                 {
                     if (!valid.Contains(id))
                     {
@@ -139,21 +139,4 @@ public sealed class ResearchAgent
 
         return new ResearchFindings(findings, gaps, sources.Coverage, dropped, rejected, rejectedToolCalls);
     }
-
-    private static SourceId? Resolve(string? raw, SourceRegistry sources)
-    {
-        var text = raw?.Trim();
-        if (string.IsNullOrEmpty(text))
-        {
-            return null;
-        }
-
-        if (SourceId.TryParse(text, out var id))
-        {
-            return sources.TryGet(id, out _) ? id : null;
-        }
-
-        return sources.WithKey(text) is [var only] ? only : null;
-    }
-
 }
