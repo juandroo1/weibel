@@ -15,6 +15,7 @@
     <Project Path="tests/Weibel.Architecture.Tests/Weibel.Architecture.Tests.csproj" />
     <Project Path="tests/Weibel.Cli.Tests/Weibel.Cli.Tests.csproj" />
     <Project Path="tests/Weibel.Core.Tests/Weibel.Core.Tests.csproj" />
+    <Project Path="tests/Weibel.Evals.Tests/Weibel.Evals.Tests.csproj" />
     <Project Path="tests/Weibel.Mocks.Tests/Weibel.Mocks.Tests.csproj" />
     <Project Path="tests/Weibel.Workflow.Tests/Weibel.Workflow.Tests.csproj" />
   </Folder>

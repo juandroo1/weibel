@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Weibel.Evals\Weibel.Evals.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+  <!-- The scenario sets (evals/scenarios), available at <output>/scenarios. -->
+  <ItemGroup>
+    <None Include="..\..\evals\scenarios\*.jsonl" LinkBase="scenarios" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
