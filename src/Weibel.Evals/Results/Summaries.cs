@@ -33,6 +33,7 @@ public static class Summaries
                 group.Max(result => result.DurationSeconds)))
             .ToList();
         var passed = counted.Count(result => result.Passed);
+        var judged = counted.Where(result => result.Judge is not null).Select(result => result.Judge!).ToList();
         return new EvalSummary(
             counted.Count,
             passed,
@@ -47,7 +48,11 @@ public static class Summaries
             Percentile(durations, 0.95),
             counted.Sum(result => result.FixtureMisses),
             counted.Count(result => result.BudgetExceeded),
-            scenarios);
+            scenarios,
+            judged.Count == 0 ? null : Math.Round(judged.Average(judge => judge.Faithfulness), 3),
+            judged.Count,
+            judged.Sum(judge => judge.Usage.LlmCalls),
+            judged.Sum(judge => judge.Usage.CostUsd));
     }
 
     /// <summary>Nearest-rank percentile; 0 without values.</summary>
@@ -97,7 +102,8 @@ public static class Summaries
             Math.Round(PerRun(current.Summary.CostUsd, current.Summary.Runs) - PerRun(previous.Summary.CostUsd, previous.Summary.Runs), 4),
             Math.Round(PerRun(current.Summary.LlmCalls, current.Summary.Runs) - PerRun(previous.Summary.LlmCalls, previous.Summary.Runs), 2),
             Math.Round(current.Summary.LatencyP50Seconds - previous.Summary.LatencyP50Seconds, 3),
-            changes);
+            changes,
+            current.Summary.MeanFaithfulness is { } faithful && previous.Summary.MeanFaithfulness is { } earlier ? Math.Round(faithful - earlier, 3) : null);
     }
 
     private static string Rate(ScenarioSummary scenario) => string.Create(CultureInfo.InvariantCulture, $"{scenario.Passed}/{scenario.Runs}");

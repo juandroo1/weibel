@@ -10,6 +10,7 @@ using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
 using Weibel.Core.Telemetry;
 using Weibel.Core.Travel;
+using Weibel.Evals.Judging;
 using Weibel.Evals.Results;
 using Weibel.Evals.Scenarios;
 using Weibel.Workflow.Intake;
@@ -139,6 +140,7 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
                 lastVersions[runId.Value] = prompt.Versions[^1];
             }
 
+            observation = await JudgeAsync(scenario, request, observation, cancellationToken);
             var message = prompt.Exhausted ? "Freigabe-Policy aufgebraucht, Lauf wartet" : result.Message;
             return Finish(scenario, repetition, observation, traceId, result.Status.ToString(), message);
         }
@@ -188,7 +190,32 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
             lastCheck?.CitationValidityBeforeCleanup,
             lastCheck?.CitationValidityAfterCleanup,
             run.State?.Checked.Travel?.Recommended is { } recommended ? new ExpectedTravel(recommended.Departure, recommended.Arrival) : null,
-            run.TravelReference);
+            run.TravelReference,
+            run.Judge);
+    }
+
+    /// <summary>The verdict of the judge on the last version shown, for scenarios with the check <c>judge</c>.</summary>
+    private async Task<RunObservation> JudgeAsync(Scenario scenario, BriefingRequest request, RunObservation run, CancellationToken cancellationToken)
+    {
+        if (scenario.Checks.FirstOrDefault(check => check.Type == CheckTypes.Judge) is not { } check)
+        {
+            return run;
+        }
+
+        if (run.State is not { } state || !state.Checked.Briefing.Sentences.Any())
+        {
+            return run with { JudgeMissing = "keine Sätze zum Beurteilen" };
+        }
+
+        try
+        {
+            var verdict = await new Judge(configuration, services.JudgeBackend()).RunAsync(check.Rubric ?? "", request, state.Checked.Briefing, state.Sources, cancellationToken);
+            return run with { Judge = verdict };
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+        {
+            return run with { JudgeMissing = $"Judge gescheitert: {exception.Message}" };
+        }
     }
 
     /// <summary>

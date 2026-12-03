@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 using Weibel.Core.Configuration;
 using Weibel.Evals.Results;
 using Weibel.Evals.Scenarios;
@@ -59,16 +61,17 @@ public class SummaryTests
 
         Assert.Equal(
             [
-                new CostLine("dev-01", CostEstimate.FromPrevious, 0.60m, 2),
-                new CostLine("dev-02", CostEstimate.Flat, 1.20m, 2),
-                new CostLine("dev-05", CostEstimate.Flat, 1.50m, 2),
+                new CostLine("dev-01", CostEstimate.FromPrevious, 0.85m, 2),
+                new CostLine("dev-02", CostEstimate.Flat, 1.45m, 2),
+                new CostLine("dev-05", CostEstimate.Flat, 1.75m, 2),
                 new CostLine("dev-07", CostEstimate.NoLlm, 0m, 2),
                 new CostLine("dev-11", CostEstimate.Flat, 0.10m, 2),
             ],
             estimate.Lines);
-        Assert.Equal(6.80m, estimate.TotalUsd);
-        Assert.Equal(12.00m, estimate.UpperBoundUsd);
-        Assert.Contains("Geschätzt: 6.80 USD · höchstens 12.00 USD", estimate.Render(), StringComparison.Ordinal);
+        // Judge: 0.25 USD flat for dev-01, dev-02 and dev-05; its own budget raises the upper bound.
+        Assert.Equal(8.30m, estimate.TotalUsd);
+        Assert.Equal(21.00m, estimate.UpperBoundUsd);
+        Assert.Contains("Geschätzt: 8.30 USD mit Judge · höchstens 21.00 USD", estimate.Render(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -76,7 +79,21 @@ public class SummaryTests
     {
         var estimate = CostEstimate.Create([EvalFixture.Dev("dev-09"), EvalFixture.Dev("dev-01")], RunVariant.SingleAgent, EvalMode.Live, 1, null, new BudgetOptions());
 
-        Assert.Equal([new CostLine("dev-09", CostEstimate.NotRun, 0m, 0), new CostLine("dev-01", CostEstimate.Flat, 0.60m, 1)], estimate.Lines);
+        Assert.Equal([new CostLine("dev-09", CostEstimate.NotRun, 0m, 0), new CostLine("dev-01", CostEstimate.Flat, 0.85m, 1)], estimate.Lines);
+    }
+
+    [Fact]
+    public async Task A_judge_with_the_model_of_a_role_gives_a_warning()
+    {
+        await using var fixture = new EvalFixture();
+        var configuration = new ConfigurationBuilder()
+            .AddConfiguration(fixture.Configuration())
+            .AddInMemoryCollection([KeyValuePair.Create<string, string?>("WEIBEL_MODEL_JUDGE", "claude-sonnet-5-5")])
+            .Build();
+        var output = new StringWriter();
+
+        Assert.Equal(EvalCommand.Ok, await EvalCommand.RunAsync(["--dry-run"], output, new StringWriter(), configuration, fixture.Services(), TestContext.Current.CancellationToken));
+        Assert.Contains("Warnung: Der Judge (claude-sonnet-5-5) verwendet dasselbe Modell wie eine Rolle", output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

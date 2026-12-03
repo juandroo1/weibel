@@ -1,4 +1,5 @@
 using Weibel.Core.Requests;
+using Weibel.Evals.Judging;
 using Weibel.Evals.Scenarios;
 using Weibel.Workflow.Intake;
 using Weibel.Workflow.Runs;
@@ -33,4 +34,10 @@ public sealed record RunObservation(IntakeResult Intake)
 
     /// <summary>Why there is no reference; the check is then skipped.</summary>
     public string? TravelReferenceMissing { get; init; }
+
+    /// <summary>Verdict of the judge on the last version shown.</summary>
+    public JudgeResult? Judge { get; init; }
+
+    /// <summary>Why there is no verdict; the check is then skipped.</summary>
+    public string? JudgeMissing { get; init; }
 }

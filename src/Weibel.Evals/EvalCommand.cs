@@ -96,6 +96,12 @@ public static class EvalCommand
         var series = ResultStore.Series(suiteName, modeName, options.Variant.Name());
         var store = new ResultStore(settings.ResultsDirectory);
         await output.WriteLineAsync($"Suite {suiteName} ({scenarios.Count} Szenarien) · Modus {modeName} · Variante {options.Variant.Name()} · Backend {config.Llm.Backend}");
+        var models = Models(config, options.Variant);
+        if (models.Where(model => model.Key != "judge").Any(model => model.Value == config.Models.Judge))
+        {
+            await output.WriteLineAsync($"Warnung: Der Judge ({config.Models.Judge}) verwendet dasselbe Modell wie eine Rolle (plan.md, Abschnitt 8: anderes Modell als die Rollen).");
+        }
+
         if (dryRun)
         {
             var estimate = CostEstimate.Create(scenarios, options.Variant, options.Mode, options.Repeat, store.Previous(series), config.Budget);
@@ -113,7 +119,7 @@ public static class EvalCommand
             modeName,
             options.Variant.Name(),
             config.Llm.Backend,
-            Models(config, options.Variant),
+            models,
             config.Budget.MaxCostUsd,
             config.Budget.MaxLlmCalls,
             options.Repeat,
@@ -146,12 +152,14 @@ public static class EvalCommand
     private static Dictionary<string, string> Models(WeibelConfiguration config, RunVariant variant)
     {
         var models = config.Models;
-        return variant switch
+        Dictionary<string, string> roles = variant switch
         {
             RunVariant.SingleAgent => new() { ["single"] = models.Single },
             RunVariant.WorkflowNoReviewer => new() { ["research"] = models.Research, ["travel"] = models.Travel, ["author"] = models.Author },
             _ => new() { ["research"] = models.Research, ["travel"] = models.Travel, ["author"] = models.Author, ["reviewer"] = models.Reviewer },
         };
+        roles["judge"] = models.Judge;
+        return roles;
     }
 
     /// <summary>The last version shown of every run, for the hand check of the judge (task 3.4).</summary>
