@@ -183,7 +183,12 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
         switch (result.Status)
         {
             case RunStatus.Approved:
-                await output.WriteLineAsync($"Lauf {id}: freigegeben.");
+                await output.WriteLineAsync($"Lauf {id}: freigegeben. Ausgabe:");
+                foreach (var path in result.Outputs ?? [])
+                {
+                    await output.WriteLineAsync($"  {path}");
+                }
+
                 break;
             case RunStatus.Rejected:
                 await output.WriteLineAsync($"Lauf {id}: abgelehnt nach {config.Workflow.MaxRejections} Ablehnungen, keine Ausgabe.");

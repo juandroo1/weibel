@@ -108,6 +108,7 @@ Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. 
 - Ablation Anzahl Revisionsrunden (0, 1, 2)?
 - Web-UI (Blazor) für Läufe und Freigaben mit Link zum Trace?
 - Fortsetzen eines Laufs nach Budgetabbruch mit höherem Budget?
+- Eigener Ausgabeordner (z. B. `weibel brief --out <dir>` oder `WEIBEL_OUTPUT_DIR`), damit `briefing.md` und `anreise.ics` im Container direkt auf dem Host landen statt im Volume `weibel-data`?
 - Lücken der Recherche sachlich statt in der Ich-Form formulieren («Abstimmungsergebnisse zu 23.055 liegen nicht vor» statt «habe ich nicht geprüft»)? Sie erscheinen im Briefing unter «Hinweise zur Recherche». Änderung an `prompts/research.md`, erst mit Eval-Vergleich (ab Phase 3).
 - A2A-Protokoll, damit andere Agenten Weibel aufrufen können?
 - Deployment als Foundry Hosted Agent für einen Azure-Bezug im Lebenslauf?

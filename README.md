@@ -73,7 +73,19 @@ dotnet run --project src/Weibel.Cli -- resume <run-id>            # Ansicht erne
 dotnet run --project src/Weibel.Cli -- resume <run-id> --approve  # oder --reject "Kommentar für den Autor"
 ```
 
-`brief` prüft die Anfrage, recherchiert und plant die Anreise parallel, lässt den Autor schreiben und den Faktencheck laufen. Danach zeigt es Briefing, Anreise und Prüfvermerk und fragt: freigeben `[f]`, ablehnen mit Kommentar `[a]` oder später `[s]`. Eine Ablehnung geht mit dem Kommentar zurück an den Autor, danach folgen erneut Faktencheck und Freigabe; die dritte Ablehnung (`WEIBEL_MAX_REJECTIONS`) beendet den Lauf als «abgelehnt». Bei «später», Ctrl+C an der Abfrage, ohne Terminal oder mit `--no-wait` wartet der Lauf: Der Zustand liegt als Checkpoint unter `WEIBEL_DATA_DIR/runs/<run-id>/`, und `resume` setzt ihn fort, auch in einem neuen Prozess und ohne MCP-Server. Ausgabedateien folgen mit Task 2.7.
+`brief` prüft die Anfrage, recherchiert und plant die Anreise parallel, lässt den Autor schreiben und den Faktencheck laufen. Danach zeigt es Briefing, Anreise und Prüfvermerk und fragt: freigeben `[f]`, ablehnen mit Kommentar `[a]` oder später `[s]`. Eine Ablehnung geht mit dem Kommentar zurück an den Autor, danach folgen erneut Faktencheck und Freigabe; die dritte Ablehnung (`WEIBEL_MAX_REJECTIONS`) beendet den Lauf als «abgelehnt». Bei «später», Ctrl+C an der Abfrage, ohne Terminal oder mit `--no-wait` wartet der Lauf: Der Zustand liegt als Checkpoint unter `WEIBEL_DATA_DIR/runs/<run-id>/`, und `resume` setzt ihn fort, auch in einem neuen Prozess und ohne MCP-Server. Erst nach der Freigabe entstehen im selben Ordner die Ausgabedateien; ohne Freigabe (wartend, abgelehnt, Budget, Fehler) keine:
+
+| Datei | Inhalt |
+|---|---|
+| `briefing.md` | das freigegebene Briefing mit Anreise, Datenstand, Prüfvermerk und Quellen |
+| `anreise.ics` | Kalender in `Europe/Zurich`: Anreise von der Abfahrt bis zur Ankunft inkl. Fussweg, dazu der Termin (eine Stunde); ohne Verbindung nur der Termin |
+| `run-report.json` | Trace-IDs (eine pro Prozess: `brief`, jedes `resume`), Anfrage, Modelle, Verbrauch total und pro Agent, Schritte mit Dauer, Maschinenzeit ohne Wartezeit auf die Freigabe, Freigaben mit Kommentar, Faktencheck pro Fassung, Recherche- und Reiseergebnis; keine Prompts und keine Quelltexte |
+
+Im Container liegen die Dateien im Volume `weibel-data`. So kommen sie auf den Host (unter Linux mit `--user "$(id -u):$(id -g)"`, damit der Ordner beschreibbar ist):
+
+```bash
+docker compose run --rm -v "$PWD/out:/out" --entrypoint cp weibel -r /data/runs/<run-id> /out/
+```
 
 | Exit-Code | Bedeutung |
 |---|---|

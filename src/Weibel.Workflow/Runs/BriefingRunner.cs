@@ -2,11 +2,13 @@ using Microsoft.Agents.AI.Workflows;
 
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
+using Weibel.Workflow.Output;
 
 namespace Weibel.Workflow.Runs;
 
 /// <summary>How a start or a resume ended for the CLI: status, message and the exit code of plan.md, section 5.</summary>
-public sealed record RunResult(RunId RunId, RunStatus Status, string? Message)
+/// <param name="Outputs">The files written after the approval (AK-7.1); empty otherwise.</param>
+public sealed record RunResult(RunId RunId, RunStatus Status, string? Message, IReadOnlyList<string>? Outputs = null)
 {
     public int ExitCode => Status switch
     {
@@ -29,6 +31,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         ArgumentNullException.ThrowIfNull(runId);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(services);
+        var active = clock.GetTimestamp();
         var now = clock.GetUtcNow();
         var record = new RunRecord(
             runId.Value, RunStatus.Running, request.Subject, request.Appointment, request.Language.ToString().ToLowerInvariant(), now, now,
@@ -44,12 +47,12 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception));
+            return await EndAsync(record, services, Failure(exception), active);
         }
 
         await using (run)
         {
-            return await WatchAsync(run, record, services, prompt, cancellationToken);
+            return await WatchAsync(run, record, services, prompt, active, cancellationToken);
         }
     }
 
@@ -61,6 +64,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(runId);
         ArgumentNullException.ThrowIfNull(services);
+        var active = clock.GetTimestamp();
         var record = await store.LoadAsync(runId, cancellationToken);
         if (record is null)
         {
@@ -91,17 +95,18 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception));
+            return await EndAsync(record, services, Failure(exception), active);
         }
 
         await using (run)
         {
-            return await WatchAsync(run, record, services, prompt, cancellationToken);
+            return await WatchAsync(run, record, services, prompt, active, cancellationToken);
         }
     }
 
     /// <summary>Follows the run to its output, an error or an approval request; at each request the prompt decides.</summary>
-    private async Task<RunResult> WatchAsync(StreamingRun run, RunRecord record, RunServices services, IApprovalPrompt prompt, CancellationToken cancellationToken)
+    /// <param name="active">Start of the current stretch of machine time; the wait at the prompt does not count.</param>
+    private async Task<RunResult> WatchAsync(StreamingRun run, RunRecord record, RunServices services, IApprovalPrompt prompt, long active, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -136,20 +141,27 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
 
             if (failure is not null || (cancellationToken.IsCancellationRequested && outcome is null && pending is null))
             {
-                return await EndAsync(record, services, Failure(failure ?? new OperationCanceledException(cancellationToken)));
+                return await EndAsync(record, services, Failure(failure ?? new OperationCanceledException(cancellationToken)), active);
             }
 
             if (outcome is not null)
             {
-                return await EndAsync(record with { Rejections = outcome.Rejections }, services, (outcome.Status, null));
+                return await FinishAsync(record with { Rejections = outcome.Rejections }, services, outcome, active);
             }
 
             if (pending is null || !pending.TryGetDataAs<ApprovalRequest>(out var request))
             {
-                return await EndAsync(record, services, (RunStatus.Failed, "Der Workflow endete ohne Ergebnis und ohne Freigabeanfrage."));
+                return await EndAsync(record, services, (RunStatus.Failed, "Der Workflow endete ohne Ergebnis und ohne Freigabeanfrage."), active);
             }
 
-            record = record with { Status = RunStatus.AwaitingApproval, Rejections = request.Rejections, Usage = services.Budget.Usage, UpdatedAt = clock.GetUtcNow() };
+            record = record with
+            {
+                Status = RunStatus.AwaitingApproval,
+                Rejections = request.Rejections,
+                Usage = services.Budget.Usage,
+                UpdatedAt = clock.GetUtcNow(),
+                ActiveSeconds = record.ActiveSeconds + clock.GetElapsedTime(active).TotalSeconds,
+            };
             await store.SaveAsync(record, CancellationToken.None);
 
             var choice = await prompt.AskAsync(record.RunId, request, cancellationToken);
@@ -160,15 +172,49 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
 
             record = record with { Status = RunStatus.Running, UpdatedAt = clock.GetUtcNow() };
             await store.SaveAsync(record, CancellationToken.None);
+            active = clock.GetTimestamp();
             await run.SendResponseAsync(pending.CreateResponse(choice.Decision));
         }
     }
 
-    private async Task<RunResult> EndAsync(RunRecord record, RunServices services, (RunStatus Status, string? Message) end)
+    /// <summary>
+    /// The workflow's output: after the approval the files are written (AK-7.1), after the last rejection nothing
+    /// (AK-7.2). A failure while writing ends the run with an error.
+    /// </summary>
+    private async Task<RunResult> FinishAsync(RunRecord record, RunServices services, RunOutcome outcome, long active)
     {
-        await store.SaveAsync(record with { Status = end.Status, Message = end.Message, Usage = services.Budget.Usage, UpdatedAt = clock.GetUtcNow() }, CancellationToken.None);
+        if (outcome.Status != RunStatus.Approved)
+        {
+            return await EndAsync(record, services, (outcome.Status, null), active);
+        }
+
+        var final = Final(record, services, (RunStatus.Approved, null), active);
+        try
+        {
+            var outputs = await RunOutput.WriteAsync(store.RunDirectory(Id(record)), final, outcome, services.Configuration, CancellationToken.None);
+            await store.SaveAsync(final, CancellationToken.None);
+            return new RunResult(Id(record), RunStatus.Approved, null, outputs);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return await EndAsync(record, services, (RunStatus.Failed, $"Ausgabe nicht geschrieben: {exception.Message}"), active);
+        }
+    }
+
+    private async Task<RunResult> EndAsync(RunRecord record, RunServices services, (RunStatus Status, string? Message) end, long active)
+    {
+        await store.SaveAsync(Final(record, services, end, active), CancellationToken.None);
         return new RunResult(Id(record), end.Status, end.Message);
     }
+
+    private RunRecord Final(RunRecord record, RunServices services, (RunStatus Status, string? Message) end, long active) => record with
+    {
+        Status = end.Status,
+        Message = end.Message,
+        Usage = services.Budget.Usage,
+        UpdatedAt = clock.GetUtcNow(),
+        ActiveSeconds = record.ActiveSeconds + clock.GetElapsedTime(active).TotalSeconds,
+    };
 
     private static RunId Id(RunRecord record) => RunId.TryParse(record.RunId, out var id) ? id : throw new InvalidOperationException(record.RunId);
 

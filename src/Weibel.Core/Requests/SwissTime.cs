@@ -32,7 +32,10 @@ public static class SwissTime
         return true;
     }
 
+    /// <summary>The same instant as local time in Zurich.</summary>
+    public static DateTimeOffset ToSwiss(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, Zone);
+
     /// <summary>Display format for messages: 02.03.2027 10:00.</summary>
     public static string Format(DateTimeOffset value) =>
-        TimeZoneInfo.ConvertTime(value, Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+        ToSwiss(value).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 }

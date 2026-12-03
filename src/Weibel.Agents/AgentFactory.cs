@@ -22,7 +22,7 @@ public static class AgentFactory
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(allowlist);
 
-        var chatClient = allowlist.Observe(ChatClientFactory.Create(configuration, model, budget, backend));
+        var chatClient = allowlist.Observe(ChatClientFactory.Create(configuration, model, budget, backend, name));
         var builder = new ChatClientAgent(chatClient, Prompts.Load(name), name, tools: tools)
             .AsBuilder()
             .UseOpenTelemetry(WeibelTelemetry.AgentSourceName, telemetry => telemetry.EnableSensitiveData = configuration.Telemetry.TraceSensitive);

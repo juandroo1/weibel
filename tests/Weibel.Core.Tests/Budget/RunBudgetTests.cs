@@ -27,4 +27,23 @@ public class RunBudgetTests
 
         Assert.Throws<InvalidOperationException>(() => budget.Restore(new BudgetUsage(1, 0, 0, 0m, false)));
     }
+
+    [Fact]
+    public void Usage_is_booked_per_agent_and_restored_with_it()
+    {
+        var budget = new RunBudget(new BudgetOptions());
+        budget.BeginCall();
+        budget.Record(100, 10, 0.01m, false, "research", TimeSpan.FromSeconds(2));
+        budget.BeginCall();
+        budget.Record(50, 5, 0.02m, false, "author", TimeSpan.FromSeconds(3));
+        budget.BeginCall();
+        budget.Record(100, 10, 0.01m, false, "research", TimeSpan.FromSeconds(1));
+
+        Assert.Equal([new AgentUsage("research", 2, 200, 20, 0.02m, 3), new AgentUsage("author", 1, 50, 5, 0.02m, 3)], budget.Agents);
+        Assert.Equal(new BudgetUsage(3, 250, 25, 0.04m, false), budget.Usage);
+
+        var restored = new RunBudget(new BudgetOptions());
+        restored.Restore(budget.Usage, budget.Agents);
+        Assert.Equal(budget.Agents, restored.Agents);
+    }
 }

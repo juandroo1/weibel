@@ -10,6 +10,9 @@ public sealed class BudgetExceededException(string message) : Exception(message)
 /// <summary>What a run has used so far.</summary>
 public sealed record BudgetUsage(int LlmCalls, long InputTokens, long OutputTokens, decimal CostUsd, bool CostEstimated);
 
+/// <summary>Usage of one agent in a run (run-report.json, AK-7.1); <see cref="LlmSeconds"/> is the time spent in model calls.</summary>
+public sealed record AgentUsage(string Agent, int LlmCalls, long InputTokens, long OutputTokens, decimal CostUsd, double LlmSeconds);
+
 /// <summary>
 /// Budget of one run (AK-8.2): number of LLM calls and cost, shared by all agents of the run, also in parallel branches.
 /// A call is refused when a limit is already reached; the last call can therefore exceed the cost limit by its own cost.
@@ -22,6 +25,7 @@ public sealed class RunBudget(BudgetOptions limits)
     private long outputTokens;
     private decimal cost;
     private bool estimated;
+    private readonly Dictionary<string, AgentUsage> agents = new(StringComparer.Ordinal);
 
     public BudgetOptions Limits { get; } = limits ?? throw new ArgumentNullException(nameof(limits));
 
@@ -32,6 +36,18 @@ public sealed class RunBudget(BudgetOptions limits)
             lock (gate)
             {
                 return new BudgetUsage(calls, inputTokens, outputTokens, cost, estimated);
+            }
+        }
+    }
+
+    /// <summary>Usage per agent, in the order of their first call; calls outside an agent count as «other».</summary>
+    public IReadOnlyList<AgentUsage> Agents
+    {
+        get
+        {
+            lock (gate)
+            {
+                return [.. agents.Values];
             }
         }
     }
@@ -63,7 +79,7 @@ public sealed class RunBudget(BudgetOptions limits)
     /// Continues the run's usage from a checkpoint (AK-6.3): the budget applies to the whole run, also across
     /// processes. Only for a fresh budget, before the first call.
     /// </summary>
-    public void Restore(BudgetUsage usage)
+    public void Restore(BudgetUsage usage, IReadOnlyList<AgentUsage>? perAgent = null)
     {
         ArgumentNullException.ThrowIfNull(usage);
         lock (gate)
@@ -78,12 +94,20 @@ public sealed class RunBudget(BudgetOptions limits)
             outputTokens = usage.OutputTokens;
             cost = usage.CostUsd;
             estimated = usage.CostEstimated;
+            agents.Clear();
+            foreach (var agent in perAgent ?? [])
+            {
+                agents[agent.Agent] = agent;
+            }
         }
     }
 
     /// <summary>Books the usage of a finished call.</summary>
     /// <param name="costEstimated">True on the subscription backend: the cost is Claude Code's estimate.</param>
-    public void Record(long input, long output, decimal callCost, bool costEstimated)
+    public void Record(long input, long output, decimal callCost, bool costEstimated) => Record(input, output, callCost, costEstimated, null, TimeSpan.Zero);
+
+    /// <summary>Books the usage of a finished call of <paramref name="agent"/> (null: outside an agent).</summary>
+    public void Record(long input, long output, decimal callCost, bool costEstimated, string? agent, TimeSpan duration)
     {
         lock (gate)
         {
@@ -91,6 +115,16 @@ public sealed class RunBudget(BudgetOptions limits)
             outputTokens += output;
             cost += callCost;
             estimated |= costEstimated;
+            var name = agent ?? "other";
+            var known = agents.TryGetValue(name, out var found) ? found : new AgentUsage(name, 0, 0, 0, 0m, 0);
+            agents[name] = known with
+            {
+                LlmCalls = known.LlmCalls + 1,
+                InputTokens = known.InputTokens + input,
+                OutputTokens = known.OutputTokens + output,
+                CostUsd = known.CostUsd + callCost,
+                LlmSeconds = known.LlmSeconds + duration.TotalSeconds,
+            };
         }
     }
 }

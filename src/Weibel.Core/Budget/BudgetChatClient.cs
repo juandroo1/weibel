@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 using Microsoft.Extensions.AI;
@@ -11,13 +12,15 @@ namespace Weibel.Core.Budget;
 /// Enforces the run budget on every model turn (AK-8.2): refuses the call when a limit is reached, then books tokens
 /// and cost: Claude Code's estimate on the subscription backend, otherwise tokens × price of the model.
 /// </summary>
-public sealed class BudgetChatClient(IChatClient inner, RunBudget budget, ModelPrices prices, string model) : DelegatingChatClient(inner)
+/// <param name="agent">The agent whose calls these are (run-report.json); null outside an agent.</param>
+public sealed class BudgetChatClient(IChatClient inner, RunBudget budget, ModelPrices prices, string model, string? agent = null) : DelegatingChatClient(inner)
 {
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         budget.BeginCall();
+        var started = Stopwatch.GetTimestamp();
         var response = await base.GetResponseAsync(messages, options, cancellationToken);
-        Book(response.Usage, response.AdditionalProperties, options?.ModelId);
+        Book(response.Usage, response.AdditionalProperties, options?.ModelId, Stopwatch.GetElapsedTime(started));
         return response;
     }
 
@@ -25,6 +28,7 @@ public sealed class BudgetChatClient(IChatClient inner, RunBudget budget, ModelP
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         budget.BeginCall();
+        var started = Stopwatch.GetTimestamp();
         var usage = new UsageDetails();
         AdditionalPropertiesDictionary? properties = null;
         await foreach (var update in base.GetStreamingResponseAsync(messages, options, cancellationToken))
@@ -42,13 +46,13 @@ public sealed class BudgetChatClient(IChatClient inner, RunBudget budget, ModelP
             yield return update;
         }
 
-        Book(usage, properties, options?.ModelId);
+        Book(usage, properties, options?.ModelId, Stopwatch.GetElapsedTime(started));
     }
 
-    private void Book(UsageDetails? usage, AdditionalPropertiesDictionary? properties, string? modelOverride)
+    private void Book(UsageDetails? usage, AdditionalPropertiesDictionary? properties, string? modelOverride, TimeSpan duration)
     {
         var estimated = properties?.TryGetValue(ClaudeCodeChatClient.CostProperty, out var value) == true && value is double;
         var cost = estimated ? (decimal)(double)properties![ClaudeCodeChatClient.CostProperty]! : prices.Cost(modelOverride ?? model, usage);
-        budget.Record(usage?.InputTokenCount ?? 0, usage?.OutputTokenCount ?? 0, cost, estimated);
+        budget.Record(usage?.InputTokenCount ?? 0, usage?.OutputTokenCount ?? 0, cost, estimated, agent, duration);
     }
 }

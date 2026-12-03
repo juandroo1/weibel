@@ -24,6 +24,9 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
 
     public SourceRegistry Sources { get; } = new();
 
+    /// <summary>Clock for the times in the report (start of steps, approvals).</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     public TravelLog TravelLog { get; } = new();
 
     public IReadOnlyList<AITool>? ParlamentTools { get; init; }

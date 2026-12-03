@@ -90,7 +90,11 @@ public class RunCommandsTests
         Assert.Contains("Bitte f, a oder s eingeben.", result.Output, StringComparison.Ordinal);
         Assert.Contains("Kommentar für den Autor: Eine Ablehnung braucht einen Kommentar.", result.Output, StringComparison.Ordinal);
         Assert.Contains("bisher 1 von höchstens 3 Ablehnungen", result.Output, StringComparison.Ordinal);
-        Assert.EndsWith($"Lauf {RunIdOf(result)}: freigegeben.\n", result.Output, StringComparison.Ordinal);
+        var runDirectory = Path.Combine(fixture.Data.FullName, "runs", RunIdOf(result));
+        Assert.EndsWith(
+            $"Lauf {RunIdOf(result)}: freigegeben. Ausgabe:\n  {Path.Combine(runDirectory, "briefing.md")}\n  {Path.Combine(runDirectory, "anreise.ics")}\n  {Path.Combine(runDirectory, "run-report.json")}\n",
+            result.Output,
+            StringComparison.Ordinal);
         Assert.Equal(2, author.Requests.Count);
         Assert.Contains("Bitte Ständerat ergänzen.", author.Requests[1].Messages.Last().Text, StringComparison.Ordinal);
     }
@@ -116,7 +120,10 @@ public class RunCommandsTests
         var approved = await RunAsync(fixture, null, "resume", first, "--approve");
         var rejected = await RunAsync(fixture, null, "resume", second, "--reject", "Kürzer, bitte.");
 
-        Assert.Equal((ExitCodes.Ok, $"Lauf {first}: freigegeben.\n"), (approved.ExitCode, approved.Output));
+        Assert.Equal(ExitCodes.Ok, approved.ExitCode);
+        Assert.StartsWith($"Lauf {first}: freigegeben. Ausgabe:\n  ", approved.Output, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(fixture.Data.FullName, "runs", first, "run-report.json")));
+        Assert.False(File.Exists(Path.Combine(fixture.Data.FullName, "runs", second, "briefing.md")));
         Assert.Equal((ExitCodes.AwaitingApproval, $"Lauf {second} wartet auf Freigabe. Fortsetzen mit: weibel resume {second}\n"), (rejected.ExitCode, rejected.Output));
         var runs = (await RunAsync(fixture, null, "runs")).Output;
         Assert.Matches($@"{first}\s+freigegeben\s", runs);

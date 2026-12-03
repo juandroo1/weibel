@@ -18,11 +18,26 @@ public enum RunStatus
     Failed,
 }
 
+/// <summary>A step of the workflow with its start and machine time (run-report.json, AK-7.1).</summary>
+public sealed record StepTiming(string Name, DateTimeOffset StartedAt, double DurationSeconds);
+
 /// <summary>Result of the research branch; it carries the request on to the briefing.</summary>
-public sealed record ResearchDone(BriefingRequest Request, ResearchFindings Findings);
+public sealed record ResearchDone(BriefingRequest Request, ResearchFindings Findings, StepTiming Step);
 
 /// <summary>Result of the travel branch.</summary>
-public sealed record TravelDone(TravelPlan Plan);
+public sealed record TravelDone(TravelPlan Plan, StepTiming Step);
+
+/// <summary>One fact check of a version of the briefing: the first, or the one after rejection <paramref name="Rejection"/>.</summary>
+/// <param name="CitationValidityAfterCleanup">Share of valid source references in the cleaned briefing.</param>
+public sealed record FactCheckSummary(
+    int Rejection,
+    FactCheckNote Note,
+    IReadOnlyList<FactCheckRound> Rounds,
+    double CitationValidityBeforeCleanup,
+    double CitationValidityAfterCleanup);
+
+/// <summary>A decision of the human, with its time.</summary>
+public sealed record ApprovalRecord(bool Approved, string? Comment, DateTimeOffset At);
 
 /// <summary>What the human sees before anything is output (AK-6.1): briefing, travel and «Prüfvermerk» as Markdown.</summary>
 /// <param name="Rejections">Rejections so far in this run.</param>
@@ -36,8 +51,11 @@ public sealed record ApprovalDecision(bool Approved, string? Comment)
     public static ApprovalDecision Reject(string comment) => new(false, comment);
 }
 
-/// <summary>How the workflow ended: approved, or rejected after the last allowed rejection.</summary>
-public sealed record RunOutcome(RunStatus Status, int Rejections);
+/// <summary>
+/// How the workflow ended: approved, or rejected after the last allowed rejection. With the approval it carries the
+/// state and the approved Markdown, from which the host writes the output (AK-7.1); nothing is written before.
+/// </summary>
+public sealed record RunOutcome(RunStatus Status, int Rejections, RunState State, string? Markdown);
 
 /// <summary>
 /// The state of a run that a checkpoint keeps (AK-6.3): everything the author and the fact check need after a
@@ -50,4 +68,8 @@ public sealed record RunState(
     CheckedBriefing Checked,
     int Rejections,
     SourceSnapshot Sources,
-    BudgetUsage Usage);
+    BudgetUsage Usage,
+    IReadOnlyList<AgentUsage> Agents,
+    IReadOnlyList<StepTiming> Steps,
+    IReadOnlyList<FactCheckSummary> FactChecks,
+    IReadOnlyList<ApprovalRecord> Approvals);
