@@ -49,6 +49,22 @@ public partial class EnvExampleTests
         Assert.Contains("/data/", gitignore);
     }
 
+    [Fact]
+    public void Every_option_is_documented_and_every_variable_is_bound()
+    {
+        var bound = ConfigurationKey().Matches(Repository.ReadText("src/Weibel.Core/Configuration/WeibelOptions.cs"))
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        var example = Variables(Repository.ReadText(".env.example").ReplaceLineEndings("\n")).Keys;
+
+        Assert.NotEmpty(bound);
+        Assert.Empty(bound.Except(example, StringComparer.Ordinal));
+        Assert.Empty(example.Except(bound, StringComparer.Ordinal));
+    }
+
     [GeneratedRegex(@"```\n(.*?)```", RegexOptions.Singleline)]
     private static partial Regex CodeBlock();
+
+    [GeneratedRegex(@"\[ConfigurationKeyName\(""([A-Z_]+)""\)\]")]
+    private static partial Regex ConfigurationKey();
 }

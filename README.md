@@ -57,7 +57,16 @@ dotnet test
 dotnet run --project src/Weibel.Cli -- --help
 ```
 
-Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Ohne `.env` erwartet `weibel check` Parlament-RAG unter `http://127.0.0.1:8000/mcp` und Perron unter `http://127.0.0.1:8080/mcp`.
+Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Ohne `.env` erwartet `weibel check` Parlament-RAG unter `http://127.0.0.1:8000/mcp` und Perron unter `http://127.0.0.1:8080/mcp`. Jeder Wert wird beim Start geprüft; ungültige Werte meldet Weibel alle auf einmal, mit dem Namen der Variable.
+
+```bash
+dotnet run --project src/Weibel.Cli -- check              # Konfiguration, MCP-Server und ein kurzer Aufruf pro Modell
+dotnet run --project src/Weibel.Cli -- check --no-model   # ohne LLM-Aufruf
+```
+
+### Budget und Kosten
+
+Jeder Lauf hat ein Budget (AK-8.2): höchstens `WEIBEL_BUDGET_MAX_LLM_CALLS` LLM-Aufrufe und `WEIBEL_BUDGET_MAX_COST_USD` Kosten. Geprüft wird vor jedem Aufruf; ist ein Limit erreicht, bricht der Lauf mit Exit-Code 3 ab. Die Kosten rechnet Weibel aus den Tokens und den Preisen pro Modell (Listenpreise eingebaut, überschreibbar mit `WEIBEL_MODEL_PRICES`); beim Abo-Backend gilt die Schätzung von Claude Code.
 
 ### LLM-Backend
 
@@ -84,19 +93,29 @@ Parlament-RAG und Perron laufen in ihren eigenen Compose-Stacks; Weibel erreicht
 ```bash
 cp .env.example .env                    # einmalig, Werte eintragen
 docker compose up -d --build            # Aspire Dashboard (http://127.0.0.1:18888), baut das CLI-Image
-docker compose run --rm weibel check    # MCP-Server erreichbar, Tools vorhanden?
+docker compose run --rm weibel check --no-model   # MCP-Server erreichbar, Tools vorhanden?
 ```
 
 ```
+Konfiguration ok      Backend claude-code (Claude-Abo über die Claude-Code-CLI) · Budget 0.50 USD und 40 LLM-Aufrufe pro Lauf
 Parlament-RAG ok      frag-das-parlament 0.1.0 · Protokoll 2026-07-28 · 3 Tools · 215 ms (http://host.docker.internal:8000/mcp)
 Perron        ok      perron-rich 1.0.0 · Protokoll 2026-07-28 · 3 Tools · 106 ms (http://host.docker.internal:8080/mcp)
+Modell        –       übersprungen (--no-model)
+Trace                 4bf92f3577b34da6a3ce929d0e0e4736 (im Aspire Dashboard)
 ```
+
+Im Container gibt es die Claude-Code-CLI nicht: Die Modellprüfung braucht dort `WEIBEL_LLM_BACKEND=api`, sonst `--no-model`.
+
+### Traces
+
+Jeder Befehl ist ein Trace im Aspire Dashboard (`http://127.0.0.1:18888`), mit Spans pro LLM-Aufruf (Modell, Dauer, Tokens), pro MCP-Tool-Aufruf und, sobald es sie gibt, pro Agent und Workflow-Schritt (AK-9.1). Prompts, Antworten und Tool-Argumente stehen nur mit `WEIBEL_TRACE_SENSITIVE=true` im Trace.
 
 Ohne die echten Server gibt es Mock-MCP-Server mit aufgezeichneten Antworten aus [`tests/fixtures/`](tests/fixtures/) (Profil `test`, in Evals `evals`):
 
 ```bash
 docker compose --profile test up -d --build --wait
-docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
+docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \
+  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check --no-model
 ```
 
 Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte.
@@ -121,7 +140,7 @@ Aufzeichnen: `WEIBEL_RECORD_DIR` auf das Verzeichnis des neuen Sets setzen und e
 WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project samples/Weibel.Spike -- agent
 ```
 
-Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
+Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check --no-model` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
 
 ## Arbeitsweise
 

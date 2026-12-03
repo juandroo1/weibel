@@ -168,6 +168,7 @@ WEIBEL_MODEL_AUTHOR=claude-sonnet-5-5
 WEIBEL_MODEL_REVIEWER=claude-sonnet-5-5
 WEIBEL_MODEL_SINGLE=claude-sonnet-5-5
 WEIBEL_MODEL_JUDGE=claude-opus-5-5
+WEIBEL_MODEL_PRICES=
 PARLAMENT_MCP_URL=http://host.docker.internal:8000/mcp
 PERRON_MCP_URL=http://host.docker.internal:8080/mcp
 WEIBEL_MCP_TIMEOUT_SECONDS=60
@@ -177,8 +178,15 @@ WEIBEL_MAX_REJECTIONS=3
 WEIBEL_WALK_MINUTES=10
 WEIBEL_RECORD_DIR=
 OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard:18889
+WEIBEL_TRACE_SENSITIVE=false
 WEIBEL_DATA_DIR=/data
 ```
+
+Umsetzung (Task 1.3):
+- Je eine Optionsklasse pro Bereich (`Weibel.Core/Configuration`), über `[ConfigurationKeyName]` direkt an die Variablen gebunden, mit Data Annotations validiert. Regeln über mehrere Werte (Key für `api`, Preis für jedes Modell) prüft `WeibelConfiguration.Load`. Alle Fehler kommen auf einmal, mit dem Namen der Variable. Leere Werte gelten als nicht gesetzt.
+- Preise: Listenpreise im Code (`ModelPrices`), `WEIBEL_MODEL_PRICES` überschreibt oder ergänzt. Kosten = Tokens × Preis, getrennt nach Input, Output, Cache-Read und Cache-Write; beim Abo die Schätzung `total_cost_usd` von Claude Code.
+- Chat-Client-Pipeline (`ChatClientFactory.Create`): Backend → `UseOpenTelemetry` (Span pro LLM-Aufruf mit `gen_ai.usage.*`, Inhalte nur mit `WEIBEL_TRACE_SENSITIVE`) → `BudgetChatClient` (prüft vor jedem Aufruf, verbucht danach). Ein `RunBudget` pro Lauf, von allen Agenten geteilt.
+- Telemetrie: `WeibelTelemetry.Start` mit den Quellen `Weibel*` (Befehle, LLM, MCP) und `Microsoft.Agents.AI*`, Export per OTLP. `weibel check` ist ein Trace mit Spans pro Server und Modell.
 
 ## 8. Eval-Methodik
 
@@ -266,4 +274,9 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 1.2: Fixture-Set pro Pfad `/mcp/<set>` statt einer Mock-Instanz pro Szenario; Sets erben über `base` | Zwei Container genügen für alle Szenarien; Szenarien teilen Fixtures ohne Kopien |
 | 2026-12-03 | Task 1.2: `fixture_miss` über `_meta["weibel/fixture_miss"]`, das Weibels MCP-Client meldet und entfernt; das Ergebnis selbst ist das leere Ergebnis des echten Servers | Das Modell sieht dasselbe wie mit dem echten Server (ein Hinweistext würde den Lauf verändern); ein Erkennen am Text wäre fragil |
 | 2026-12-03 | Task 1.2: Ausfall als HTTP 503 und Timeout als Verzögerung im Fixture-Set statt eigener Prozesse | Gleicher Mock-Container, pro Szenario wählbar |
+| 2026-12-03 | Task 1.3: Budget wird vor jedem LLM-Aufruf geprüft; der letzte Aufruf kann das Kostenlimit um seine eigenen Kosten überschreiten | Die Kosten eines Aufrufs sind erst nach der Antwort bekannt; ein Abbruch mitten im Aufruf brächte nichts |
+| 2026-12-03 | Task 1.3: Preise überschreibbar über `WEIBEL_MODEL_PRICES` (neue Variable); ein Modell ohne Preis ist ein Konfigurationsfehler | Neue Modelle oder Preisänderungen ohne Code-Änderung; ohne Preis wäre das Budget wirkungslos |
+| 2026-12-03 | Task 1.3: `WEIBEL_TRACE_SENSITIVE` (neue Variable, Standard false) schaltet Prompts und Antworten im Trace ein | Leitplanke aus CLAUDE.md: keine vollständigen Prompts im Trace ausser mit ausdrücklich aktivierter Option |
+| 2026-12-03 | Task 1.3: `weibel check` prüft jedes verschiedene konfigurierte Modell mit einem kurzen Aufruf (Standard: Sonnet und Opus) | Ein falscher Modellname oder fehlender Zugang fällt vor dem ersten Lauf auf, auch beim Judge; Kosten pro Prüfung wenige Cent |
+| 2026-12-03 | Task 1.3: Dezimalwerte mit Komma (z. B. `0,50`) werden abgewiesen | Der Binder liest invariant und nähme das Komma als Tausendertrennzeichen: `0,50` würde zu 50 USD |
 | 2026-12-03 | Task 1.2: Eingebettete Anweisungen der Injection-Fixtures synthetisch (fiktive Person, URLs unter `example.invalid`), alle übrigen Inhalte von den echten Servern aufgezeichnet | Keine erfundenen Inhalte, die als echte Quelle durchgehen könnten |
