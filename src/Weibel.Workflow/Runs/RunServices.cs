@@ -1,0 +1,32 @@
+using Microsoft.Extensions.AI;
+
+using Weibel.Core.Budget;
+using Weibel.Core.Configuration;
+using Weibel.Core.Sources;
+using Weibel.Core.Travel;
+
+namespace Weibel.Workflow.Runs;
+
+/// <summary>For tests: replaces the LLM backend of a role, e.g. with a fake chat client; null keeps the configured one.</summary>
+public sealed record AgentBackends(IChatClient? Research = null, IChatClient? Travel = null, IChatClient? Author = null, IChatClient? Reviewer = null);
+
+/// <summary>
+/// What the executors of one run share: configuration, budget, the sources read and the Perron results of this run,
+/// and the MCP tools. When a run continues after approval, research and travel are done: without tools.
+/// </summary>
+public sealed class RunServices(WeibelConfiguration configuration, RunBudget budget, AgentBackends? backends = null)
+{
+    public WeibelConfiguration Configuration { get; } = configuration ?? throw new ArgumentNullException(nameof(configuration));
+
+    public RunBudget Budget { get; } = budget ?? throw new ArgumentNullException(nameof(budget));
+
+    public AgentBackends Backends { get; } = backends ?? new AgentBackends();
+
+    public SourceRegistry Sources { get; } = new();
+
+    public TravelLog TravelLog { get; } = new();
+
+    public IReadOnlyList<AITool>? ParlamentTools { get; init; }
+
+    public IReadOnlyList<AITool>? PerronTools { get; init; }
+}
