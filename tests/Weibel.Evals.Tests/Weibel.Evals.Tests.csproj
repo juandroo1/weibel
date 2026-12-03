@@ -1,8 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Weibel.Evals\Weibel.Evals.csproj" />
     <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Mocks\Weibel.Mocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <!-- The scenario sets (evals/scenarios), available at <output>/scenarios. -->
