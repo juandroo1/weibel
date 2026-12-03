@@ -64,9 +64,27 @@ dotnet run --project src/Weibel.Cli -- check              # Konfiguration, MCP-S
 dotnet run --project src/Weibel.Cli -- check --no-model   # ohne LLM-Aufruf
 ```
 
+### Briefing erstellen und freigeben
+
+```bash
+dotnet run --project src/Weibel.Cli -- brief --date 2026-12-08 --time 10:00   --from "Muri bei Bern" --topic "Ausbau Bahninfrastruktur"      # optional --to, --business, --language fr, --buffer, --no-wait
+dotnet run --project src/Weibel.Cli -- runs                       # alle Läufe mit Status, Termin und Kosten
+dotnet run --project src/Weibel.Cli -- resume <run-id>            # Ansicht erneut zeigen und fragen
+dotnet run --project src/Weibel.Cli -- resume <run-id> --approve  # oder --reject "Kommentar für den Autor"
+```
+
+`brief` prüft die Anfrage, recherchiert und plant die Anreise parallel, lässt den Autor schreiben und den Faktencheck laufen. Danach zeigt es Briefing, Anreise und Prüfvermerk und fragt: freigeben `[f]`, ablehnen mit Kommentar `[a]` oder später `[s]`. Eine Ablehnung geht mit dem Kommentar zurück an den Autor, danach folgen erneut Faktencheck und Freigabe; die dritte Ablehnung (`WEIBEL_MAX_REJECTIONS`) beendet den Lauf als «abgelehnt». Bei «später», Ctrl+C an der Abfrage, ohne Terminal oder mit `--no-wait` wartet der Lauf: Der Zustand liegt als Checkpoint unter `WEIBEL_DATA_DIR/runs/<run-id>/`, und `resume` setzt ihn fort, auch in einem neuen Prozess und ohne MCP-Server. Ausgabedateien folgen mit Task 2.7.
+
+| Exit-Code | Bedeutung |
+|---|---|
+| 0 | fertig: freigegeben oder endgültig abgelehnt |
+| 1 | Fehler (ungültige Anfrage, Server nicht erreichbar, Abbruch während der Arbeit) |
+| 2 | wartet auf Freigabe |
+| 3 | Budget erreicht; der Checkpoint bleibt zur Analyse, ein Fortsetzen ist nicht vorgesehen |
+
 ### Budget und Kosten
 
-Jeder Lauf hat ein Budget (AK-8.2): höchstens `WEIBEL_BUDGET_MAX_LLM_CALLS` LLM-Aufrufe und `WEIBEL_BUDGET_MAX_COST_USD` Kosten. Geprüft wird vor jedem Aufruf; ist ein Limit erreicht, bricht der Lauf mit Exit-Code 3 ab. Die Kosten rechnet Weibel aus den Tokens und den Preisen pro Modell (Listenpreise eingebaut, überschreibbar mit `WEIBEL_MODEL_PRICES`); beim Abo-Backend gilt die Schätzung von Claude Code.
+Jeder Lauf hat ein Budget (AK-8.2): höchstens `WEIBEL_BUDGET_MAX_LLM_CALLS` LLM-Aufrufe und `WEIBEL_BUDGET_MAX_COST_USD` Kosten. Geprüft wird vor jedem Aufruf; ist ein Limit erreicht, bricht der Lauf mit Exit-Code 3 ab. Das Budget gilt für den ganzen Lauf, auch über `resume` hinweg; ein Lauf mit einer Ablehnung kostete im Live-Lauf rund 1.10 USD (Standard 1.50 USD). Die Kosten rechnet Weibel aus den Tokens und den Preisen pro Modell (Listenpreise eingebaut, überschreibbar mit `WEIBEL_MODEL_PRICES`); beim Abo-Backend gilt die Schätzung von Claude Code.
 
 ### LLM-Backend
 
@@ -101,7 +119,7 @@ docker compose run --rm weibel check --no-model   # MCP-Server erreichbar, Tools
 ```
 
 ```
-Konfiguration ok      Backend claude-code (Claude-Abo über die Claude-Code-CLI) · Budget 0.50 USD und 40 LLM-Aufrufe pro Lauf
+Konfiguration ok      Backend claude-code (Claude-Abo über die Claude-Code-CLI) · Budget 1.50 USD und 40 LLM-Aufrufe pro Lauf
 Parlament-RAG ok      frag-das-parlament 0.1.0 · Protokoll 2026-07-28 · 3 Tools · 215 ms (http://host.docker.internal:8000/mcp)
 Perron        ok      perron-rich 1.0.0 · Protokoll 2026-07-28 · 3 Tools · 106 ms (http://host.docker.internal:8080/mcp)
 Modell        –       übersprungen (--no-model)
@@ -112,7 +130,7 @@ Im Container gibt es die Claude-Code-CLI nicht: Die Modellprüfung braucht dort 
 
 ### Traces
 
-Jeder Befehl ist ein Trace im Aspire Dashboard (`http://127.0.0.1:18888`), mit Spans pro LLM-Aufruf (Modell, Dauer, Tokens), pro MCP-Tool-Aufruf und, sobald es sie gibt, pro Agent und Workflow-Schritt (AK-9.1). Prompts, Antworten und Tool-Argumente stehen nur mit `WEIBEL_TRACE_SENSITIVE=true` im Trace.
+Jeder Befehl ist ein Trace im Aspire Dashboard (`http://127.0.0.1:18888`), mit Spans pro Workflow-Schritt (`invoke_workflow`, `executor.process`), pro Agent, pro LLM-Aufruf (Modell, Dauer, Tokens), pro MCP-Tool-Aufruf, für den Faktencheck und die Freigabe (AK-9.1). `brief` und jedes `resume` sind je ein Trace; `run.json` führt ihre IDs. Lokale Läufe ohne Docker exportieren mit `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317` ins Dashboard. Prompts, Antworten und Tool-Argumente stehen nur mit `WEIBEL_TRACE_SENSITIVE=true` im Trace.
 
 Ohne die echten Server gibt es Mock-MCP-Server mit aufgezeichneten Antworten aus [`tests/fixtures/`](tests/fixtures/) (Profil `test`, in Evals `evals`):
 

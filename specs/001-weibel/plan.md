@@ -176,6 +176,14 @@ Umsetzung (Task 2.5):
   - Höchstens 3 Ablehnungen pro Lauf (`WEIBEL_MAX_REJECTIONS`). Die dritte Ablehnung beendet den Lauf mit Status «abgelehnt», ohne Ausgabe.
   - Exit-Codes: 0 fertig, 1 Fehler, 2 wartet auf Freigabe, 3 Budget erreicht.
   - Status in `weibel runs`: läuft, wartet auf Freigabe, freigegeben, abgelehnt, abgebrochen (Budget), Fehler.
+  - Umsetzung (Task 2.6):
+    - Graph `BriefingWorkflow` (Weibel.Workflow/Runs): `start` → Fan-out an `research` und `travel` → Fan-in-Barriere an `briefing` (Autor und Faktencheck, Klasse `FactCheck` aus 2.5) → `RequestPort` `approval` (`ApprovalRequest` mit gerenderter Ansicht, `ApprovalDecision`) → zurück an `briefing`. Ausgabe `RunOutcome` (freigegeben oder abgelehnt).
+    - Zustand nur im Executor `briefing` (`RunState`: Anfrage, Erkenntnisse, Reiseplan, geprüftes Briefing, Ablehnungen, gelesene Quellen, Budgetverbrauch), gespeichert in jedem Checkpoint. `resume` stellt Quellen und Budgetverbrauch wieder her und braucht keine MCP-Server; das Budget gilt für den ganzen Lauf.
+    - `BriefingRunner` startet oder setzt fort, beobachtet den Stream (`WatchStreamAsync(blockOnPendingRequest: false)`), fragt bei jeder Anfrage über `IApprovalPrompt` (Terminal, `--approve`/`--reject`, Skript in Tests) und schreibt `runs/<run-id>/run.json` (Status, Thema, Termin, Verbrauch, Ablehnungen, Trace-IDs pro Prozess, Meldung). Checkpoints pro Lauf in `runs/<run-id>/checkpoints/`.
+    - `resume` setzt nur Läufe mit Status «wartet auf Freigabe» fort; nach Budgetabbruch, bei fertigen oder unbekannten Läufen Exit-Code 1 mit Meldung. `--approve`/`--reject` gilt für eine Anfrage; folgt nach einer Ablehnung die nächste, wartet der Lauf wieder (Exit-Code 2).
+    - Ansicht: Briefing, Anreise und Prüfvermerk als Markdown, dazu Lauf, Faktencheck bestanden/mit Vermerken und Zahl der Ablehnungen. Ohne Terminal wird sie gezeigt, ohne Rückfrage; mit `--no-wait` nur die `run-id`.
+    - Spans: `weibel.brief` bzw. `weibel.resume` als Wurzel, darunter die Workflow-Spans des Frameworks (`WithOpenTelemetry`, Quelle `Weibel.Workflow`: `invoke_workflow`, `executor.process`, `edge_group.process`, `message.send`), Agenten, LLM, Tools, Faktencheck und `approval.decision`.
+    - Messung (Abo, Sonnet 5.5, «Ausbau Bahninfrastruktur», eine Ablehnung mit Kommentar, dann Freigabe): 14 LLM-Aufrufe, rund 1.09 USD; bis zur ersten Freigabeanfrage 8 Aufrufe, rund 0.60 USD.
 - Ausfall eines MCP-Servers: Parlament-RAG nicht erreichbar → Briefing nur mit Anreise und Vermerk, Faktencheck entfällt, Freigabe bleibt. Perron nicht erreichbar → Briefing ohne Anreise mit Vermerk, `anreise.ics` enthält nur den Termin.
 - Ausgabe: Markdown-Rendering mit Datenstand des Korpus, ICS mit zwei Ereignissen (Reise inkl. Fussweg, Termin), `run-report.json`.
 
@@ -206,7 +214,7 @@ WEIBEL_MODEL_PRICES=
 PARLAMENT_MCP_URL=http://host.docker.internal:8000/mcp
 PERRON_MCP_URL=http://host.docker.internal:8080/mcp
 WEIBEL_MCP_TIMEOUT_SECONDS=60
-WEIBEL_BUDGET_MAX_COST_USD=0.50
+WEIBEL_BUDGET_MAX_COST_USD=1.50
 WEIBEL_BUDGET_MAX_LLM_CALLS=40
 WEIBEL_MAX_REJECTIONS=3
 WEIBEL_WALK_MINUTES=10
@@ -331,6 +339,13 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 2.5: Bereinigung entfernt auch Sätze mit mehreren Sätzen in einem Eintrag; unbekannte IDs werden nur entfernt, wenn der Satz eine gültige Quelle behält | Sonst stünde ein Satz ohne [n] im Briefing; ein Satz mit gültiger Quelle bleibt belegt |
 | 2026-12-03 | Task 2.5: Reise im Faktencheck: Verbindungen, die in keinem Perron-Ergebnis stehen, werden entfernt, andere Reise-Mängel vermerkt; der Reise-Agent wird nicht erneut aufgerufen | Keine Zeit ohne Quelle in der Ausgabe; die Revisionsschleife betrifft nur den Autor (AK-5.3) |
 | 2026-12-03 | Task 2.5: Revisionsschleife als Klasse `FactCheck`, nicht als Kanten im Workflow-Graphen | Testbar ohne Workflow; Task 2.6 ruft sie aus einem Executor auf; Checkpoint erst bei der Freigabe |
+| 2026-12-03 | Task 2.6: Checkpoints pro Lauf unter `runs/<run-id>/checkpoints/` statt gemeinsam unter `checkpoints/` | `FileSystemJsonCheckpointStore` führt eine Indexdatei pro Verzeichnis; parallele Läufe in getrennten Prozessen sollen sie nicht teilen |
+| 2026-12-03 | Task 2.6: Der Checkpoint enthält die gelesenen Quellen und den Budgetverbrauch; `resume` verbindet sich nicht mit den MCP-Servern | Nach einer Ablehnung braucht der Autor die Quelltexte in einem neuen Prozess; das Budget gilt für den ganzen Lauf; Recherche und Reise sind bei der Freigabe abgeschlossen |
+| 2026-12-03 | Task 2.6: Nach der letzten erlaubten Ablehnung Exit-Code 0 mit Status «abgelehnt» (Entscheid Sandro) | Der Lauf ist regulär beendet; Exit-Code 1 bleibt für Fehler |
+| 2026-12-03 | Task 2.6: `brief` verbindet sich vor dem Start mit beiden MCP-Servern; ist einer nicht erreichbar, Exit-Code 1 ohne Lauf | Teilresultat bei Ausfall folgt mit Task 2.8 (AK-8.3) |
+| 2026-12-03 | Task 2.6: Ctrl+C während Recherche, Reise oder Faktencheck beendet den Lauf mit Status «Fehler» (Exit-Code 1), Ctrl+C an der Abfrage lässt ihn warten (Exit-Code 2) | Nur an der Freigabe gibt es einen fortsetzbaren Checkpoint mit vollständigem Zustand |
+| 2026-12-03 | Task 2.6: OTLP-Port des Dashboards auf `127.0.0.1:4317` veröffentlicht (Entscheid Sandro) | Lokale Läufe ohne Docker (Abo-Backend) zeigen ihre Spans im Dashboard |
+| 2026-12-03 | Task 2.6: `prompts/` wird ins Build-Image kopiert; der Build von Weibel.Agents bricht ohne Instruktionen ab | Fehler gefunden beim Container-Lauf: Das Image enthielt keine Instruktionen, der erste Agent scheiterte erst zur Laufzeit |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |
