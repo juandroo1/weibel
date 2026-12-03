@@ -4,6 +4,10 @@
     <ProjectReference Include="..\..\src\Weibel.Workflow\Weibel.Workflow.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\FakeChatClient.cs;..\Shared\ActivityRecorder.cs;..\Shared\TestConfiguration.cs" LinkBase="Shared" />
+  </ItemGroup>
+
   <!-- Learning tests for the spike (task 1.1) run the spike's workflows unchanged. -->
   <ItemGroup>
     <Compile Include="..\..\samples\Weibel.Spike\Workflows\*.cs" LinkBase="Spike" />

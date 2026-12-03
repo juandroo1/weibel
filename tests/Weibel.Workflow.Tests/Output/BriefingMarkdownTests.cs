@@ -28,7 +28,7 @@ public class BriefingMarkdownTests
         return sources;
     }
 
-    private static BriefingSentence Sentence(string text, params int[] citations) => new(text, [], citations, []);
+    private static BriefingSentence Sentence(string text, params int[] citations) => new("S1", text, [], citations, []);
 
     private static Briefing Briefing(Coverage? coverage = null, params string[] gaps) => new(
         [
@@ -173,5 +173,83 @@ public class BriefingMarkdownTests
         Assert.Contains("- Aucun résultat étayé trouvé.\n\nÉtat des données Parlament-RAG: inconnu.", french, StringComparison.Ordinal);
         Assert.DoesNotContain("## Quellen", german, StringComparison.Ordinal);
         Assert.Equal(4, german.Split("Keine belegten Angaben").Length - 1);
+    }
+}
+
+/// <summary>The «Prüfvermerk» (AK-5.4) in German and French.</summary>
+public class FactCheckNoteTests
+{
+    private static readonly Weibel.Workflow.Checks.FactCheckNote Open = new(
+        2,
+        true,
+        true,
+        [new Weibel.Workflow.Checks.RemovedSentence("Roth sagte «ein schönes Land».", [BriefingIssueKind.QuoteNotFound, BriefingIssueKind.MissingSource])],
+        ["transcript:99@de"],
+        [new Weibel.Agents.Review.ReviewIssue("S2", "Wicki verlangte Unterhalt.", "Ungenau.", Weibel.Agents.Review.ReviewSeverity.Minor)],
+        950,
+        [new TravelIssue(TravelIssueKind.NotSeen, TravelRole.Recommended, "Empfehlung 08.12.2026 09:16 → 09:29 steht in keinem Perron-Ergebnis dieses Laufs.")],
+        [TravelRole.Recommended]);
+
+    [Fact]
+    public void Lists_removed_sentences_open_defects_length_and_travel()
+    {
+        Assert.Equal(
+            """
+            Revisionsrunden: 2.
+
+            Entfernte Sätze:
+            - «Roth sagte «ein schönes Land».» (Zitat nicht im Quelltext, ohne gültige Quelle)
+
+            Entfernte unbekannte Quellen: transcript:99@de.
+
+            Offene Mängel des Prüfers:
+            - «Wicki verlangte Unterhalt.»: Ungenau. (leicht)
+
+            Länge: 950 Wörter, mehr als die erlaubten 900.
+
+            Anreise:
+            - Empfehlung 08.12.2026 09:16 → 09:29 steht in keinem Perron-Ergebnis dieses Laufs. Entfernt.
+            """.ReplaceLineEndings("\n"),
+            BriefingMarkdown.Note(Open, BriefingLanguage.De));
+    }
+
+    [Fact]
+    public void Passed_check_says_so_in_both_languages()
+    {
+        var passed = new Weibel.Workflow.Checks.FactCheckNote(1, true, true, [], [], [], null, [], []);
+        var withoutReviewer = passed with { ReviewerUsed = false, ReviewerCheckedFinal = false };
+
+        Assert.Equal(
+            "Faktencheck bestanden: Jeder Satz ist belegt, alle Quellen wurden in diesem Lauf abgerufen, wörtliche Zitate stehen im Quelltext. Der Prüfer fand keine Mängel.\nRevisionsrunden: 1.",
+            BriefingMarkdown.Note(passed, BriefingLanguage.De));
+        Assert.StartsWith("Vérification réussie:", BriefingMarkdown.Note(withoutReviewer, BriefingLanguage.Fr), StringComparison.Ordinal);
+        Assert.Contains("Sans agent vérificateur.\nTours de révision: 1.", BriefingMarkdown.Note(withoutReviewer, BriefingLanguage.Fr), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void French_note_names_kinds_instead_of_german_messages()
+    {
+        var note = BriefingMarkdown.Note(Open with { ReviewerCheckedFinal = false }, BriefingLanguage.Fr);
+
+        Assert.Contains("Le vérificateur n'a pas examiné la dernière version", note, StringComparison.Ordinal);
+        Assert.Contains("- «Roth sagte «ein schönes Land».» (citation absente du texte source, sans source valide)", note, StringComparison.Ordinal);
+        Assert.Contains("- «Wicki verlangte Unterhalt.»: Ungenau. (mineur)", note, StringComparison.Ordinal);
+        Assert.Contains("- Recommandation: absente des résultats de Perron de cette exécution, supprimée.", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rendered_briefing_has_the_note_before_the_sources()
+    {
+        var sources = new Weibel.Core.Sources.SourceRegistry();
+        var id = new Weibel.Core.Sources.SourceId("transcript:1", "de");
+        sources.Add(new Weibel.Core.Sources.RetrievedSource(id, "transcript", null, "Roth David", "S", "NR", null, [], "https://x", ["Text"]));
+        var briefing = new Briefing([new BriefingSectionText(BriefingSection.About, [new BriefingParagraph([new BriefingSentence("S1", "Satz.", [id], [1], [])])])], [new Citation(1, id)], [], null, 1, []);
+        var request = new Weibel.Core.Requests.BriefingRequest(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.FromHours(1)), "Muri bei Bern", "Bern", "Thema", null, BriefingLanguage.De, 30, 10);
+
+        var markdown = BriefingMarkdown.Render(briefing, request, sources, null, Open);
+
+        Assert.Contains("unbekannt.\n\n## Prüfvermerk\n\nRevisionsrunden: 2.", markdown, StringComparison.Ordinal);
+        Assert.True(markdown.IndexOf("## Prüfvermerk", StringComparison.Ordinal) < markdown.IndexOf("## Quellen", StringComparison.Ordinal));
+        Assert.DoesNotContain("## Prüfvermerk", BriefingMarkdown.Render(briefing, request, sources, null), StringComparison.Ordinal);
     }
 }

@@ -61,7 +61,7 @@ public sealed class TravelAgent
         activity?.SetTag("weibel.travel.perron_results", log.Entries.Count);
         foreach (var issue in plan.Issues)
         {
-            activity?.AddEvent(new ActivityEvent("travel_issue", tags: new ActivityTagsCollection { ["weibel.issue"] = issue }));
+            activity?.AddEvent(new ActivityEvent("travel_issue", tags: new ActivityTagsCollection { ["weibel.issue"] = issue.Message }));
         }
 
         return plan;
@@ -88,11 +88,11 @@ public sealed class TravelAgent
     public static TravelPlan Validate(TravelAnswer? answer, DateTimeOffset arriveBy, TravelLog log, IReadOnlyList<RejectedToolCall> rejectedToolCalls)
     {
         ArgumentNullException.ThrowIfNull(log);
-        var issues = new List<string>();
+        var issues = new List<TravelIssue>();
         var notes = (answer?.Notes ?? []).Select(note => note?.Trim() ?? "").Where(note => note.Length > 0).ToList();
 
-        var recommended = Convert(answer?.Recommended, "Empfehlung", issues);
-        var alternative = Convert(answer?.Alternative, "Alternative", issues);
+        var recommended = Convert(answer?.Recommended, TravelRole.Recommended, issues);
+        var alternative = Convert(answer?.Alternative, TravelRole.Alternative, issues);
 
         if (recommended is null)
         {
@@ -105,13 +105,13 @@ public sealed class TravelAgent
         {
             if (recommended.Arrival > arriveBy)
             {
-                issues.Add($"Empfehlung kommt um {SwissTime.Format(recommended.Arrival)} an, nach der spätesten Ankunft {SwissTime.Format(arriveBy)}.");
+                issues.Add(new TravelIssue(TravelIssueKind.ArrivesTooLate, TravelRole.Recommended, $"Empfehlung kommt um {SwissTime.Format(recommended.Arrival)} an, nach der spätesten Ankunft {SwissTime.Format(arriveBy)}."));
             }
 
             var seen = Seen(recommended, log);
             if (seen is null)
             {
-                issues.Add($"Empfehlung {Describe(recommended)} steht in keinem Perron-Ergebnis dieses Laufs.");
+                issues.Add(new TravelIssue(TravelIssueKind.NotSeen, TravelRole.Recommended, $"Empfehlung {Describe(recommended)} steht in keinem Perron-Ergebnis dieses Laufs."));
             }
             else
             {
@@ -121,7 +121,7 @@ public sealed class TravelAgent
                 if (later is not null)
                 {
                     var minutes = (int)(later.Departure - recommended.Departure).TotalMinutes;
-                    issues.Add($"Spätere Verbindung übersehen: {SwissTime.Format(later.Departure)} → {later.Arrival.ToString("HH:mm", CultureInfo.InvariantCulture)} kommt rechtzeitig an und fährt {minutes} Minuten später ab.");
+                    issues.Add(new TravelIssue(TravelIssueKind.LaterMissed, TravelRole.Recommended, $"Spätere Verbindung übersehen: {SwissTime.Format(later.Departure)} → {later.Arrival.ToString("HH:mm", CultureInfo.InvariantCulture)} kommt rechtzeitig an und fährt {minutes} Minuten später ab."));
                 }
             }
         }
@@ -130,17 +130,17 @@ public sealed class TravelAgent
         {
             if (Seen(alternative, log) is null)
             {
-                issues.Add($"Alternative {Describe(alternative)} steht in keinem Perron-Ergebnis dieses Laufs.");
+                issues.Add(new TravelIssue(TravelIssueKind.NotSeen, TravelRole.Alternative, $"Alternative {Describe(alternative)} steht in keinem Perron-Ergebnis dieses Laufs."));
             }
 
             if (recommended is not null && alternative.Departure >= recommended.Departure)
             {
-                issues.Add("Alternative fährt nicht vor der Empfehlung ab.");
+                issues.Add(new TravelIssue(TravelIssueKind.AlternativeNotEarlier, TravelRole.Alternative, "Alternative fährt nicht vor der Empfehlung ab."));
             }
 
             if (alternative.Arrival > arriveBy)
             {
-                issues.Add($"Alternative kommt um {SwissTime.Format(alternative.Arrival)} an, nach der spätesten Ankunft {SwissTime.Format(arriveBy)}.");
+                issues.Add(new TravelIssue(TravelIssueKind.ArrivesTooLate, TravelRole.Alternative, $"Alternative kommt um {SwissTime.Format(alternative.Arrival)} an, nach der spätesten Ankunft {SwissTime.Format(arriveBy)}."));
             }
         }
 
@@ -150,15 +150,16 @@ public sealed class TravelAgent
     private static PerronTrips? Seen(TravelConnection connection, TravelLog log) =>
         log.Connections.FirstOrDefault(entry => entry.Connection.Departure == connection.Departure && entry.Connection.Arrival == connection.Arrival).Trips;
 
-    private static TravelConnection? Convert(ConnectionAnswer? answer, string label, List<string> issues)
+    private static TravelConnection? Convert(ConnectionAnswer? answer, TravelRole role, List<TravelIssue> issues)
     {
         if (answer is null)
         {
             return null;
         }
 
-        var departure = Time(answer.Departure, $"{label}: Abfahrt", issues);
-        var arrival = Time(answer.Arrival, $"{label}: Ankunft", issues);
+        var label = role == TravelRole.Recommended ? "Empfehlung" : "Alternative";
+        var departure = Time(answer.Departure, role, $"{label}: Abfahrt", issues);
+        var arrival = Time(answer.Arrival, role, $"{label}: Ankunft", issues);
         if (departure is null || arrival is null)
         {
             return null;
@@ -166,24 +167,24 @@ public sealed class TravelAgent
 
         if (departure >= arrival)
         {
-            issues.Add($"{label}: Abfahrt {SwissTime.Format(departure.Value)} liegt nicht vor der Ankunft {SwissTime.Format(arrival.Value)}.");
+            issues.Add(new TravelIssue(TravelIssueKind.InvalidConnection, role, $"{label}: Abfahrt {SwissTime.Format(departure.Value)} liegt nicht vor der Ankunft {SwissTime.Format(arrival.Value)}."));
         }
 
         var legs = (answer.Legs ?? []).Select(leg => new TravelLeg(
             leg.Kind?.Trim() ?? "",
             leg.Line?.Trim(),
             leg.From?.Trim() ?? "",
-            leg.Departure is null ? null : Time(leg.Departure, $"{label}: Teilstrecke ab {leg.From}", issues),
+            leg.Departure is null ? null : Time(leg.Departure, role, $"{label}: Teilstrecke ab {leg.From}", issues),
             leg.DeparturePlatform?.Trim(),
             leg.To?.Trim() ?? "",
-            leg.Arrival is null ? null : Time(leg.Arrival, $"{label}: Teilstrecke bis {leg.To}", issues),
+            leg.Arrival is null ? null : Time(leg.Arrival, role, $"{label}: Teilstrecke bis {leg.To}", issues),
             leg.ArrivalPlatform?.Trim(),
             leg.WalkMinutes)).ToList();
 
         return new TravelConnection(departure.Value, arrival.Value, answer.From?.Trim() ?? "", answer.To?.Trim() ?? "", answer.Transfers, legs);
     }
 
-    private static DateTimeOffset? Time(string? text, string what, List<string> issues)
+    private static DateTimeOffset? Time(string? text, TravelRole role, string what, List<TravelIssue> issues)
     {
         var value = text?.Trim() ?? "";
         if (DateTime.TryParseExact(value, ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
@@ -192,7 +193,7 @@ public sealed class TravelAgent
             return time;
         }
 
-        issues.Add($"{what}: Zeit '{value}' ist ungültig (erwartet JJJJ-MM-TTTHH:MM).");
+        issues.Add(new TravelIssue(TravelIssueKind.InvalidConnection, role, $"{what}: Zeit '{value}' ist ungültig (erwartet JJJJ-MM-TTTHH:MM)."));
         return null;
     }
 

@@ -1,0 +1,137 @@
+using System.Diagnostics;
+
+using Weibel.Agents.Author;
+using Weibel.Agents.Research;
+using Weibel.Agents.Review;
+using Weibel.Agents.Travel;
+using Weibel.Core.Budget;
+using Weibel.Core.Requests;
+using Weibel.Core.Sources;
+using Weibel.Core.Telemetry;
+
+namespace Weibel.Workflow.Checks;
+
+/// <summary>
+/// Fact check with revision loop and cleanup (AK-5.1 to AK-5.4; plan.md, section 5): the author writes, the
+/// deterministic check runs, then the reviewer if there is one and the deterministic check passed. Defects go back
+/// to the author, at most <see cref="MaxRevisionRounds"/> times. After the last round sentences with deterministic
+/// defects are removed and listed; the reviewer's open defects stay in the text and are listed in the note.
+/// </summary>
+public sealed class FactCheck(AuthorAgent author, ReviewerAgent? reviewer, SourceRegistry sources)
+{
+    /// <summary>Revision rounds per version (AK-5.3); the count starts again after a rejection.</summary>
+    public const int MaxRevisionRounds = 2;
+
+    /// <param name="start">After a rejection: the rejected version with the reviewer's comment (AK-6.2).</param>
+    /// <exception cref="BudgetExceededException">The run's budget is used up.</exception>
+    public async Task<CheckedBriefing> RunAsync(
+        BriefingRequest request, ResearchFindings research, TravelPlan? travel, AuthorRevision? start, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(research);
+
+        using var activity = WeibelTelemetry.Source.StartActivity("factcheck");
+        activity?.SetTag("weibel.factcheck.reviewer", reviewer is not null);
+        activity?.SetTag("weibel.factcheck.after_rejection", start is not null);
+
+        var rounds = new List<FactCheckRound>();
+        var briefing = await author.WriteAsync(request, research, start, cancellationToken);
+        Review? review;
+        for (var round = 0; ; round++)
+        {
+            using (var span = WeibelTelemetry.Source.StartActivity("factcheck.round"))
+            {
+                review = null;
+                using (var deterministic = WeibelTelemetry.Source.StartActivity("factcheck.deterministic"))
+                {
+                    deterministic?.SetTag("weibel.factcheck.issues", briefing.Issues.Count);
+                }
+
+                if (briefing.Issues.Count == 0 && reviewer is not null && briefing.Sentences.Any())
+                {
+                    review = await reviewer.ReviewAsync(request, briefing, cancellationToken);
+                }
+
+                var (references, valid) = References(briefing);
+                rounds.Add(new FactCheckRound(round, briefing.Issues.Count, review?.Issues.Count, references, valid));
+                span?.SetTag("weibel.factcheck.round", round);
+                span?.SetTag("weibel.factcheck.deterministic_issues", briefing.Issues.Count);
+                span?.SetTag("weibel.factcheck.review_issues", review?.Issues.Count);
+            }
+
+            var issues = briefing.Issues.Select(issue => issue.Message).Concat(review?.Issues.Select(issue => issue.Message) ?? []).ToList();
+            if (issues.Count == 0 || round == MaxRevisionRounds)
+            {
+                break;
+            }
+
+            briefing = await author.WriteAsync(request, research, new AuthorRevision(briefing, issues, start?.Comment), cancellationToken);
+        }
+
+        using var cleanup = WeibelTelemetry.Source.StartActivity("factcheck.cleanup");
+        var result = Cleanup(briefing, review, research, travel, rounds, reviewer is not null);
+        cleanup?.SetTag("weibel.factcheck.removed_sentences", result.Note.RemovedSentences.Count);
+        cleanup?.SetTag("weibel.factcheck.open_review_issues", result.Note.OpenReviewIssues.Count);
+        cleanup?.SetTag("weibel.factcheck.removed_connections", result.Note.RemovedConnections.Count);
+        activity?.SetTag("weibel.factcheck.revision_rounds", result.Note.RevisionRounds);
+        activity?.SetTag("weibel.factcheck.citation_validity_before", result.CitationValidityBeforeCleanup);
+        activity?.SetTag("weibel.factcheck.passed", result.Note.Passed);
+        return result;
+    }
+
+    /// <summary>
+    /// Removes sentences with deterministic defects and unknown ids of sentences that keep a valid source, renumbers
+    /// the sources (AK-5.4), and removes connections that were in no Perron result of the run.
+    /// </summary>
+    private CheckedBriefing Cleanup(
+        Briefing briefing, Review? review, ResearchFindings research, TravelPlan? travel, List<FactCheckRound> rounds, bool reviewerUsed)
+    {
+        var removing = briefing.Issues.Where(issue => issue.RemovesSentence && issue.SentenceId is not null)
+            .GroupBy(issue => issue.SentenceId!)
+            .ToDictionary(group => group.Key, group => group.Select(issue => issue.Kind).Distinct().ToList());
+        var removed = briefing.Sentences.Where(sentence => removing.ContainsKey(sentence.Id))
+            .Select(sentence => new RemovedSentence(sentence.Text, removing[sentence.Id])).ToList();
+        var dropped = briefing.Sentences.Where(sentence => !removing.ContainsKey(sentence.Id)).SelectMany(sentence => sentence.UnknownSources).ToList();
+
+        var cleaned = AuthorAgent.Validate(briefing.ToAnswer(sentence => !removing.ContainsKey(sentence.Id), keepUnknownSources: false), research, sources);
+        Activity.Current?.SetTag("weibel.factcheck.remaining_issues", cleaned.Issues.Count(issue => issue.Kind != BriefingIssueKind.TooLong));
+
+        var removedConnections = new List<TravelRole>();
+        if (travel is not null)
+        {
+            foreach (var issue in travel.Issues.Where(issue => issue.Kind == TravelIssueKind.NotSeen))
+            {
+                removedConnections.Add(issue.Role);
+                travel = issue.Role == TravelRole.Recommended ? travel with { Recommended = null } : travel with { Alternative = null };
+            }
+        }
+
+        var note = new FactCheckNote(
+            rounds.Count - 1,
+            reviewerUsed,
+            reviewerUsed && review is not null,
+            removed,
+            dropped,
+            review?.Issues ?? [],
+            cleaned.Words > AuthorAgent.MaxWords ? cleaned.Words : null,
+            travel?.Issues ?? [],
+            removedConnections);
+        return new CheckedBriefing(cleaned, travel, note, rounds);
+    }
+
+    /// <summary>Source references of a version: each sentence counts at least once; valid are known ids of sentences without a removing defect.</summary>
+    public static (int References, int Valid) References(Briefing briefing)
+    {
+        ArgumentNullException.ThrowIfNull(briefing);
+        var defective = briefing.Issues.Where(issue => issue.RemovesSentence).Select(issue => issue.SentenceId).ToHashSet();
+        var references = 0;
+        var valid = 0;
+        foreach (var sentence in briefing.Sentences)
+        {
+            references += Math.Max(1, sentence.SourceIds.Count + sentence.UnknownSources.Count);
+            valid += defective.Contains(sentence.Id) ? 0 : sentence.SourceIds.Count;
+        }
+
+        return (references, valid);
+    }
+}

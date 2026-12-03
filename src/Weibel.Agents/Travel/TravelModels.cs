@@ -46,7 +46,7 @@ public sealed record TravelPlan(
     TravelConnection? Recommended,
     TravelConnection? Alternative,
     IReadOnlyList<string> Notes,
-    IReadOnlyList<string> Issues,
+    IReadOnlyList<TravelIssue> Issues,
     DateTimeOffset ArriveBy,
     IReadOnlyList<RejectedToolCall> RejectedToolCalls)
 {
@@ -54,3 +54,24 @@ public sealed record TravelPlan(
 
     public bool IsValid => Recommended is not null && Issues.Count == 0;
 }
+
+public enum TravelRole
+{
+    Recommended,
+    Alternative,
+}
+
+public enum TravelIssueKind
+{
+    /// <summary>A time that cannot be read, or a departure not before the arrival.</summary>
+    InvalidConnection,
+    ArrivesTooLate,
+    /// <summary>The connection is in no Perron result of this run.</summary>
+    NotSeen,
+    /// <summary>A connection of the same result arrives in time and leaves more than the tolerance later.</summary>
+    LaterMissed,
+    AlternativeNotEarlier,
+}
+
+/// <summary>A violation of AK-3.2 or AK-3.3 found in the travel plan; <see cref="Message"/> in German.</summary>
+public sealed record TravelIssue(TravelIssueKind Kind, TravelRole Role, string Message);

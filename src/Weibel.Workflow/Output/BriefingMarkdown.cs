@@ -7,6 +7,7 @@ using Weibel.Agents.Research;
 using Weibel.Agents.Travel;
 using Weibel.Core.Requests;
 using Weibel.Core.Sources;
+using Weibel.Workflow.Checks;
 
 namespace Weibel.Workflow.Output;
 
@@ -17,7 +18,8 @@ namespace Weibel.Workflow.Output;
 /// </summary>
 public static partial class BriefingMarkdown
 {
-    public static string Render(Briefing briefing, BriefingRequest request, SourceRegistry sources, TravelPlan? travel)
+    /// <param name="note">The «Prüfvermerk» of the fact check; without it the section is left out.</param>
+    public static string Render(Briefing briefing, BriefingRequest request, SourceRegistry sources, TravelPlan? travel, FactCheckNote? note = null)
     {
         ArgumentNullException.ThrowIfNull(briefing);
         ArgumentNullException.ThrowIfNull(request);
@@ -55,6 +57,12 @@ public static partial class BriefingMarkdown
         }
 
         text.AppendLine().AppendLine(Coverage(briefing.Coverage, t));
+
+        if (note is not null)
+        {
+            var heading = request.Language == BriefingLanguage.Fr ? NoteTexts.French.Heading : NoteTexts.German.Heading;
+            text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {heading}").AppendLine().AppendLine(Note(note, request.Language));
+        }
 
         if (briefing.Citations.Count > 0)
         {

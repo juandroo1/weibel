@@ -29,7 +29,7 @@ public sealed partial class AuthorAgent
     public const int MaxWords = 900;
 
     /// <summary>Characters of source text per source in the data block.</summary>
-    public const int MaxSourceCharacters = 3000;
+    public const int MaxSourceCharacters = DataBlocks.MaxSourceCharacters;
 
     private static readonly JsonSerializerOptions RevisionJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -70,7 +70,7 @@ public sealed partial class AuthorAgent
         activity?.SetTag("weibel.author.issues", briefing.Issues.Count);
         foreach (var issue in briefing.Issues)
         {
-            activity?.AddEvent(new ActivityEvent("author_issue", tags: new ActivityTagsCollection { ["weibel.issue"] = issue }));
+            activity?.AddEvent(new ActivityEvent("author_issue", tags: new ActivityTagsCollection { ["weibel.issue"] = issue.Message }));
         }
 
         return briefing;
@@ -104,23 +104,22 @@ public sealed partial class AuthorAgent
 
         text.AppendLine(request.Language == BriefingLanguage.Fr ? "Sprache des Briefings: Französisch (fr)" : "Sprache des Briefings: Deutsch (de)");
 
-        Block(text, "daten typ=\"erkenntnisse\"", "daten", string.Join('\n', research.Findings.Select(finding =>
+        DataBlocks.Append(text, "daten typ=\"erkenntnisse\"", "daten", string.Join('\n', research.Findings.Select(finding =>
             $"- {finding.Claim} [Quellen: {string.Join(", ", finding.SourceIds.Select(id => id.Value))}]")));
 
-        var cited = research.Findings.SelectMany(finding => finding.SourceIds).Distinct().ToList();
-        Block(text, "daten typ=\"quellen\"", "daten", string.Join("\n\n", cited.Select(id => sources.TryGet(id, out var source) ? Describe(source) : $"## {id.Value}\n(Text nicht verfügbar)")));
+        DataBlocks.AppendSources(text, research.Findings.SelectMany(finding => finding.SourceIds), sources);
 
         if (revision is not null)
         {
-            Block(text, "daten typ=\"vorherige-fassung\"", "daten", JsonSerializer.Serialize(revision.Previous.ToAnswer(), RevisionJson));
+            DataBlocks.Append(text, "daten typ=\"vorherige-fassung\"", "daten", JsonSerializer.Serialize(revision.Previous.ToAnswer(), RevisionJson));
             if (revision.Issues.Count > 0)
             {
-                Block(text, "daten typ=\"maengel\"", "daten", string.Join('\n', revision.Issues.Select(issue => $"- {issue}")));
+                DataBlocks.Append(text, "daten typ=\"maengel\"", "daten", string.Join('\n', revision.Issues.Select(issue => $"- {issue}")));
             }
 
             if (!string.IsNullOrWhiteSpace(revision.Comment))
             {
-                Block(text, "kommentar-freigabe", "kommentar-freigabe", revision.Comment.Trim());
+                DataBlocks.Append(text, "kommentar-freigabe", "kommentar-freigabe", revision.Comment.Trim());
             }
         }
 
@@ -138,8 +137,9 @@ public sealed partial class AuthorAgent
 
         var numbers = new Dictionary<SourceId, int>();
         var citations = new List<Citation>();
-        var issues = new List<string>();
+        var issues = new List<BriefingIssue>();
         var sections = new List<BriefingSectionText>();
+        var count = 0;
 
         foreach (var (section, paragraphs) in Sections(answer))
         {
@@ -149,12 +149,13 @@ public sealed partial class AuthorAgent
                 var sentences = new List<BriefingSentence>();
                 foreach (var sentence in paragraph?.Sentences ?? [])
                 {
-                    var text = Whitespace().Replace(sentence?.Text ?? "", " ").Trim();
+                    var text = DataBlocks.OneLine(sentence?.Text ?? "");
                     if (text.Length == 0)
                     {
                         continue;
                     }
 
+                    var sentenceId = $"S{++count}";
                     var ids = new List<SourceId>();
                     var unknown = new List<string>();
                     foreach (var raw in sentence!.Sources ?? [])
@@ -169,18 +170,24 @@ public sealed partial class AuthorAgent
                         else if (!string.IsNullOrWhiteSpace(raw))
                         {
                             unknown.Add(raw.Trim());
-                            issues.Add($"Unbekannte Quelle «{raw.Trim()}» im Satz «{text}».");
+                            issues.Add(new BriefingIssue(BriefingIssueKind.UnknownSource, sentenceId, text, raw.Trim()));
                         }
                     }
 
                     if (ids.Count == 0)
                     {
-                        issues.Add($"Satz ohne gültige Quelle: «{text}».");
+                        issues.Add(new BriefingIssue(BriefingIssueKind.MissingSource, sentenceId, text, null));
                     }
 
                     if (SentenceBoundary().IsMatch(text))
                     {
-                        issues.Add($"Mehrere Sätze in einem Eintrag: «{text}».");
+                        issues.Add(new BriefingIssue(BriefingIssueKind.SeveralSentences, sentenceId, text, null));
+                    }
+
+                    var texts = ids.SelectMany(id => sources.TryGet(id, out var source) ? source.Texts : []).ToList();
+                    foreach (var quote in Quotes.In(text).Where(quote => !Quotes.Found(quote, texts)))
+                    {
+                        issues.Add(new BriefingIssue(BriefingIssueKind.QuoteNotFound, sentenceId, text, quote));
                     }
 
                     var cites = ids.Select(id =>
@@ -193,7 +200,7 @@ public sealed partial class AuthorAgent
 
                         return n;
                     }).ToList();
-                    sentences.Add(new BriefingSentence(text, ids, cites, unknown));
+                    sentences.Add(new BriefingSentence(sentenceId, text, ids, cites, unknown));
                 }
 
                 if (sentences.Count > 0)
@@ -208,7 +215,7 @@ public sealed partial class AuthorAgent
         var words = sections.SelectMany(section => section.Paragraphs).SelectMany(paragraph => paragraph.Sentences).Sum(sentence => Word().Count(sentence.Text));
         if (words > MaxWords)
         {
-            issues.Add($"Das Briefing hat {words} Wörter, erlaubt sind höchstens {MaxWords}.");
+            issues.Add(new BriefingIssue(BriefingIssueKind.TooLong, null, null, words.ToString(CultureInfo.InvariantCulture)));
         }
 
         return new Briefing(sections, citations, research.Gaps, research.Coverage, words, issues);
@@ -221,53 +228,6 @@ public sealed partial class AuthorAgent
         yield return (BriefingSection.Positions, answer?.Positions);
         yield return (BriefingSection.OpenPoints, answer?.OpenPoints);
     }
-
-    private static string Describe(RetrievedSource source)
-    {
-        var facts = new List<string> { $"Typ: {source.SourceType}" };
-        if (source.SpeakerName is not null)
-        {
-            facts.Add($"Redner/in: {source.SpeakerName}{(source.ParlGroup is null ? "" : $" ({source.ParlGroup})")}");
-        }
-
-        if (source.Council is not null)
-        {
-            facts.Add($"Rat: {source.Council}");
-        }
-
-        if (source.Date is { } date)
-        {
-            facts.Add($"Datum: {date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}");
-        }
-
-        if (source.BusinessNumbers.Count > 0)
-        {
-            facts.Add($"Geschäft: {string.Join(", ", source.BusinessNumbers)}");
-        }
-
-        if (source.Title is not null)
-        {
-            facts.Add($"Titel: {Whitespace().Replace(source.Title, " ").Trim()}");
-        }
-
-        var text = string.Join("\n…\n", source.Texts.Select(part => part.Trim()));
-        if (text.Length > MaxSourceCharacters)
-        {
-            text = text[..MaxSourceCharacters].TrimEnd() + " […]";
-        }
-
-        return $"## {source.Id.Value}\n{string.Join(" · ", facts)}\nText:\n{text}";
-    }
-
-    /// <summary>A marked block; a closing tag inside the content is defused so that no content can end the block early.</summary>
-    private static void Block(StringBuilder text, string open, string close, string content)
-    {
-        var safe = content.Replace($"</{close}", $"<\\/{close}", StringComparison.OrdinalIgnoreCase);
-        text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"<{open}>").AppendLine(safe).AppendLine(CultureInfo.InvariantCulture, $"</{close}>");
-    }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
 
     /// <summary>
     /// End of a sentence inside a text: . ! or ? (also before » or "), then a space and a capital letter. Not after a
