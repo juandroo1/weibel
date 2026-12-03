@@ -54,12 +54,13 @@ public partial class DockerConfigTests
     }
 
     [Fact]
-    public void Aspire_dashboard_is_pinned_and_reachable_on_18888()
+    public void Aspire_dashboard_is_pinned_and_reachable_on_localhost_only()
     {
         var dashboard = Service("aspire-dashboard");
 
         Assert.Matches(@"^mcr\.microsoft\.com/dotnet/aspire-dashboard:\d+\.\d+\.\d+$", (string)dashboard["image"]);
-        Assert.Equal(["127.0.0.1:18888:18888"], Strings(dashboard["ports"]));
+        // UI, and OTLP for local runs outside Docker (task 2.6).
+        Assert.Equal(["127.0.0.1:18888:18888", "127.0.0.1:4317:18889"], Strings(dashboard["ports"]));
     }
 
     [Theory]

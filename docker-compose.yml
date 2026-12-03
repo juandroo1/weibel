@@ -9,6 +9,8 @@ services:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
     ports:
       - "127.0.0.1:18888:18888"
+      # OTLP/gRPC for local runs outside Docker (dotnet run with OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317)
+      - "127.0.0.1:4317:18889"
     environment:
       # Local only: no login for the UI and no API key for OTLP.
       ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
