@@ -1,5 +1,7 @@
 # Weibel
 
+[![CI](https://github.com/juandroo1/weibel/actions/workflows/ci.yml/badge.svg)](https://github.com/juandroo1/weibel/actions/workflows/ci.yml)
+
 Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet: Aus Datum, Uhrzeit, Startort und Thema oder Geschäftsnummer erstellt es ein Briefing mit Quellenangaben und einen Anreiseplan. Ein Faktencheck prüft das Briefing, und ein Mensch gibt es frei, bevor etwas ausgegeben wird.
 
 > **Status:** im Aufbau. Umsetzung nach [`specs/001-weibel/tasks.md`](specs/001-weibel/tasks.md).
@@ -78,7 +80,9 @@ docker compose --profile test up -d --build --wait
 docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
 ```
 
-Die Mocks liefern vorerst die Tool-Listen der echten Server; die Wiedergabe aufgezeichneter Tool-Aufrufe folgt mit Task 1.2. Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte. CI folgt mit Task 0.3.
+Die Mocks liefern vorerst die Tool-Listen der echten Server; die Wiedergabe aufgezeichneter Tool-Aufrufe folgt mit Task 1.2. Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte.
+
+Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
 
 ## Arbeitsweise
 
