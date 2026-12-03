@@ -6,8 +6,6 @@ using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 
-using ModelContextProtocol.Client;
-
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Spike;
@@ -48,16 +46,19 @@ static int Usage()
     return 1;
 }
 
-async Task<(CostMeter Meter, IList<AITool> Tools, McpClient Mcp)> ConnectAsync(Func<McpSettings, McpServerDefinition> server, params string[] allowlist)
+async Task<(CostMeter Meter, IList<AITool> Tools, McpToolSource Mcp)> ConnectAsync(Func<McpSettings, McpServerDefinition> server, params string[] allowlist)
 {
     var llm = LlmSettings.FromEnvironment(Environment.GetEnvironmentVariable);
-    var definition = server(McpSettings.FromEnvironment(Environment.GetEnvironmentVariable));
+    var settings = McpSettings.FromEnvironment(Environment.GetEnvironmentVariable);
+    var definition = server(settings);
     Console.WriteLine($"Backend {llm.Backend}, Modell {Model}, MCP {definition.DisplayName} ({definition.Endpoint})");
+    if (settings.RecordDirectory is { } recordDirectory)
+    {
+        Console.WriteLine($"Aufzeichnung nach {Path.GetFullPath(recordDirectory)}");
+    }
 
-    var mcp = await McpClient.CreateAsync(
-        new HttpClientTransport(new HttpClientTransportOptions { Endpoint = definition.Endpoint, TransportMode = HttpTransportMode.StreamableHttp }),
-        cancellationToken: token);
-    var tools = (await mcp.ListToolsAsync(cancellationToken: token)).Where(tool => allowlist.Contains(tool.Name)).Cast<AITool>().ToList();
+    var mcp = await McpToolSource.ConnectAsync(definition, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+    var tools = mcp.Select(allowlist).ToList();
     Console.WriteLine($"Tools (Allowlist): {string.Join(", ", tools.Select(tool => tool.Name))}");
     return (new CostMeter(ChatClientFactory.Create(llm, Model)), tools, mcp);
 }

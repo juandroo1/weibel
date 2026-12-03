@@ -9,11 +9,13 @@ public sealed record McpServerDefinition(string Id, string DisplayName, Uri Endp
 /// Endpoints and timeout of the two MCP servers, read from environment variables (plan.md, section 7).
 /// Without a value the local defaults apply (servers on the host, Weibel without Docker).
 /// </summary>
-public sealed record McpSettings(McpServerDefinition Parlament, McpServerDefinition Perron, TimeSpan Timeout)
+/// <param name="RecordDirectory">WEIBEL_RECORD_DIR: record tools/list and every tool call as fixtures; null = off.</param>
+public sealed record McpSettings(McpServerDefinition Parlament, McpServerDefinition Perron, TimeSpan Timeout, string? RecordDirectory = null)
 {
     public const string ParlamentUrlVariable = "PARLAMENT_MCP_URL";
     public const string PerronUrlVariable = "PERRON_MCP_URL";
     public const string TimeoutVariable = "WEIBEL_MCP_TIMEOUT_SECONDS";
+    public const string RecordDirectoryVariable = "WEIBEL_RECORD_DIR";
 
     public static readonly Uri DefaultParlamentUrl = new("http://127.0.0.1:8000/mcp");
     public static readonly Uri DefaultPerronUrl = new("http://127.0.0.1:8080/mcp");
@@ -32,7 +34,8 @@ public sealed record McpSettings(McpServerDefinition Parlament, McpServerDefinit
         return new McpSettings(
             new McpServerDefinition("parlament", "Parlament-RAG", ReadUrl(getVariable, ParlamentUrlVariable, DefaultParlamentUrl), ParlamentTools),
             new McpServerDefinition("perron", "Perron", ReadUrl(getVariable, PerronUrlVariable, DefaultPerronUrl), PerronTools),
-            TimeSpan.FromSeconds(ReadTimeoutSeconds(getVariable)));
+            TimeSpan.FromSeconds(ReadTimeoutSeconds(getVariable)),
+            getVariable(RecordDirectoryVariable) is { } directory && !string.IsNullOrWhiteSpace(directory) ? directory.Trim() : null);
     }
 
     private static Uri ReadUrl(Func<string, string?> getVariable, string variable, Uri defaultUrl)
