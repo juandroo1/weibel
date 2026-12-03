@@ -1,7 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Agents.AI" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Weibel.Core\Weibel.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Instructions of the agents (CLAUDE.md: prompts/ as .md files), embedded so the images need no extra files. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\prompts\*.md" LogicalName="prompts/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
