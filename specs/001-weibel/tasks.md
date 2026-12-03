@@ -17,7 +17,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 2 – Agenten und Workflow
 
-- [ ] 2.1 Anfrage-Modell und Intake ohne LLM mit injizierbarer Uhr (AK-1.1 bis AK-1.3)
+- [x] 2.1 Anfrage-Modell und Intake ohne LLM mit injizierbarer Uhr (AK-1.1 bis AK-1.3)
 - [ ] 2.2 Recherche-Agent mit Allowlist (Filter und Middleware) und strukturierter Ausgabe inkl. Datenstand (AK-2.1 bis AK-2.3)
 - [ ] 2.3 Reise-Agent mit Allowlist und strukturierter Ausgabe, späteste realistische Verbindung (AK-3.1 bis AK-3.3)
 - [ ] 2.4 Autor-Agent mit festen Abschnitten, Zitaten und Datenstand (AK-4.1 bis AK-4.5)
