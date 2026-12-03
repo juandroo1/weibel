@@ -89,7 +89,7 @@ public class McpToolSourceTests
     [Fact]
     public async Task Fixture_miss_becomes_a_span_event_and_the_model_does_not_see_it()
     {
-        using var activities = new ActivityRecorder();
+        using var activities = new ActivityRecorder(WeibelMcpTool.ActivitySourceName);
         await using var mock = new MockServer("perron");
         await using var source = await ConnectAsync(mock, "bahninfrastruktur");
 
@@ -139,28 +139,4 @@ public class McpToolSourceTests
 
         await Assert.ThrowsAnyAsync<Exception>(() => ConnectAsync(mock, "perron-ausfall"));
     }
-}
-
-[CollectionDefinition(nameof(ActivityTests), DisableParallelization = true)]
-public sealed class ActivityTests;
-
-/// <summary>Collects the spans of Weibel's MCP client.</summary>
-internal sealed class ActivityRecorder : IDisposable
-{
-    private readonly ActivityListener listener;
-
-    public ActivityRecorder()
-    {
-        listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == WeibelMcpTool.ActivitySourceName,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = Completed.Add,
-        };
-        ActivitySource.AddActivityListener(listener);
-    }
-
-    public List<Activity> Completed { get; } = [];
-
-    public void Dispose() => listener.Dispose();
 }

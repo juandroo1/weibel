@@ -6,6 +6,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 
+using Weibel.Core.Configuration;
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Spike;
@@ -48,10 +49,10 @@ static int Usage()
 
 async Task<(CostMeter Meter, IList<AITool> Tools, McpToolSource Mcp)> ConnectAsync(Func<McpSettings, McpServerDefinition> server, params string[] allowlist)
 {
-    var llm = LlmSettings.FromEnvironment(Environment.GetEnvironmentVariable);
-    var settings = McpSettings.FromEnvironment(Environment.GetEnvironmentVariable);
+    var configuration = WeibelConfiguration.Load(WeibelConfiguration.FromEnvironment());
+    var settings = configuration.McpSettings;
     var definition = server(settings);
-    Console.WriteLine($"Backend {llm.Backend}, Modell {Model}, MCP {definition.DisplayName} ({definition.Endpoint})");
+    Console.WriteLine($"Backend {configuration.Llm.Backend}, Modell {Model}, MCP {definition.DisplayName} ({definition.Endpoint})");
     if (settings.RecordDirectory is { } recordDirectory)
     {
         Console.WriteLine($"Aufzeichnung nach {Path.GetFullPath(recordDirectory)}");
@@ -60,7 +61,7 @@ async Task<(CostMeter Meter, IList<AITool> Tools, McpToolSource Mcp)> ConnectAsy
     var mcp = await McpToolSource.ConnectAsync(definition, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
     var tools = mcp.Select(allowlist).ToList();
     Console.WriteLine($"Tools (Allowlist): {string.Join(", ", tools.Select(tool => tool.Name))}");
-    return (new CostMeter(ChatClientFactory.Create(llm, Model)), tools, mcp);
+    return (new CostMeter(ChatClientFactory.CreateBackend(configuration.Llm, Model)), tools, mcp);
 }
 
 static void PrintToolCalls(AgentResponse response)

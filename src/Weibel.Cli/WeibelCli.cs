@@ -1,6 +1,6 @@
 using System.CommandLine;
 
-using Weibel.Core.Mcp;
+using Microsoft.Extensions.Configuration;
 
 namespace Weibel.Cli;
 
@@ -10,15 +10,15 @@ public static class WeibelCli
     /// <param name="args">Command-line arguments.</param>
     /// <param name="output">Receives the command result.</param>
     /// <param name="error">Receives usage and configuration errors.</param>
-    /// <param name="getVariable">Reads environment variables; tests pass their own values.</param>
-    /// <param name="mcpCheck">Checks one MCP server; tests pass one bound to an in-process mock.</param>
+    /// <param name="configuration">Settings of plan.md, section 7 (environment variables; tests pass their own).</param>
+    /// <param name="services">MCP check, model check and telemetry; tests pass mocks.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
     public static async Task<int> RunAsync(
         string[] args,
         TextWriter output,
         TextWriter error,
-        Func<string, string?> getVariable,
-        McpServerCheck mcpCheck,
+        IConfiguration configuration,
+        CliServices services,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -26,8 +26,15 @@ public static class WeibelCli
         var root = new RootCommand(
             "Weibel: Briefing und Anreiseplan für einen Termin im Bundeshaus, mit Faktencheck und Freigabe.");
 
-        var check = new Command("check", "Prüft, ob die MCP-Server von Parlament-RAG und Perron erreichbar sind und die erwarteten Tools anbieten.");
-        check.SetAction((_, token) => new CheckCommand(mcpCheck, getVariable).RunAsync(output, error, token));
+        var noModel = new Option<bool>("--no-model") { Description = "Ohne Modellprüfung (kein LLM-Aufruf, keine Kosten)." };
+        var check = new Command(
+            "check",
+            "Prüft die Konfiguration, ob die MCP-Server von Parlament-RAG und Perron erreichbar sind und die erwarteten Tools anbieten, "
+            + "und ob jedes konfigurierte Modell antwortet (ein kurzer Aufruf pro Modell).")
+        {
+            noModel,
+        };
+        check.SetAction((result, token) => new CheckCommand(configuration, services).RunAsync(result.GetValue(noModel), output, error, token));
         root.Subcommands.Add(check);
 
         var parseResult = root.Parse(args);

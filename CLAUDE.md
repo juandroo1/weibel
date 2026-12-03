@@ -31,7 +31,7 @@ Docker ist die Referenzumgebung. Was dort nicht läuft, gilt als nicht fertig.
 ```bash
 cp .env.example .env                                     # einmalig, Werte eintragen
 docker compose up -d --build                             # Aspire Dashboard, baut auch das CLI-Image
-docker compose run --rm weibel check                     # MCP-Server erreichbar, Tools vorhanden?
+docker compose run --rm weibel check --no-model          # MCP-Server erreichbar, Tools vorhanden? (ohne --no-model: auch die Modelle)
 docker compose run --rm weibel brief --date 2027-03-02 --time 10:00 \
   --from "Muri bei Bern" --topic "Ausbau Bahninfrastruktur"
 docker compose run --rm weibel runs                      # Läufe auflisten
@@ -45,7 +45,8 @@ Gegen die Mock-MCP-Server statt der echten Server:
 
 ```bash
 docker compose --profile test up -d --build --wait
-docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
+docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \
+  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check --no-model
 ```
 
 Das Aspire Dashboard mit allen Traces läuft unter `http://127.0.0.1:18888`.
@@ -137,7 +138,7 @@ Bei jedem Pull Request (auch bei jedem weiteren Push in dessen Branch), bei jede
 
 1. Job `build-test`: `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
 2. Job `docker`: `docker compose --profile evals build` (alle Images).
-3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (ab Task 1.3 mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach immer `docker compose --profile evals --profile test down -v`.
+3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach immer `docker compose --profile evals --profile test down -v`.
 
 Workflow: `.github/workflows/ci.yml`. Pushes auf Branches ohne Pull Request lösen keinen Lauf aus (keine doppelten Läufe). Die CI braucht keine Secrets.
 

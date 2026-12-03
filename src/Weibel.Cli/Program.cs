@@ -1,5 +1,5 @@
 using Weibel.Cli;
-using Weibel.Core.Mcp;
+using Weibel.Core.Configuration;
 
 using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += (_, eventArgs) =>
@@ -9,4 +9,4 @@ Console.CancelKeyPress += (_, eventArgs) =>
 };
 
 return await WeibelCli.RunAsync(
-    args, Console.Out, Console.Error, Environment.GetEnvironmentVariable, new McpServerCheck(), cancellation.Token);
+    args, Console.Out, Console.Error, WeibelConfiguration.FromEnvironment(), CliServices.Default, cancellation.Token);
