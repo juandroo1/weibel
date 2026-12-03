@@ -35,7 +35,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         var now = clock.GetUtcNow();
         var record = new RunRecord(
             runId.Value, RunStatus.Running, request.Subject, request.Appointment, request.Language.ToString().ToLowerInvariant(), now, now,
-            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null);
+            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null, Variant: services.Variant);
         await store.SaveAsync(record, CancellationToken.None);
 
         var (manager, checkpoints) = store.Checkpoints(runId);
@@ -43,7 +43,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         StreamingRun run;
         try
         {
-            run = await InProcessExecution.RunStreamingAsync(BriefingWorkflow.Build(services), request, manager, runId.Value, cancellationToken);
+            run = await InProcessExecution.RunStreamingAsync(BriefingWorkflow.Build(services, record.Variant), request, manager, runId.Value, cancellationToken);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -91,7 +91,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         StreamingRun run;
         try
         {
-            run = await InProcessExecution.ResumeStreamingAsync(BriefingWorkflow.Build(services), checkpoint, manager, cancellationToken);
+            run = await InProcessExecution.ResumeStreamingAsync(BriefingWorkflow.Build(services, record.Variant), checkpoint, manager, cancellationToken);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

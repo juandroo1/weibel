@@ -26,7 +26,8 @@ public sealed record RunRecord(
     int Rejections,
     IReadOnlyList<string> TraceIds,
     string? Message,
-    double ActiveSeconds = 0);
+    double ActiveSeconds = 0,
+    RunVariant Variant = RunVariant.Workflow);
 
 /// <summary>
 /// Runs under <c>WEIBEL_DATA_DIR</c>: <c>runs/&lt;run-id&gt;/run.json</c> and the checkpoints of the run in

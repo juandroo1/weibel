@@ -6,6 +6,7 @@ using Weibel.Agents;
 using Weibel.Agents.Author;
 using Weibel.Agents.Research;
 using Weibel.Agents.Review;
+using Weibel.Agents.Single;
 using Weibel.Agents.Travel;
 using Weibel.Core.Budget;
 using Weibel.Core.Mcp;
@@ -32,18 +33,30 @@ public static class BriefingWorkflow
     /// <summary>Source of the framework's workflow spans (invoke_workflow, executor.process, message.send).</summary>
     public static readonly ActivitySource TelemetrySource = new($"{WeibelTelemetry.SourceName}.Workflow");
 
-    public static Workflow Build(RunServices services)
+    /// <param name="variant">
+    /// <c>workflow</c> and <c>workflow-no-reviewer</c>: research and travel in parallel, then author and fact check;
+    /// <c>single-agent</c>: one agent, then the same fact check without reviewer (plan.md, section 1).
+    /// </param>
+    public static Workflow Build(RunServices services, RunVariant variant = RunVariant.Workflow)
     {
         ArgumentNullException.ThrowIfNull(services);
         var start = new StartExecutor();
-        var research = new ResearchExecutor(services);
-        var travel = new TravelExecutor(services);
-        var briefing = new BriefingExecutor(services);
+        var briefing = new BriefingExecutor(services, variant);
         var approval = RequestPort.Create<ApprovalRequest, ApprovalDecision>(ApprovalPortId);
-        return new WorkflowBuilder(start)
-            .WithName(Name)
-            .AddFanOutEdge(start, [research, travel])
-            .AddFanInBarrierEdge([research, travel], briefing)
+        var builder = new WorkflowBuilder(start).WithName(Name);
+        if (variant == RunVariant.SingleAgent)
+        {
+            var single = new SingleExecutor(services);
+            builder.AddEdge(start, single).AddEdge(single, briefing);
+        }
+        else
+        {
+            var research = new ResearchExecutor(services);
+            var travel = new TravelExecutor(services);
+            builder.AddFanOutEdge(start, [research, travel]).AddFanInBarrierEdge([research, travel], briefing);
+        }
+
+        return builder
             .AddEdge(briefing, approval)
             .AddEdge(approval, briefing)
             .WithOutputFrom(briefing)
@@ -133,20 +146,56 @@ public static class BriefingWorkflow
         }
     }
 
+    /// <summary>
+    /// The single agent with the tools of both servers (<c>single-agent</c>): its first version, research gaps and
+    /// travel plan go to the fact check. A server that is down is handled as in the workflow (AK-8.3).
+    /// </summary>
+    private sealed class SingleExecutor(RunServices services) : Executor<BriefingRequest, SingleDone>("single")
+    {
+        public override async ValueTask<SingleDone> HandleAsync(BriefingRequest message, IWorkflowContext context, CancellationToken cancellationToken = default)
+        {
+            var started = services.Clock.GetUtcNow();
+            var (parlament, perron) = (new McpCallMonitor(), new McpCallMonitor());
+            SingleResult? result = null;
+            var timing = new StepTiming("single", started, 0);
+            if (services.ParlamentTools is not null || services.PerronTools is not null)
+            {
+                var agent = new SingleAgent(
+                    services.Configuration, parlament.Watch(services.ParlamentTools ?? []), perron.Watch(services.PerronTools ?? []), services.Sources, services.TravelLog,
+                    services.Budget, services.Backends.Single);
+                (result, timing) = await Timed(services.Clock, "single", () => agent.RunAsync(message, cancellationToken));
+            }
+
+            var parlamentOutage = services.ParlamentTools is null ? Outage(DataSource.Parlament, services.ParlamentError ?? "keine Verbindung")
+                : parlament.AllFailed ? Outage(DataSource.Parlament, parlament.LastError ?? "alle Aufrufe gescheitert")
+                : null;
+            var perronOutage = services.PerronTools is null ? Outage(DataSource.Perron, services.PerronError ?? "keine Verbindung")
+                : perron.AllFailed ? Outage(DataSource.Perron, perron.LastError ?? "alle Aufrufe gescheitert")
+                : null;
+            var findings = parlamentOutage is null && result is not null ? result.Research : Unavailable(result?.Research.RejectedToolCalls ?? []);
+            return new SingleDone(
+                new ResearchDone(message, findings, timing, parlamentOutage),
+                new TravelDone(perronOutage is null ? result?.Travel : null, timing, perronOutage),
+                parlamentOutage is null ? result?.Draft : null);
+        }
+    }
+
     /// <summary>Author, fact check and approval; the only executor with state.</summary>
-    private sealed class BriefingExecutor(RunServices services) : Executor("briefing")
+    private sealed class BriefingExecutor(RunServices services, RunVariant variant) : Executor("briefing")
     {
         private const string StateKey = "run";
 
         private ResearchDone? research;
         private TravelDone? travel;
         private RunState? state;
+        private Briefing? draft;
 
         protected override ProtocolBuilder ConfigureProtocol(ProtocolBuilder protocolBuilder) =>
             protocolBuilder
                 .ConfigureRoutes(routes => routes
                     .AddHandler<ResearchDone>(OnResearchAsync)
                     .AddHandler<TravelDone>(OnTravelAsync)
+                    .AddHandler<SingleDone>(OnSingleAsync)
                     .AddHandler<ApprovalDecision>(DecideAsync))
                 .SendsMessage<ApprovalRequest>()
                 .YieldsOutput<RunOutcome>();
@@ -160,6 +209,12 @@ public static class BriefingWorkflow
         private ValueTask OnTravelAsync(TravelDone message, IWorkflowContext context, CancellationToken cancellationToken)
         {
             travel = message;
+            return ContinueAsync(context, cancellationToken);
+        }
+
+        private ValueTask OnSingleAsync(SingleDone message, IWorkflowContext context, CancellationToken cancellationToken)
+        {
+            (research, travel, draft) = (message.Research, message.Travel, message.Draft);
             return ContinueAsync(context, cancellationToken);
         }
 
@@ -181,10 +236,11 @@ public static class BriefingWorkflow
             // AK-8.3: without research there is nothing to write or check; the briefing has the travel plan only.
             var (check, step) = research.Outage is not null
                 ? (Checks.FactCheck.WithoutResearch(travel.Plan), new StepTiming("factcheck", services.Clock.GetUtcNow(), 0))
-                : await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, cancellationToken));
+                : await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, draft, cancellationToken));
+            var steps = variant == RunVariant.SingleAgent ? [research.Step, step] : new[] { research.Step, travel.Step, step };
             state = new RunState(
                 request, research.Findings, travel.Plan, check, 0, services.Sources.Snapshot(), services.Budget.Usage, services.Budget.Agents,
-                [research.Step, travel.Step, step], [Summary(0, check)], [], outages);
+                steps, [Summary(0, check)], [], outages);
             await RequestApprovalAsync(context, cancellationToken);
         }
 
@@ -261,9 +317,12 @@ public static class BriefingWorkflow
                 rejection, check.Note, check.Rounds, check.CitationValidityBeforeCleanup, references == 0 ? 1.0 : (double)valid / references);
         }
 
+        /// <summary>The writer and reviewer of the variant (plan.md, section 1).</summary>
         private FactCheck FactCheck() => new(
-            new AuthorAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Author),
-            new ReviewerAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Reviewer),
+            variant == RunVariant.SingleAgent
+                ? new SingleAgent(services.Configuration, [], [], services.Sources, services.TravelLog, services.Budget, services.Backends.Single)
+                : new AuthorAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Author),
+            variant == RunVariant.Workflow ? new ReviewerAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Reviewer) : null,
             services.Sources);
 
         protected override async ValueTask OnCheckpointingAsync(IWorkflowContext context, CancellationToken cancellationToken = default)

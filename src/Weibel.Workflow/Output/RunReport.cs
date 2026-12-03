@@ -38,9 +38,6 @@ public sealed record RunReport(
     IReadOnlyList<SourceOutage> Outages,
     IReadOnlyList<string> Outputs)
 {
-    /// <summary>Only the workflow exists so far; the variants follow with task 2.9.</summary>
-    public const string WorkflowVariant = "workflow";
-
     public static JsonSerializerOptions Json { get; } = new()
     {
         WriteIndented = true,
@@ -60,7 +57,7 @@ public sealed record RunReport(
             record.RunId,
             record.TraceIds,
             RunStatus.Approved,
-            WorkflowVariant,
+            record.Variant.Name(),
             configuration.Llm.Backend,
             new Dictionary<string, string>
             {

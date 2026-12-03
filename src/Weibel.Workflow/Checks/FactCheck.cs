@@ -17,15 +17,24 @@ namespace Weibel.Workflow.Checks;
 /// to the author, at most <see cref="MaxRevisionRounds"/> times. After the last round sentences with deterministic
 /// defects are removed and listed; the reviewer's open defects stay in the text and are listed in the note.
 /// </summary>
-public sealed class FactCheck(AuthorAgent author, ReviewerAgent? reviewer, SourceRegistry sources)
+/// <param name="author">Writes and revises: the author, or the single agent in <c>single-agent</c>.</param>
+/// <param name="reviewer">Only in the variant <c>workflow</c>.</param>
+public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, SourceRegistry sources)
 {
     /// <summary>Revision rounds per version (AK-5.3); the count starts again after a rejection.</summary>
     public const int MaxRevisionRounds = 2;
 
     /// <param name="start">After a rejection: the rejected version with the reviewer's comment (AK-6.2).</param>
     /// <exception cref="BudgetExceededException">The run's budget is used up.</exception>
+    public Task<CheckedBriefing> RunAsync(
+        BriefingRequest request, ResearchFindings research, TravelPlan? travel, AuthorRevision? start, CancellationToken cancellationToken) =>
+        RunAsync(request, research, travel, start, null, cancellationToken);
+
+    /// <param name="start">After a rejection: the rejected version with the reviewer's comment (AK-6.2).</param>
+    /// <param name="draft">A first version that is already written (<c>single-agent</c>); then the loop starts with its check.</param>
+    /// <exception cref="BudgetExceededException">The run's budget is used up.</exception>
     public async Task<CheckedBriefing> RunAsync(
-        BriefingRequest request, ResearchFindings research, TravelPlan? travel, AuthorRevision? start, CancellationToken cancellationToken)
+        BriefingRequest request, ResearchFindings research, TravelPlan? travel, AuthorRevision? start, Briefing? draft, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(research);
@@ -35,7 +44,7 @@ public sealed class FactCheck(AuthorAgent author, ReviewerAgent? reviewer, Sourc
         activity?.SetTag("weibel.factcheck.after_rejection", start is not null);
 
         var rounds = new List<FactCheckRound>();
-        var briefing = await author.WriteAsync(request, research, start, cancellationToken);
+        var briefing = draft ?? await author.WriteAsync(request, research, start, cancellationToken);
         Review? review;
         for (var round = 0; ; round++)
         {

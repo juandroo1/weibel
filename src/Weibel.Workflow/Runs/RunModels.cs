@@ -1,3 +1,4 @@
+using Weibel.Agents.Author;
 using Weibel.Agents.Research;
 using Weibel.Agents.Travel;
 using Weibel.Core.Budget;
@@ -28,6 +29,10 @@ public sealed record ResearchDone(BriefingRequest Request, ResearchFindings Find
 /// <summary>Result of the travel branch.</summary>
 /// <param name="Plan">Null when Perron was not reachable (<paramref name="Outage"/>, AK-8.3).</param>
 public sealed record TravelDone(TravelPlan? Plan, StepTiming Step, SourceOutage? Outage = null);
+
+/// <summary>Result of the single agent (<c>single-agent</c>): both branches at once, with its first version.</summary>
+/// <param name="Draft">Null when Parlament-RAG was down or the agent wrote nothing.</param>
+public sealed record SingleDone(ResearchDone Research, TravelDone Travel, Briefing? Draft);
 
 /// <summary>The MCP servers Weibel reads from.</summary>
 public enum DataSource

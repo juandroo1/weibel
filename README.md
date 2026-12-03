@@ -29,6 +29,16 @@ Parlament-RAG     Perron
      briefing.md · anreise.ics · run-report.json
 ```
 
+Für die Evals gibt es drei Varianten mit gleichem Rahmen (Faktencheck mit Revisionsschleife, Freigabe, Ausgabe, gleiches Modell und Budget):
+
+| Variante | Agenten | Prüf-Agent |
+|---|---|---|
+| `workflow` | Recherche, Reise, Autor, Prüfer | ✓ |
+| `workflow-no-reviewer` | Recherche, Reise, Autor | – |
+| `single-agent` | ein Agent mit allen Tools beider MCP-Server (`prompts/single.md`, `WEIBEL_MODEL_SINGLE`); überarbeitet ohne Tools | – |
+
+`brief` startet immer `workflow`; die anderen Varianten wählt der Eval-Runner. Die Variante steht in `run.json` und `run-report.json`.
+
 - **Agenten und Workflow:** [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) 1.28 mit Claude über die Anthropic API.
 - **Daten:** ausschliesslich über MCP: Debatten und Geschäfte aus [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG), Verbindungen des öffentlichen Verkehrs aus [Perron](https://github.com/juandroo1/perron).
 - **Observability:** OpenTelemetry, Traces im Aspire Dashboard.

@@ -8,7 +8,8 @@ using Weibel.Core.Travel;
 namespace Weibel.Workflow.Runs;
 
 /// <summary>For tests: replaces the LLM backend of a role, e.g. with a fake chat client; null keeps the configured one.</summary>
-public sealed record AgentBackends(IChatClient? Research = null, IChatClient? Travel = null, IChatClient? Author = null, IChatClient? Reviewer = null);
+public sealed record AgentBackends(
+    IChatClient? Research = null, IChatClient? Travel = null, IChatClient? Author = null, IChatClient? Reviewer = null, IChatClient? Single = null);
 
 /// <summary>
 /// What the executors of one run share: configuration, budget, the sources read and the Perron results of this run,
@@ -23,6 +24,9 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
     public AgentBackends Backends { get; } = backends ?? new AgentBackends();
 
     public SourceRegistry Sources { get; } = new();
+
+    /// <summary>Variant of a new run (plan.md, section 1); a resumed run keeps the variant it started with.</summary>
+    public RunVariant Variant { get; init; } = RunVariant.Workflow;
 
     /// <summary>Clock for the times in the report (start of steps, approvals).</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;

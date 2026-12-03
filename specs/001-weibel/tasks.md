@@ -25,7 +25,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 - [x] 2.6 Workflow-Graph mit Fan-out/Fan-in, Schleifen, Freigabe im Terminal, Ablehnungen, Checkpoints, `weibel resume` (interaktiv, `--approve`, `--reject`), `weibel runs`, Exit-Codes (AK-6.1 bis AK-6.4)
 - [x] 2.7 Ausgabe: `briefing.md`, `anreise.ics`, `run-report.json` mit Trace-ID (AK-7.1, AK-7.2, AK-9.2)
 - [x] 2.8 Guardrails: Injection-Tests mit Fixtures und Canary-String, Teilresultat bei Ausfall eines MCP-Servers (AK-8.1, AK-8.3)
-- [ ] 2.9 Varianten `single-agent` und `workflow-no-reviewer` mit identischem Rahmen (plan.md, Abschnitt 1)
+- [x] 2.9 Varianten `single-agent` und `workflow-no-reviewer` mit identischem Rahmen (plan.md, Abschnitt 1)
 
 ## Phase 3 – Evals
 
