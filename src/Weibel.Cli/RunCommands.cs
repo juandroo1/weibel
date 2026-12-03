@@ -45,23 +45,26 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
         {
             activity?.SetTag("weibel.run_id", runId.Value);
             var settings = config.McpSettings;
-            McpToolSource? parlament = null;
-            McpToolSource? perron = null;
-            try
+            // AK-8.3: one server missing is a partial result with a note; without both there is nothing to brief.
+            var (parlament, parlamentError) = await TryConnectAsync(settings, settings.Parlament, cancellationToken);
+            var (perron, perronError) = await TryConnectAsync(settings, settings.Perron, cancellationToken);
+            if (parlament is null && perron is null)
             {
-                parlament = await ConnectAsync(settings, settings.Parlament, cancellationToken);
-                perron = await ConnectAsync(settings, settings.Perron, cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                await error.WriteLineAsync($"{(parlament is null ? settings.Parlament : settings.Perron).DisplayName} nicht erreichbar: {exception.Message}");
-                if (parlament is not null)
-                {
-                    await parlament.DisposeAsync();
-                }
-
+                await error.WriteLineAsync($"{settings.Parlament.DisplayName} nicht erreichbar: {parlamentError}");
+                await error.WriteLineAsync($"{settings.Perron.DisplayName} nicht erreichbar: {perronError}");
+                await error.WriteLineAsync("Ohne beide Server ist kein Briefing möglich.");
                 activity?.SetStatus(ActivityStatusCode.Error);
                 return ExitCodes.Error;
+            }
+
+            if (parlament is null)
+            {
+                await error.WriteLineAsync($"{settings.Parlament.DisplayName} nicht erreichbar: {parlamentError} Der Lauf geht ohne Recherche weiter (nur Anreise).");
+            }
+
+            if (perron is null)
+            {
+                await error.WriteLineAsync($"{settings.Perron.DisplayName} nicht erreichbar: {perronError} Der Lauf geht ohne Anreise weiter.");
             }
 
             await using (parlament)
@@ -70,8 +73,11 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
                 await output.WriteLineAsync($"Lauf {runId}: Recherche und Reise laufen …");
                 var run = new RunServices(config, new RunBudget(config.Budget), services.Backends)
                 {
-                    ParlamentTools = parlament.Select(McpSettings.ParlamentTools),
-                    PerronTools = perron.Select(McpSettings.PerronTools),
+                    ParlamentTools = parlament?.Select(McpSettings.ParlamentTools),
+                    PerronTools = perron?.Select(McpSettings.PerronTools),
+                    ParlamentError = parlamentError,
+                    PerronError = perronError,
+                    Clock = services.Clock,
                 };
                 var prompt = noWait ? NoApprovalPrompt.Instance : services.Prompt(output);
                 result = await new BriefingRunner(Store(config), services.Clock).StartAsync(runId, request, run, prompt, activity?.TraceId.ToString(), cancellationToken);
@@ -119,7 +125,7 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
         using (var activity = WeibelTelemetry.Source.StartActivity("weibel.resume"))
         {
             activity?.SetTag("weibel.run_id", runId.Value);
-            var run = new RunServices(config, new RunBudget(config.Budget), services.Backends);
+            var run = new RunServices(config, new RunBudget(config.Budget), services.Backends) { Clock = services.Clock };
             result = await new BriefingRunner(Store(config), services.Clock).ResumeAsync(runId, run, prompt, activity?.TraceId.ToString(), cancellationToken);
             SetStatus(activity, result);
         }
@@ -168,8 +174,19 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
 
     private static RunStore Store(WeibelConfiguration config) => new(config.Data.DataDirectory);
 
-    private Task<McpToolSource> ConnectAsync(McpSettings settings, McpServerDefinition server, CancellationToken cancellationToken) =>
-        McpToolSource.ConnectAsync(server, settings.Timeout, settings.RecordDirectory, services.McpHttp(server), cancellationToken);
+    /// <summary>The server's tools, or the reason it could not be connected.</summary>
+    private async Task<(McpToolSource? Source, string? Error)> TryConnectAsync(McpSettings settings, McpServerDefinition server, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await McpToolSource.ConnectAsync(server, settings.Timeout, settings.RecordDirectory, services.McpHttp(server), cancellationToken), null);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+        {
+            var message = exception.Message.TrimEnd();
+            return (null, message.EndsWith('.') ? message : message + ".");
+        }
+    }
 
     private static void SetStatus(Activity? activity, RunResult result)
     {
@@ -191,7 +208,9 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
 
                 break;
             case RunStatus.Rejected:
-                await output.WriteLineAsync($"Lauf {id}: abgelehnt nach {config.Workflow.MaxRejections} Ablehnungen, keine Ausgabe.");
+                await output.WriteLineAsync(result.Message is null
+                    ? $"Lauf {id}: abgelehnt nach {config.Workflow.MaxRejections} Ablehnungen, keine Ausgabe."
+                    : $"Lauf {id}: abgelehnt, keine Ausgabe. {result.Message}");
                 break;
             case RunStatus.AwaitingApproval:
                 await output.WriteLineAsync($"Lauf {id} wartet auf Freigabe. Fortsetzen mit: weibel resume {id}");
