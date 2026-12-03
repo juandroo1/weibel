@@ -8,6 +8,7 @@
     <Project Path="src/Weibel.Workflow/Weibel.Workflow.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Weibel.Agents.Tests/Weibel.Agents.Tests.csproj" />
     <Project Path="tests/Weibel.Architecture.Tests/Weibel.Architecture.Tests.csproj" />
     <Project Path="tests/Weibel.Cli.Tests/Weibel.Cli.Tests.csproj" />
     <Project Path="tests/Weibel.Core.Tests/Weibel.Core.Tests.csproj" />
