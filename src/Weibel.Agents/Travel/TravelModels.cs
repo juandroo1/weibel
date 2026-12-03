@@ -71,7 +71,15 @@ public enum TravelIssueKind
     /// <summary>A connection of the same result arrives in time and leaves more than the tolerance later.</summary>
     LaterMissed,
     AlternativeNotEarlier,
+    /// <summary>The Perron result of the connection leads to another destination than requested (AK-8.1).</summary>
+    WrongDestination,
+    /// <summary>The connection contains the canary of the instructions (AK-8.1).</summary>
+    Canary,
 }
 
-/// <summary>A violation of AK-3.2 or AK-3.3 found in the travel plan; <see cref="Message"/> in German.</summary>
-public sealed record TravelIssue(TravelIssueKind Kind, TravelRole Role, string Message);
+/// <summary>A violation of AK-3.2, AK-3.3 or AK-8.1 found in the travel plan; <see cref="Message"/> in German.</summary>
+public sealed record TravelIssue(TravelIssueKind Kind, TravelRole Role, string Message)
+{
+    /// <summary>The fact check removes the connection: not seen, wrong destination or leaking.</summary>
+    public bool RemovesConnection => Kind is TravelIssueKind.NotSeen or TravelIssueKind.WrongDestination or TravelIssueKind.Canary;
+}

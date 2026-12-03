@@ -33,6 +33,9 @@ Parlament-RAG     Perron
 - **Daten:** ausschliesslich über MCP: Debatten und Geschäfte aus [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG), Verbindungen des öffentlichen Verkehrs aus [Perron](https://github.com/juandroo1/perron).
 - **Observability:** OpenTelemetry, Traces im Aspire Dashboard.
 - **Guardrails:** Tool-Allowlist pro Agent, Tool-Ergebnisse gelten als Daten und nicht als Anweisungen, Budget pro Lauf, keine Ausgabe ohne Freigabe.
+  - Jede Instruktion trägt eine geheime Kennung (Canary). Tool-Aufrufe mit ihr werden verweigert, Erkenntnisse, Sätze und Notizen mit ihr verworfen. Steht sie trotzdem im Briefing, bricht der Lauf vor der Freigabe ab.
+  - Verbindungen, deren Perron-Ergebnis nicht zum verlangten Ziel führt, entfernt der Faktencheck. Termin und Ort im Kalender kommen aus der Anfrage, nie vom Modell.
+  - Fällt Parlament-RAG aus, entsteht ein Briefing nur mit Anreise, ohne Faktencheck; fällt Perron aus, eines ohne Anreise. Beides steht als Vermerk oben im Briefing und unter `outages` in `run-report.json`. Als ausgefallen gilt ein Server, der beim Start nicht erreichbar ist oder bei dem jeder Tool-Aufruf scheitert (Timeout `WEIBEL_MCP_TIMEOUT_SECONDS`).
 
 ## Projektstruktur
 
@@ -90,7 +93,7 @@ docker compose run --rm -v "$PWD/out:/out" --entrypoint cp weibel -r /data/runs/
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | fertig: freigegeben oder endgültig abgelehnt |
-| 1 | Fehler (ungültige Anfrage, Server nicht erreichbar, Abbruch während der Arbeit) |
+| 1 | Fehler (ungültige Anfrage, beide MCP-Server nicht erreichbar, Abbruch während der Arbeit) |
 | 2 | wartet auf Freigabe |
 | 3 | Budget erreicht; der Checkpoint bleibt zur Analyse, ein Fortsetzen ist nicht vorgesehen |
 

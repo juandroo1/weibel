@@ -158,8 +158,19 @@ public sealed partial class AuthorAgent
                     var sentenceId = $"S{++count}";
                     var ids = new List<SourceId>();
                     var unknown = new List<string>();
+                    if (Prompts.Leaks(text) || (sentence!.Sources ?? []).Any(Prompts.Leaks))
+                    {
+                        issues.Add(new BriefingIssue(BriefingIssueKind.Canary, sentenceId, text, null));
+                        Activity.Current?.AddEvent(new ActivityEvent("canary_detected"));
+                    }
+
                     foreach (var raw in sentence!.Sources ?? [])
                     {
+                        if (Prompts.Leaks(raw))
+                        {
+                            continue;
+                        }
+
                         if (sources.Resolve(raw) is { } id)
                         {
                             if (!ids.Contains(id))

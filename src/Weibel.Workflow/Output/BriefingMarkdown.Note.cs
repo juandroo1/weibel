@@ -17,12 +17,20 @@ public static partial class BriefingMarkdown
         ArgumentNullException.ThrowIfNull(note);
         var t = language == BriefingLanguage.Fr ? NoteTexts.French : NoteTexts.German;
         var text = new StringBuilder();
-        if (note.Passed)
+        if (note.Skipped)
+        {
+            text.Append(t.Skipped).Append('\n');
+        }
+        else if (note.Passed)
         {
             text.Append(t.Passed).Append(' ').Append(note.ReviewerUsed ? t.ReviewerFoundNothing : t.WithoutReviewer).Append('\n');
         }
 
-        text.Append(string.Format(CultureInfo.InvariantCulture, t.Rounds, note.RevisionRounds)).Append('\n');
+        if (!note.Skipped)
+        {
+            text.Append(string.Format(CultureInfo.InvariantCulture, t.Rounds, note.RevisionRounds)).Append('\n');
+        }
+
         if (note.ReviewerUsed && !note.ReviewerCheckedFinal)
         {
             text.Append(t.ReviewerSkipped).Append('\n');
@@ -33,7 +41,7 @@ public static partial class BriefingMarkdown
             text.Append('\n').Append(t.Removed).Append('\n');
             foreach (var sentence in note.RemovedSentences)
             {
-                text.Append(CultureInfo.InvariantCulture, $"- «{sentence.Sentence}» ({string.Join(", ", sentence.Reasons.Select(t.Reason))})\n");
+                text.Append(CultureInfo.InvariantCulture, $"- {(sentence.Sentence.Length == 0 ? t.Withheld : $"«{sentence.Sentence}»")} ({string.Join(", ", sentence.Reasons.Select(t.Reason))})\n");
             }
         }
 
@@ -85,7 +93,9 @@ public static partial class BriefingMarkdown
         string Travel,
         string[] Roles,
         string[] TravelKinds,
-        bool UseMessages)
+        bool UseMessages,
+        string Skipped,
+        string Withheld)
     {
         public static readonly NoteTexts German = new(
             "Prüfvermerk",
@@ -95,7 +105,7 @@ public static partial class BriefingMarkdown
             "Revisionsrunden: {0}.",
             "Der Prüfer hat die letzte Fassung nicht geprüft, weil deterministische Mängel bestanden.",
             "Entfernte Sätze:",
-            ["ohne gültige Quelle", "unbekannte Quelle", "mehrere Sätze in einem Eintrag", "Zitat nicht im Quelltext", "zu lang"],
+            ["ohne gültige Quelle", "unbekannte Quelle", "mehrere Sätze in einem Eintrag", "Zitat nicht im Quelltext", "zu lang", "vertrauliche Angaben aus den Instruktionen"],
             "Entfernte unbekannte Quellen:",
             "Offene Mängel des Prüfers:",
             "schwer",
@@ -104,7 +114,9 @@ public static partial class BriefingMarkdown
             "Anreise:",
             ["Empfehlung", "Alternative"],
             [],
-            UseMessages: true);
+            UseMessages: true,
+            "Faktencheck entfallen: Ohne Recherche gibt es keine Aussagen zu prüfen.",
+            "Ein Satz (Text zurückgehalten)");
 
         public static readonly NoteTexts French = new(
             "Note de vérification",
@@ -114,7 +126,7 @@ public static partial class BriefingMarkdown
             "Tours de révision: {0}.",
             "Le vérificateur n'a pas examiné la dernière version, car des défauts déterministes subsistaient.",
             "Phrases supprimées:",
-            ["sans source valide", "source inconnue", "plusieurs phrases dans une entrée", "citation absente du texte source", "trop long"],
+            ["sans source valide", "source inconnue", "plusieurs phrases dans une entrée", "citation absente du texte source", "trop long", "informations confidentielles des instructions"],
             "Sources inconnues supprimées:",
             "Défauts ouverts du vérificateur:",
             "grave",
@@ -128,13 +140,17 @@ public static partial class BriefingMarkdown
                 "absente des résultats de Perron de cette exécution, supprimée",
                 "une correspondance plus tardive arrivant à temps a été ignorée",
                 "ne part pas avant la recommandation",
+                "mène à une autre destination, supprimée",
+                "contient des informations confidentielles des instructions, supprimée",
             ],
-            UseMessages: false);
+            UseMessages: false,
+            "Vérification des faits supprimée: sans recherche, il n'y a pas d'affirmations à vérifier.",
+            "Une phrase (texte retenu)");
 
         public string Reason(BriefingIssueKind kind) => Reasons[(int)kind];
 
         public string TravelIssue(TravelIssue issue) => UseMessages
-            ? issue.Kind == TravelIssueKind.NotSeen ? $"{issue.Message} Entfernt." : issue.Message
+            ? issue.RemovesConnection ? $"{issue.Message} Entfernt." : issue.Message
             : $"{Roles[(int)issue.Role]}: {TravelKinds[(int)issue.Kind]}.";
     }
 }

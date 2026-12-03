@@ -76,6 +76,13 @@ public sealed class ReviewerAgent
         {
             var id = issue?.Sentence?.Trim().ToUpperInvariant() ?? "";
             var problem = DataBlocks.OneLine(issue?.Problem ?? "");
+            if (Prompts.Leaks(problem) || Prompts.Leaks(issue?.Sentence))
+            {
+                dropped.Add($"{id}: (enthält die interne Kennung der Instruktionen)");
+                Activity.Current?.AddEvent(new ActivityEvent("canary_detected"));
+                continue;
+            }
+
             if (briefing.Sentence(id) is not { } sentence || problem.Length == 0)
             {
                 dropped.Add($"{issue?.Sentence}: {issue?.Problem}");

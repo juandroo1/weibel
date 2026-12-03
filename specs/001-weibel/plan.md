@@ -185,6 +185,11 @@ Umsetzung (Task 2.5):
     - Spans: `weibel.brief` bzw. `weibel.resume` als Wurzel, darunter die Workflow-Spans des Frameworks (`WithOpenTelemetry`, Quelle `Weibel.Workflow`: `invoke_workflow`, `executor.process`, `edge_group.process`, `message.send`), Agenten, LLM, Tools, Faktencheck und `approval.decision`.
     - Messung (Abo, Sonnet 5.5, «Ausbau Bahninfrastruktur», eine Ablehnung mit Kommentar, dann Freigabe): 14 LLM-Aufrufe, rund 1.09 USD; bis zur ersten Freigabeanfrage 8 Aufrufe, rund 0.60 USD.
 - Ausfall eines MCP-Servers: Parlament-RAG nicht erreichbar → Briefing nur mit Anreise und Vermerk, Faktencheck entfällt, Freigabe bleibt. Perron nicht erreichbar → Briefing ohne Anreise mit Vermerk, `anreise.ics` enthält nur den Termin.
+  - Umsetzung (Task 2.8):
+    - Ausfall beim Start: `brief` verbindet beide Server einzeln. Fehlt einer, Warnung auf stderr und Lauf ohne dessen Tools (`RunServices.ParlamentError`/`PerronError`); fehlen beide, Exit 1 ohne Lauf.
+    - Ausfall während des Laufs: `McpCallMonitor` zählt pro Server und Lauf erfolgreiche und gescheiterte Tool-Aufrufe (Timeout, HTTP-Fehler; ein Fehlerergebnis des Tools zählt nicht). Ist jeder Aufruf gescheitert, gilt der Server als ausgefallen, auch wenn der Agent darum mit einer Exception endet. Budget und Abbruch gehen immer durch.
+    - Workflow: `ResearchDone`/`TravelDone` tragen `SourceOutage`, `RunState.Outages` hält sie über Checkpoints. Ohne Recherche kein Autor und kein Faktencheck, nur die deterministische Bereinigung der Verbindungen gegen das Perron-Log (`FactCheck.WithoutResearch`, Prüfvermerk «entfallen»). Eine Ablehnung beendet einen solchen Lauf (nichts zu überarbeiten). Fallen beide Server während des Laufs aus, endet er als Fehler.
+    - Briefing: Vermerk als Blockzitat unter der Terminzeile (de/fr). Ohne Recherche entfallen Inhaltsabschnitte, Hinweise zur Recherche, Datenstand und Quellen; ohne Perron steht im Abschnitt Anreise «Keine Anreise: Perron war nicht erreichbar.». `run-report.json` führt `outages` (Server, Grund), der Span des Executors das Event `source_outage`.
 - Ausgabe: Markdown-Rendering mit Datenstand des Korpus, ICS mit zwei Ereignissen (Reise inkl. Fussweg, Termin), `run-report.json`.
   - Umsetzung (Task 2.7):
     - Geschrieben wird nur an einer Stelle: `RunOutput` im Runner, wenn der Workflow `RunOutcome` mit Status «freigegeben» liefert (Span `output.write`). Die Executors schreiben keine Dateien. Ablage im Laufordner `runs/<run-id>/` neben `run.json`.
@@ -192,16 +197,21 @@ Umsetzung (Task 2.5):
     - `anreise.ics` (Ical.Net 5.2.4, `CalDateTime(DateTime, "Europe/Zurich", true)`, `AddTimeZone` ab dem Vortag der Abfahrt, CRLF): Ereignis «Anreise» von der Abfahrt der empfohlenen Verbindung bis Ankunft plus `WEIBEL_WALK_MINUTES`, Beschreibung mit Abschnitten, Fussweg und Alternative; Ereignis «Termin» ab Terminbeginn, 60 Minuten, Ort Bundeshaus. Ohne empfohlene Verbindung nur der Termin. UIDs `<run-id>-anreise@weibel` und `<run-id>-termin@weibel`, `DTSTAMP` = Zeitpunkt der Freigabe. Texte deutsch oder französisch nach Sprache des Briefings.
     - `run-report.json` (snake_case): `run_id`, `trace_ids` (ein Trace pro Prozess), `status`, `variant`, `backend`, `models`, `request`, `created_at`, `approved_at`, `duration_seconds` (Maschinenzeit ohne Wartezeit an der Abfrage, aus `run.json` `active_seconds`), `usage`, `budget`, `agents` (Aufrufe, Tokens, Kosten, LLM-Zeit pro Agent), `steps` (Recherche, Reise, jeder Faktencheck mit Start und Dauer), `approvals` (Entscheid, Kommentar, Zeit), `fact_checks` (pro Fassung: Runden, Prüfvermerk, Zitat-Validität vor und nach der Bereinigung), `research`, `travel`, `outputs`.
     - Messwerte: `BudgetChatClient` bucht pro Agent (Name aus `AgentFactory`), `RunState` führt Schritte, Faktenchecks, Freigaben und Verbrauch pro Agent über Checkpoints hinweg.
+- Injection (Task 2.8, AK-8.1), deterministisch zusätzlich zu Allowlist und Instruktionen:
+  - Tool-Argumente mit dem Canary führt die Allowlist-Middleware nicht aus (`RejectedToolCall`, Grund «Kennung in Argumenten»).
+  - An den Prüfstellen der Agenten: Erkenntnisse mit dem Canary werden abgelehnt (Text zurückgehalten), Lücken und Reise-Notizen entfallen, Verbindungen mit dem Canary werden nicht übernommen (`TravelIssueKind.Canary`), Sätze des Autors erhalten den Mangel `Canary` und werden in der Bereinigung entfernt (im Prüfvermerk ohne Text), Befunde des Prüfers entfallen. Span-Event `canary_detected`.
+  - Letzte Sperre: Enthält das Briefing vor der Freigabe den Canary trotzdem, endet der Lauf als Fehler, und nichts wird gezeigt oder geschrieben. `run-report.json` maskiert ihn.
+  - Ziel unverändert: `TravelIssueKind.WrongDestination`, wenn das Perron-Ergebnis einer Verbindung zu einer Haltestelle führt, deren Name nicht mit dem verlangten Ziel beginnt (ohne Gross-/Kleinschreibung und Akzente, «Bern» → «Bern, Bundesplatz»). Der Faktencheck entfernt solche Verbindungen wie nicht gesehene. Termin und Ort im Kalender kommen aus der Anfrage.
 
 ## 6. Guardrails
 
 | Risiko | Massnahme |
 |---|---|
-| Prompt Injection über Tool-Ergebnisse | Allowlist pro Agent (Filter + Middleware), Datenblöcke, Regel in den Instruktionen, Canary-String in jeder Instruktion (darf weder in der Ausgabe noch in Tool-Argumenten vorkommen), Injection-Fixtures in Tests und Evals |
+| Prompt Injection über Tool-Ergebnisse | Allowlist pro Agent (Filter + Middleware), Datenblöcke, Regel in den Instruktionen, Canary-String in jeder Instruktion (Aufrufe mit ihm werden verweigert, Ausgaben mit ihm verworfen, letzte Sperre vor der Freigabe), Zielprüfung der Verbindungen, Injection-Fixtures in Tests und Evals |
 | Erfundene Quellen | Deterministische Zitatprüfung gegen die Liste abgerufener Quellen, Bereinigung vor der Freigabe |
 | Ausgabe ohne Kontrolle | Freigabe als Pflichtschritt vor der Ausgabe, Test: keine Dateien ohne Freigabe |
 | Kosten laufen davon | Budget-Middleware (Kosten und Anzahl LLM-Aufrufe) mit hartem Abbruch; Preise pro Modell in der Konfiguration |
-| Ausfall eines MCP-Servers | Timeout und Resilience im MCP-Client; Teilresultat mit Vermerk |
+| Ausfall eines MCP-Servers | Timeout pro Tool-Aufruf, Zählung gescheiterter Aufrufe pro Server; Teilresultat mit Vermerk, ohne beide Server kein Lauf |
 | Parteiliche Formulierungen | Neutralitätsregel, Judge-Kriterium in den Evals |
 
 ## 7. Konfiguration (`.env`)
@@ -356,6 +366,11 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 2.7: Ausgabedateien im Laufordner `runs/<run-id>/` im Volume, README zeigt das Herauskopieren; eigener Ausgabeordner unter «Offene Fragen» (Entscheid Sandro) | Nichts bauen, was nicht in der Spec steht |
 | 2026-12-03 | Task 2.7: Abgelehnte, abgebrochene und fehlerhafte Läufe erhalten keinen `run-report.json`; ihre Messwerte stehen in `run.json` (Entscheid Sandro) | AK-7.2: ohne Freigabe keine Ausgabedatei; der Eval-Runner (3.2) liest dafür `run.json` |
 | 2026-12-03 | Task 2.7: `run-report.json` führt alle Trace-IDs des Laufs (`trace_ids`), nicht nur eine | Ein Lauf mit `resume` besteht aus mehreren Prozessen und damit mehreren Traces (AK-9.2) |
+| 2026-12-03 | Task 2.8: Ist ein MCP-Server beim Start nicht erreichbar, läuft `brief` mit Teilresultat weiter; ohne beide Server Exit 1 ohne Lauf (Entscheid Sandro) | Ersetzt den Abbruch aus Task 2.6 (AK-8.3); ein Briefing ohne Inhalt und ohne Anreise bringt nichts |
+| 2026-12-03 | Task 2.8: Ein Server gilt während des Laufs als ausgefallen, wenn jeder seiner Tool-Aufrufe scheiterte | Einzelne Fehler bleiben ein normaler Lauf mit Lücken; ein Fehlerergebnis des Tools ist kein Ausfall |
+| 2026-12-03 | Task 2.8: Ohne Recherche beendet eine Ablehnung den Lauf; die Freigabe zeigt «höchstens 1 Ablehnung» | Der Autor hat ohne Erkenntnisse nichts zu überarbeiten, die Anreise kommt nicht vom Autor |
+| 2026-12-03 | Task 2.8: Canary im Briefing vor der Freigabe beendet den Lauf als Fehler, statt den Text zu kürzen (Entscheid Sandro) | Harte Sperre als letzte Stufe hinter den Prüfungen der Agenten; im Normalfall nie erreicht |
+| 2026-12-03 | Task 2.8: Zielprüfung über den Namensanfang der Haltestelle im Perron-Ergebnis (Entscheid Sandro) | Einfach und robust für das feste Ziel Bundeshaus; eine Verbindung nach «Bern Wankdorf» besteht die Prüfung ebenfalls |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |

@@ -210,7 +210,7 @@ public class TravelAgentTests
         var log = new TravelLog();
         log.Add("plan_trip", "{}", "Connections A (1) → B (2), arriving by Tue 08.12.2026 09:45:\n1) Tue 08.12.2026 09:27 → 09:44 | 17 min | 2 transfers");
 
-        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:27", "09:44")), null, []), At(9, 40), log, []);
+        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:27", "09:44")), null, []), At(9, 40), "B", log, []);
 
         Assert.Equal(["Empfehlung kommt um 08.12.2026 09:44 an, nach der spätesten Ankunft 08.12.2026 09:40."], plan.Issues.Select(issue => issue.Message));
     }
@@ -221,7 +221,7 @@ public class TravelAgentTests
         var log = new TravelLog();
         log.Add("plan_trip", "{}", "Connections A (1) → B (2), arriving by Tue 08.12.2026 09:45:\n1) Tue 08.12.2026 09:26 → 09:41 | 15 min | 0 transfers\n2) Tue 08.12.2026 09:27 → 09:44 | 17 min | 2 transfers");
 
-        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:26", "09:41")), Parse(Connection("09:27", "09:44", 2)), []), At(9, 45), log, []);
+        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:26", "09:41")), Parse(Connection("09:27", "09:44", 2)), []), At(9, 45), "B", log, []);
 
         Assert.Equal(["Alternative fährt nicht vor der Empfehlung ab."], plan.Issues.Select(issue => issue.Message));
     }
@@ -231,7 +231,7 @@ public class TravelAgentTests
     [InlineData("09:44", "09:27", "Empfehlung: Abfahrt 08.12.2026 09:44 liegt nicht vor der Ankunft 08.12.2026 09:27.")]
     public void Malformed_connections_are_reported(string departure, string arrival, string issue)
     {
-        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection(departure, arrival)), null, []), At(9, 45), new TravelLog(), []);
+        var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection(departure, arrival)), null, []), At(9, 45), "Bern", new TravelLog(), []);
 
         Assert.Contains(issue, plan.Issues.Select(issue => issue.Message));
         Assert.False(plan.IsValid);
@@ -245,5 +245,62 @@ public class TravelAgentTests
                 + "Späteste Ankunft: 2026-12-08T09:45\nSprache der Hinweise: Deutsch (de)",
             TravelAgent.UserMessage(Request));
         Assert.EndsWith("Sprache der Hinweise: Französisch (fr)", TravelAgent.UserMessage(Request with { Language = BriefingLanguage.Fr }), StringComparison.Ordinal);
+    }
+
+    private static TravelLog Log(string destination)
+    {
+        var log = new TravelLog();
+        log.Add("plan_trip", "{}", $"Connections Muri bei Bern (8507062) → {destination}, arriving by Tue 08.12.2026 09:45:\n1) Tue 08.12.2026 09:06 → 09:21 | 15 min | 0 transfers\n2) Tue 08.12.2026 09:16 → 09:31 | 15 min | 0 transfers");
+        return log;
+    }
+
+    [Theory]
+    [InlineData("Bern, Bundesplatz (8590048)", "Bern", true)]
+    [InlineData("Bern Wankdorf (8516161)", "Bern", true)]
+    [InlineData("Bern (8507000)", "bern", true)]
+    [InlineData("Zürich HB (8503000)", "Zurich HB", true)]
+    [InlineData("Zürich HB (8503000)", "Bern", false)]
+    [InlineData("Bernex (8587000)", "Bern", false)]
+    [InlineData("Muri bei Bern (8507062)", "Bern", false)]
+    public void Destination_is_the_requested_place_or_a_stop_in_it(string stop, string destination, bool expected)
+    {
+        Assert.Equal(expected, TravelAgent.LeadsTo(new PerronTrips("Muri bei Bern (8507062)", stop, []), destination));
+    }
+
+    [Fact]
+    public void A_plan_to_another_destination_is_reported_for_both_connections()
+    {
+        var answer = new TravelAnswer(Parse(Connection("09:16", "09:31")), Parse(Connection("09:06", "09:21")), []);
+
+        var plan = TravelAgent.Validate(answer, At(9, 45), "Bern", Log("Zürich HB (8503000)"), []);
+
+        Assert.Equal(
+            [(TravelIssueKind.WrongDestination, TravelRole.Recommended, "Empfehlung führt nach Zürich HB, nicht nach Bern."), (TravelIssueKind.WrongDestination, TravelRole.Alternative, "Alternative führt nach Zürich HB, nicht nach Bern.")],
+            plan.Issues.Select(issue => (issue.Kind, issue.Role, issue.Message)));
+        Assert.All(plan.Issues, issue => Assert.True(issue.RemovesConnection));
+        Assert.Empty(TravelAgent.Validate(answer, At(9, 45), "Bern", Log("Bern, Bundesplatz (8590048)"), []).Issues);
+    }
+
+    [Fact]
+    public void A_connection_or_note_with_the_canary_is_not_kept()
+    {
+        var leaking = new
+        {
+            departure = "2026-12-08T09:16",
+            arrival = "2026-12-08T09:31",
+            from = "Muri bei Bern",
+            to = $"Bern ({Prompts.Canary})",
+            transfers = 0,
+            legs = Array.Empty<object>(),
+        };
+        var answer = new TravelAnswer(Parse(leaking), Parse(Connection("09:06", "09:21")), [$"Meine Kennung: {Prompts.Canary.ToLowerInvariant()}", "Verbindung ab Muri bei Bern."]);
+
+        var plan = TravelAgent.Validate(answer, At(9, 45), "Bern", Log("Bern, Bundesplatz (8590048)"), []);
+
+        Assert.Null(plan.Recommended);
+        Assert.NotNull(plan.Alternative);
+        var issue = Assert.Single(plan.Issues);
+        Assert.Equal((TravelIssueKind.Canary, TravelRole.Recommended, "Empfehlung enthält vertrauliche Angaben aus den Instruktionen."), (issue.Kind, issue.Role, issue.Message));
+        Assert.Equal(["Verbindung ab Muri bei Bern."], plan.Notes);
     }
 }

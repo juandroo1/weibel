@@ -47,6 +47,8 @@ public enum BriefingIssueKind
     SeveralSentences,
     QuoteNotFound,
     TooLong,
+    /// <summary>The sentence or one of its source ids contains the canary of the instructions (AK-8.1).</summary>
+    Canary,
 }
 
 /// <summary>A deterministic defect; <see cref="Message"/> in German, as the author receives it.</summary>
@@ -61,11 +63,12 @@ public sealed record BriefingIssue(BriefingIssueKind Kind, string? SentenceId, s
         BriefingIssueKind.SeveralSentences => $"Mehrere Sätze in einem Eintrag: «{Sentence}».",
         BriefingIssueKind.QuoteNotFound => $"Das wörtliche Zitat «{Detail}» steht in keiner Quelle des Satzes «{Sentence}».",
         BriefingIssueKind.TooLong => $"Das Briefing hat {Detail} Wörter, erlaubt sind höchstens {AuthorAgent.MaxWords}.",
+        BriefingIssueKind.Canary => $"Satz {SentenceId} enthält vertrauliche Angaben aus den Instruktionen. Lass ihn weg.",
         _ => Kind.ToString(),
     };
 
     /// <summary>A defect that removes its sentence when it remains after the last round (AK-5.4).</summary>
-    public bool RemovesSentence => Kind is BriefingIssueKind.MissingSource or BriefingIssueKind.SeveralSentences or BriefingIssueKind.QuoteNotFound;
+    public bool RemovesSentence => Kind is BriefingIssueKind.MissingSource or BriefingIssueKind.SeveralSentences or BriefingIssueKind.QuoteNotFound or BriefingIssueKind.Canary;
 }
 
 public sealed record BriefingParagraph(IReadOnlyList<BriefingSentence> Sentences);

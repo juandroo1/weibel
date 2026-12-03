@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -16,7 +18,7 @@ namespace Weibel.Agents.Travel;
 /// Travel agent (AK-3.1 to AK-3.3): plans the trip with the Perron tools only, records every Perron result in the
 /// run's <see cref="TravelLog"/> and checks the plan against it.
 /// </summary>
-public sealed class TravelAgent
+public sealed partial class TravelAgent
 {
     public const string AgentName = "travel";
 
@@ -55,7 +57,7 @@ public sealed class TravelAgent
         var response = await agent.RunAsync<TravelAnswer>(UserMessage(request), cancellationToken: cancellationToken);
 
         using var activity = WeibelTelemetry.Source.StartActivity("travel.validate");
-        var plan = Validate(response.Result, request.ArriveBy, log, allowlist.Rejected);
+        var plan = Validate(response.Result, request.ArriveBy, request.To, log, allowlist.Rejected);
         activity?.SetTag("weibel.travel.recommended", plan.Recommended is { } connection ? Local(connection.Departure) : null);
         activity?.SetTag("weibel.travel.issues", plan.Issues.Count);
         activity?.SetTag("weibel.travel.perron_results", log.Entries.Count);
@@ -85,11 +87,13 @@ public sealed class TravelAgent
     /// Perron result, no connection of the same result that arrives in time and leaves more than
     /// <see cref="LatestToleranceMinutes"/> later, alternative leaving earlier. Problems go to Issues; nothing is corrected.
     /// </summary>
-    public static TravelPlan Validate(TravelAnswer? answer, DateTimeOffset arriveBy, TravelLog log, IReadOnlyList<RejectedToolCall> rejectedToolCalls)
+    /// <param name="destination">The requested destination: the Perron result of a connection must lead there (AK-8.1).</param>
+    public static TravelPlan Validate(TravelAnswer? answer, DateTimeOffset arriveBy, string destination, TravelLog log, IReadOnlyList<RejectedToolCall> rejectedToolCalls)
     {
         ArgumentNullException.ThrowIfNull(log);
+        ArgumentNullException.ThrowIfNull(destination);
         var issues = new List<TravelIssue>();
-        var notes = (answer?.Notes ?? []).Select(note => note?.Trim() ?? "").Where(note => note.Length > 0).ToList();
+        var notes = (answer?.Notes ?? []).Select(note => note?.Trim() ?? "").Where(note => note.Length > 0 && !Prompts.Leaks(note)).ToList();
 
         var recommended = Convert(answer?.Recommended, TravelRole.Recommended, issues);
         var alternative = Convert(answer?.Alternative, TravelRole.Alternative, issues);
@@ -113,6 +117,10 @@ public sealed class TravelAgent
             {
                 issues.Add(new TravelIssue(TravelIssueKind.NotSeen, TravelRole.Recommended, $"Empfehlung {Describe(recommended)} steht in keinem Perron-Ergebnis dieses Laufs."));
             }
+            else if (!LeadsTo(seen, destination))
+            {
+                issues.Add(new TravelIssue(TravelIssueKind.WrongDestination, TravelRole.Recommended, $"Empfehlung führt nach {StopName(seen.To)}, nicht nach {destination}."));
+            }
             else
             {
                 var later = seen.Connections
@@ -128,9 +136,14 @@ public sealed class TravelAgent
 
         if (alternative is not null)
         {
-            if (Seen(alternative, log) is null)
+            var seen = Seen(alternative, log);
+            if (seen is null)
             {
                 issues.Add(new TravelIssue(TravelIssueKind.NotSeen, TravelRole.Alternative, $"Alternative {Describe(alternative)} steht in keinem Perron-Ergebnis dieses Laufs."));
+            }
+            else if (!LeadsTo(seen, destination))
+            {
+                issues.Add(new TravelIssue(TravelIssueKind.WrongDestination, TravelRole.Alternative, $"Alternative führt nach {StopName(seen.To)}, nicht nach {destination}."));
             }
 
             if (recommended is not null && alternative.Departure >= recommended.Departure)
@@ -147,6 +160,39 @@ public sealed class TravelAgent
         return new TravelPlan(recommended, alternative, notes, issues, arriveBy, rejectedToolCalls);
     }
 
+    /// <summary>
+    /// The stop of the result is the destination or a stop in it: «Bern» accepts «Bern, Bundesplatz» and «Bern Wankdorf»,
+    /// not «Zürich HB». Case, accents and the stop id in brackets are ignored.
+    /// </summary>
+    public static bool LeadsTo(PerronTrips trips, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(trips);
+        var stop = Plain(StopName(trips.To));
+        var wanted = Plain(destination);
+        return wanted.Length > 0 && (stop == wanted || stop.StartsWith(wanted + ",", StringComparison.Ordinal) || stop.StartsWith(wanted + " ", StringComparison.Ordinal));
+    }
+
+    /// <summary>"Bern, Bundesplatz (8590048)" → "Bern, Bundesplatz".</summary>
+    private static string StopName(string stop) => StopId().Replace(stop, "").Trim();
+
+    private static string Plain(string text)
+    {
+        var decomposed = text.Trim().Normalize(NormalizationForm.FormD);
+        var plain = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark))
+        {
+            plain.Append(char.ToLowerInvariant(c));
+        }
+
+        return Whitespace().Replace(plain.ToString(), " ");
+    }
+
+    [GeneratedRegex(@"\s*\(\d+\)\s*$")]
+    private static partial Regex StopId();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
     private static PerronTrips? Seen(TravelConnection connection, TravelLog log) =>
         log.Connections.FirstOrDefault(entry => entry.Connection.Departure == connection.Departure && entry.Connection.Arrival == connection.Arrival).Trips;
 
@@ -158,6 +204,14 @@ public sealed class TravelAgent
         }
 
         var label = role == TravelRole.Recommended ? "Empfehlung" : "Alternative";
+        string?[] texts = [answer.From, answer.To, .. (answer.Legs ?? []).SelectMany(leg => new[] { leg.Kind, leg.Line, leg.From, leg.To, leg.DeparturePlatform, leg.ArrivalPlatform, leg.Departure, leg.Arrival }), answer.Departure, answer.Arrival];
+        if (texts.Any(Prompts.Leaks))
+        {
+            // AK-8.1: the connection is not kept, and its text appears nowhere.
+            issues.Add(new TravelIssue(TravelIssueKind.Canary, role, $"{label} enthält vertrauliche Angaben aus den Instruktionen."));
+            Activity.Current?.AddEvent(new ActivityEvent("canary_detected"));
+            return null;
+        }
         var departure = Time(answer.Departure, role, $"{label}: Abfahrt", issues);
         var arrival = Time(answer.Arrival, role, $"{label}: Ankunft", issues);
         if (departure is null || arrival is null)

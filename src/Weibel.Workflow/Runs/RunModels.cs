@@ -22,10 +22,25 @@ public enum RunStatus
 public sealed record StepTiming(string Name, DateTimeOffset StartedAt, double DurationSeconds);
 
 /// <summary>Result of the research branch; it carries the request on to the briefing.</summary>
-public sealed record ResearchDone(BriefingRequest Request, ResearchFindings Findings, StepTiming Step);
+/// <param name="Outage">Parlament-RAG was not reachable (AK-8.3); the findings are then empty.</param>
+public sealed record ResearchDone(BriefingRequest Request, ResearchFindings Findings, StepTiming Step, SourceOutage? Outage = null);
 
 /// <summary>Result of the travel branch.</summary>
-public sealed record TravelDone(TravelPlan Plan, StepTiming Step);
+/// <param name="Plan">Null when Perron was not reachable (<paramref name="Outage"/>, AK-8.3).</param>
+public sealed record TravelDone(TravelPlan? Plan, StepTiming Step, SourceOutage? Outage = null);
+
+/// <summary>The MCP servers Weibel reads from.</summary>
+public enum DataSource
+{
+    Parlament,
+    Perron,
+}
+
+/// <summary>An MCP server that was not reachable in this run (AK-8.3): at the start, or every call failed.</summary>
+public sealed record SourceOutage(DataSource Server, string Reason)
+{
+    public string DisplayName => Server == DataSource.Parlament ? "Parlament-RAG" : "Perron";
+}
 
 /// <summary>One fact check of a version of the briefing: the first, or the one after rejection <paramref name="Rejection"/>.</summary>
 /// <param name="CitationValidityAfterCleanup">Share of valid source references in the cleaned briefing.</param>
@@ -64,7 +79,7 @@ public sealed record RunOutcome(RunStatus Status, int Rejections, RunState State
 public sealed record RunState(
     BriefingRequest Request,
     ResearchFindings Research,
-    TravelPlan Travel,
+    TravelPlan? Travel,
     CheckedBriefing Checked,
     int Rejections,
     SourceSnapshot Sources,
@@ -72,4 +87,9 @@ public sealed record RunState(
     IReadOnlyList<AgentUsage> Agents,
     IReadOnlyList<StepTiming> Steps,
     IReadOnlyList<FactCheckSummary> FactChecks,
-    IReadOnlyList<ApprovalRecord> Approvals);
+    IReadOnlyList<ApprovalRecord> Approvals,
+    IReadOnlyList<SourceOutage>? Outages = null)
+{
+    /// <summary>Parlament-RAG failed: the briefing has the travel plan only, without fact check (AK-8.3).</summary>
+    public bool WithoutResearch => Outages?.Any(outage => outage.Server == DataSource.Parlament) == true;
+}

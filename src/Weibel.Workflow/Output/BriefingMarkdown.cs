@@ -8,6 +8,7 @@ using Weibel.Agents.Travel;
 using Weibel.Core.Requests;
 using Weibel.Core.Sources;
 using Weibel.Workflow.Checks;
+using Weibel.Workflow.Runs;
 
 namespace Weibel.Workflow.Output;
 
@@ -19,7 +20,10 @@ namespace Weibel.Workflow.Output;
 public static partial class BriefingMarkdown
 {
     /// <param name="note">The «Prüfvermerk» of the fact check; without it the section is left out.</param>
-    public static string Render(Briefing briefing, BriefingRequest request, SourceRegistry sources, TravelPlan? travel, FactCheckNote? note = null)
+    /// <param name="outages">MCP servers that were not reachable (AK-8.3): a warning below the appointment; without
+    /// Parlament-RAG the content sections, research notes, «Datenstand» and sources are left out.</param>
+    public static string Render(
+        Briefing briefing, BriefingRequest request, SourceRegistry sources, TravelPlan? travel, FactCheckNote? note = null, IReadOnlyList<SourceOutage>? outages = null)
     {
         ArgumentNullException.ThrowIfNull(briefing);
         ArgumentNullException.ThrowIfNull(request);
@@ -31,7 +35,19 @@ public static partial class BriefingMarkdown
         text.AppendLine();
         text.AppendLine(CultureInfo.InvariantCulture, $"{t.Appointment}: {SwissTime.Format(request.Appointment)}, {t.Place}");
 
-        foreach (var section in Enum.GetValues<BriefingSection>())
+        var withoutResearch = outages?.Any(outage => outage.Server == DataSource.Parlament) == true;
+        var withoutTravel = outages?.Any(outage => outage.Server == DataSource.Perron) == true;
+        if (withoutResearch)
+        {
+            text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"> **{t.Warning}:** {t.WithoutResearch}");
+        }
+
+        if (withoutTravel)
+        {
+            text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"> **{t.Warning}:** {t.WithoutTravel}");
+        }
+
+        foreach (var section in withoutResearch ? [] : Enum.GetValues<BriefingSection>())
         {
             text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {t.Heading(section)}").AppendLine();
             var paragraphs = briefing.Paragraphs(section);
@@ -45,9 +61,16 @@ public static partial class BriefingMarkdown
         }
 
         text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {t.Travel}").AppendLine();
-        Travel(text, travel, request, t);
+        if (withoutTravel)
+        {
+            text.AppendLine(t.TravelUnavailable);
+        }
+        else
+        {
+            Travel(text, travel, request, t);
+        }
 
-        if (briefing.Gaps.Count > 0)
+        if (!withoutResearch && briefing.Gaps.Count > 0)
         {
             text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {t.Gaps}").AppendLine();
             foreach (var gap in briefing.Gaps)
@@ -56,7 +79,10 @@ public static partial class BriefingMarkdown
             }
         }
 
-        text.AppendLine().AppendLine(Coverage(briefing.Coverage, t));
+        if (!withoutResearch)
+        {
+            text.AppendLine().AppendLine(Coverage(briefing.Coverage, t));
+        }
 
         if (note is not null)
         {
@@ -64,7 +90,7 @@ public static partial class BriefingMarkdown
             text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {heading}").AppendLine().AppendLine(Note(note, request.Language));
         }
 
-        if (briefing.Citations.Count > 0)
+        if (!withoutResearch && briefing.Citations.Count > 0)
         {
             text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"## {t.Sources}").AppendLine();
             foreach (var citation in briefing.Citations)
@@ -240,7 +266,11 @@ public static partial class BriefingMarkdown
         string Notes,
         string NoUrl,
         string[] TransferWords,
-        Dictionary<string, string> Councils)
+        Dictionary<string, string> Councils,
+        string Warning,
+        string WithoutResearch,
+        string WithoutTravel,
+        string TravelUnavailable)
     {
         public static readonly Texts German = new(
             "Briefing",
@@ -268,7 +298,11 @@ public static partial class BriefingMarkdown
             "Hinweise",
             "ohne URL",
             ["ohne Umstieg", "1 Umstieg", "{0} Umstiege"],
-            new(StringComparer.OrdinalIgnoreCase) { ["NR"] = "Nationalrat", ["SR"] = "Ständerat", ["VB"] = "Vereinigte Bundesversammlung" });
+            new(StringComparer.OrdinalIgnoreCase) { ["NR"] = "Nationalrat", ["SR"] = "Ständerat", ["VB"] = "Vereinigte Bundesversammlung" },
+            "Achtung",
+            "Parlament-RAG war nicht erreichbar. Dieses Briefing enthält nur die Anreise, ohne Recherche und ohne Faktencheck.",
+            "Perron war nicht erreichbar. Dieses Briefing enthält keine Anreise; der Kalender enthält nur den Termin.",
+            "Keine Anreise: Perron war nicht erreichbar.");
 
         public static readonly Texts French = new(
             "Briefing",
@@ -296,7 +330,11 @@ public static partial class BriefingMarkdown
             "Remarques",
             "sans URL",
             ["direct", "1 correspondance", "{0} correspondances"],
-            new(StringComparer.OrdinalIgnoreCase) { ["NR"] = "Conseil national", ["SR"] = "Conseil des États", ["VB"] = "Assemblée fédérale (Chambres réunies)" });
+            new(StringComparer.OrdinalIgnoreCase) { ["NR"] = "Conseil national", ["SR"] = "Conseil des États", ["VB"] = "Assemblée fédérale (Chambres réunies)" },
+            "Attention",
+            "Parlament-RAG n'était pas accessible. Ce briefing ne contient que le trajet, sans recherche ni vérification des faits.",
+            "Perron n'était pas accessible. Ce briefing ne contient pas de trajet; le calendrier ne contient que le rendez-vous.",
+            "Pas de trajet: Perron n'était pas accessible.");
 
         public static Texts For(BriefingLanguage language) => language == BriefingLanguage.Fr ? French : German;
 

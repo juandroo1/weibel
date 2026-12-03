@@ -193,4 +193,34 @@ public class RunCommandsTests
         {
         }
     }
+
+    [Fact]
+    public async Task Brief_goes_on_without_a_server_that_is_down_and_says_so()
+    {
+        await using var fixture = new RunFixture();
+
+        var result = await RunAsync(fixture, null, null, [("PERRON_MCP_URL", fixture.Perron.Endpoint("perron-ausfall").ToString())], [.. Brief, "--no-wait"]);
+
+        Assert.Equal(ExitCodes.AwaitingApproval, result.ExitCode);
+        Assert.StartsWith("Perron nicht erreichbar: ", result.Error, StringComparison.Ordinal);
+        Assert.EndsWith(" Der Lauf geht ohne Anreise weiter.\n", result.Error, StringComparison.Ordinal);
+        Assert.Contains("wartet auf Freigabe", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Brief_without_both_servers_starts_no_run()
+    {
+        await using var fixture = new RunFixture();
+
+        var result = await RunAsync(
+            fixture, null, null,
+            [("PARLAMENT_MCP_URL", fixture.Parlament.Endpoint("parlament-ausfall").ToString()), ("PERRON_MCP_URL", fixture.Perron.Endpoint("perron-ausfall").ToString())],
+            Brief);
+
+        Assert.Equal(ExitCodes.Error, result.ExitCode);
+        Assert.Equal("", result.Output);
+        Assert.Contains("Parlament-RAG nicht erreichbar: ", result.Error, StringComparison.Ordinal);
+        Assert.EndsWith("Ohne beide Server ist kein Briefing möglich.\n", result.Error, StringComparison.Ordinal);
+        Assert.Empty(await fixture.Store.ListAsync(Token));
+    }
 }

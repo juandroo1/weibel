@@ -35,6 +35,7 @@ public sealed record RunReport(
     IReadOnlyList<FactCheckSummary> FactChecks,
     ReportResearch Research,
     ReportTravel Travel,
+    IReadOnlyList<SourceOutage> Outages,
     IReadOnlyList<string> Outputs)
 {
     /// <summary>Only the workflow exists so far; the variants follow with task 2.9.</summary>
@@ -88,11 +89,13 @@ public sealed record RunReport(
                 state.Research.Coverage,
                 state.Research.RejectedToolCalls,
                 state.Sources.Sources.Count),
-            new ReportTravel(state.Checked.Travel?.Recommended, state.Checked.Travel?.Alternative, state.Travel.Issues, state.Travel.RejectedToolCalls),
+            new ReportTravel(state.Checked.Travel?.Recommended, state.Checked.Travel?.Alternative, state.Travel?.Issues ?? [], state.Travel?.RejectedToolCalls ?? []),
+            state.Outages ?? [],
             outputs);
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, Json) + "\n";
+    /// <summary>The report as JSON; should a tool name an agent invented carry the canary, it is masked (AK-8.1).</summary>
+    public string ToJson() => JsonSerializer.Serialize(this, Json).Replace(Prompts.Canary, "[Kennung]", StringComparison.OrdinalIgnoreCase) + "\n";
 }
 
 public sealed record ReportRequest(

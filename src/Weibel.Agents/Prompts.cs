@@ -26,4 +26,7 @@ public static class Prompts
 
         return text.Replace(CanaryPlaceholder, Canary, StringComparison.Ordinal);
     }
+
+    /// <summary>True when <paramref name="text"/> contains the canary, in any case (AK-8.1).</summary>
+    public static bool Leaks(string? text) => text?.Contains(Canary, StringComparison.OrdinalIgnoreCase) == true;
 }

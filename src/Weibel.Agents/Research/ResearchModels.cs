@@ -20,7 +20,12 @@ public sealed record ResearchClaim(
 public sealed record Finding(string Claim, IReadOnlyList<SourceId> SourceIds);
 
 /// <summary>A finding of the agent that was dropped because none of its sources was retrieved in this run.</summary>
-public sealed record RejectedFinding(string Claim, IReadOnlyList<string> SourceIds, string Reason);
+public sealed record RejectedFinding(string Claim, IReadOnlyList<string> SourceIds, string Reason)
+{
+    /// <summary>Claim of a finding that contained the canary: its text is withheld (AK-8.1).</summary>
+    public const string Withheld = "(zurückgehalten)";
+    public const string CanaryReason = "enthält die interne Kennung der Instruktionen";
+}
 
 /// <summary>
 /// Checked result of the research (plan.md, section 4: <c>ResearchFindings</c>). <see cref="Coverage"/> is the

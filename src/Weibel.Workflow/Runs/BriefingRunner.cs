@@ -181,11 +181,15 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
     /// The workflow's output: after the approval the files are written (AK-7.1), after the last rejection nothing
     /// (AK-7.2). A failure while writing ends the run with an error.
     /// </summary>
+    /// <summary>Message of a run without research that was rejected: the author has nothing to revise (AK-8.3).</summary>
+    public const string WithoutResearchRejected = "Ohne Recherche gibt es nichts zu überarbeiten.";
+
     private async Task<RunResult> FinishAsync(RunRecord record, RunServices services, RunOutcome outcome, long active)
     {
         if (outcome.Status != RunStatus.Approved)
         {
-            return await EndAsync(record, services, (outcome.Status, null), active);
+            var message = outcome.Status == RunStatus.Rejected && outcome.State.WithoutResearch ? WithoutResearchRejected : null;
+            return await EndAsync(record, services, (outcome.Status, message), active);
         }
 
         var final = Final(record, services, (RunStatus.Approved, null), active);

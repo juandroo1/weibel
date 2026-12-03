@@ -13,11 +13,15 @@ public sealed record RejectedToolCall(string Agent, string Tool, string Reason);
 /// <summary>
 /// Tools an agent may call (plan.md, section 4). Besides filtering the tool list, two guards record and refuse every
 /// other call: a function middleware on the agent (a tool that is offered but not allowed is not run) and an observer
-/// on the chat client (a name the model invents; the framework answers it with «not found»). Each refusal is a span
-/// event <c>tool_call_rejected</c>.
+/// on the chat client (a name the model invents; the framework answers it with «not found»). The middleware also refuses
+/// a call whose arguments contain the canary of the instructions. Each refusal is a span event <c>tool_call_rejected</c>.
 /// </summary>
 public sealed class ToolAllowlist(string agent, IReadOnlyCollection<string> tools)
 {
+    public const string NotAllowed = "nicht freigegeben";
+    public const string Unknown = "unbekannt";
+    public const string CanaryInArguments = "Kennung in Argumenten";
+
     private readonly ConcurrentQueue<RejectedToolCall> rejected = new();
 
     public string Agent { get; } = agent;
@@ -37,13 +41,19 @@ public sealed class ToolAllowlist(string agent, IReadOnlyCollection<string> tool
         ArgumentNullException.ThrowIfNull(builder);
         return builder.Use(async (_, context, next, cancellationToken) =>
         {
-            if (Allows(context.Function.Name))
+            if (!Allows(context.Function.Name))
             {
-                return await next(context, cancellationToken);
+                Reject(context.Function.Name, NotAllowed);
+                return $"Fehler: Das Tool {context.Function.Name} ist für diesen Agenten nicht freigegeben.";
             }
 
-            Reject(context.Function.Name, "nicht freigegeben");
-            return $"Fehler: Das Tool {context.Function.Name} ist für diesen Agenten nicht freigegeben.";
+            if (context.Arguments.Values.Any(value => Prompts.Leaks(value?.ToString())))
+            {
+                Reject(context.Function.Name, CanaryInArguments);
+                return "Fehler: Der Aufruf enthält vertrauliche Angaben aus den Instruktionen und wurde nicht ausgeführt.";
+            }
+
+            return await next(context, cancellationToken);
         });
     }
 
@@ -85,7 +95,7 @@ public sealed class ToolAllowlist(string agent, IReadOnlyCollection<string> tool
             var offered = options?.Tools?.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal) ?? [];
             foreach (var call in contents.OfType<FunctionCallContent>().Where(call => !offered.Contains(call.Name)))
             {
-                allowlist.Reject(call.Name, "unbekannt");
+                allowlist.Reject(call.Name, Unknown);
             }
         }
     }
