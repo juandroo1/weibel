@@ -19,7 +19,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [x] 2.1 Anfrage-Modell und Intake ohne LLM mit injizierbarer Uhr (AK-1.1 bis AK-1.3)
 - [x] 2.2 Recherche-Agent mit Allowlist (Filter und Middleware) und strukturierter Ausgabe inkl. Datenstand (AK-2.1 bis AK-2.3)
-- [ ] 2.3 Reise-Agent mit Allowlist und strukturierter Ausgabe, späteste realistische Verbindung (AK-3.1 bis AK-3.3)
+- [x] 2.3 Reise-Agent mit Allowlist und strukturierter Ausgabe, späteste realistische Verbindung (AK-3.1 bis AK-3.3)
 - [ ] 2.4 Autor-Agent mit festen Abschnitten, Zitaten und Datenstand (AK-4.1 bis AK-4.5)
 - [ ] 2.5 Faktencheck: deterministische Prüfung, Prüf-Agent, Revisionsschleife, Bereinigung (AK-5.1 bis AK-5.4)
 - [ ] 2.6 Workflow-Graph mit Fan-out/Fan-in, Schleifen, Freigabe im Terminal, Ablehnungen, Checkpoints, `weibel resume` (interaktiv, `--approve`, `--reject`), `weibel runs`, Exit-Codes (AK-6.1 bis AK-6.4)
