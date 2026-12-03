@@ -8,6 +8,7 @@ using Microsoft.Extensions.AI;
 
 using Weibel.Agents.Author;
 using Weibel.Agents.Research;
+using Weibel.Agents.Review;
 using Weibel.Agents.Travel;
 using Weibel.Core.Budget;
 using Weibel.Core.Configuration;
@@ -19,6 +20,7 @@ using Weibel.Core.Telemetry;
 using Weibel.Core.Travel;
 using Weibel.Spike;
 using Weibel.Spike.Workflows;
+using Weibel.Workflow.Checks;
 using Weibel.Workflow.Intake;
 using Weibel.Workflow.Output;
 
@@ -28,6 +30,7 @@ using Weibel.Workflow.Output;
 //   weibel-spike research [topic]              research agent of task 2.2 against Parlament-RAG (LLM)
 //   weibel-spike travel [from]                 travel agent of task 2.3 against Perron (LLM)
 //   weibel-spike author [topic [fr]]           research, travel and author of task 2.4, as Markdown (LLM)
+//   weibel-spike factcheck [topic [fr]]        as author, with reviewer and fact check of task 2.5 (LLM)
 //   weibel-spike fanout                        two branches of 2 s in parallel (no LLM)
 //   weibel-spike approval start                runs until the approval request, then ends the process (no LLM)
 //   weibel-spike approval resume <run-id> --approve | --reject "<comment>"
@@ -55,6 +58,9 @@ return args switch
     ["author"] => await AuthorAsync("Ausbau Bahninfrastruktur", BriefingLanguage.De),
     ["author", var topic] => await AuthorAsync(topic, BriefingLanguage.De),
     ["author", var topic, "fr"] => await AuthorAsync(topic, BriefingLanguage.Fr),
+    ["factcheck"] => await FactCheckAsync("Ausbau Bahninfrastruktur", BriefingLanguage.De),
+    ["factcheck", var topic] => await FactCheckAsync(topic, BriefingLanguage.De),
+    ["factcheck", var topic, "fr"] => await FactCheckAsync(topic, BriefingLanguage.Fr),
     ["approval", "start"] => await ApprovalAsync(null, null),
     ["approval", "resume", var runId, "--approve"] => await ApprovalAsync(runId, new Decision(true, null)),
     ["approval", "resume", var runId, "--reject", var comment] => await ApprovalAsync(runId, new Decision(false, comment)),
@@ -63,7 +69,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine("weibel-spike agent | structured | research [thema] | travel [startort] | author [thema [fr]] | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
+    Console.Error.WriteLine("weibel-spike agent | structured | research [thema] | travel [startort] | author [thema [fr]] | factcheck [thema [fr]] | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
     return 1;
 }
 
@@ -189,6 +195,45 @@ async Task<int> AuthorAsync(string topic, BriefingLanguage language)
     Console.WriteLine($"Recherche und Reise: {before.LlmCalls} LLM-Aufrufe, {before.CostUsd:0.0000} USD, {researchSeconds:0.0} s · "
         + $"Autor: {usage.LlmCalls - before.LlmCalls} Aufrufe, {usage.InputTokens + usage.OutputTokens - before.InputTokens - before.OutputTokens} Tokens, {usage.CostUsd - before.CostUsd:0.0000} USD, {stopwatch.Elapsed.TotalSeconds - researchSeconds:0.0} s · "
         + $"Total {(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000} USD, {briefing.Words} Wörter · Trace {activity?.TraceId}");
+    return 0;
+}
+
+// Research and travel in parallel, then author, reviewer and fact check of task 2.5, rendered with the note.
+async Task<int> FactCheckAsync(string topic, BriefingLanguage language)
+{
+    var configuration = WeibelConfiguration.Load(WeibelConfiguration.FromEnvironment());
+    using var telemetry = WeibelTelemetry.Start(configuration.Telemetry, "weibel-spike");
+    var settings = configuration.McpSettings;
+    Console.WriteLine($"Backend {configuration.Llm.Backend}, Prüfer {configuration.Models.Reviewer}, Budget {configuration.Budget.MaxCostUsd} USD");
+    await using var parlament = await McpToolSource.ConnectAsync(settings.Parlament, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+    await using var perron = await McpToolSource.ConnectAsync(settings.Perron, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+
+    var request = new Intake(TimeProvider.System, configuration.Workflow)
+        .Validate(new BriefingInput { Date = "2026-12-08", Time = "10:00", From = "Muri bei Bern", Topic = topic, Language = language == BriefingLanguage.Fr ? "fr" : "de" })
+        .Request!;
+    var budget = new RunBudget(configuration.Budget);
+    var sources = new SourceRegistry();
+    var stopwatch = Stopwatch.StartNew();
+    using var activity = WeibelTelemetry.Source.StartActivity("spike.factcheck");
+    var researchTask = new ResearchAgent(configuration, parlament.Tools, sources, budget).RunAsync(request, token);
+    var travelTask = new TravelAgent(configuration, perron.Tools, new TravelLog(), budget).RunAsync(request, token);
+    var research = await researchTask;
+    var travel = await travelTask;
+    var before = budget.Usage;
+    var researchSeconds = stopwatch.Elapsed.TotalSeconds;
+    var check = new FactCheck(new AuthorAgent(configuration, sources, budget), new ReviewerAgent(configuration, sources, budget), sources);
+    var result = await check.RunAsync(request, research, travel, null, token);
+
+    Console.WriteLine(BriefingMarkdown.Render(result.Briefing, request, sources, result.Travel, result.Note));
+    foreach (var round in result.Rounds)
+    {
+        Console.WriteLine($"Runde {round.Round}: {round.DeterministicIssues} deterministische Mängel, Prüfer {(round.ReviewIssues?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–")}, Verweise {round.ValidReferences}/{round.References}");
+    }
+
+    var usage = budget.Usage;
+    Console.WriteLine($"Recherche und Reise: {before.LlmCalls} Aufrufe, {before.CostUsd:0.0000} USD, {researchSeconds:0.0} s · "
+        + $"Faktencheck: {usage.LlmCalls - before.LlmCalls} Aufrufe, {usage.CostUsd - before.CostUsd:0.0000} USD, {stopwatch.Elapsed.TotalSeconds - researchSeconds:0.0} s · "
+        + $"Total {(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000} USD · Zitat-Validität vor Bereinigung {result.CitationValidityBeforeCleanup:0.00} · Trace {activity?.TraceId}");
     return 0;
 }
 

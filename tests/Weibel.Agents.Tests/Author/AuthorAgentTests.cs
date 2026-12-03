@@ -95,7 +95,7 @@ public class AuthorAgentTests
                 "Unbekannte Quelle «business:1@de» im Satz «Das Parlament tagte.».",
                 "Satz ohne gültige Quelle: «Die Finanzierung bleibt offen.».",
             ],
-            briefing.Issues);
+            briefing.Issues.Select(issue => issue.Message));
         Assert.Equal(3, briefing.Sentences.Count());
         Assert.Equal([1], briefing.Sentences.ElementAt(1).Citations);
         Assert.Equal(["business:1@de"], briefing.Sentences.ElementAt(1).UnknownSources);
@@ -117,7 +117,7 @@ public class AuthorAgentTests
 
         var briefing = await new AuthorAgent(Config(), sources, new RunBudget(new BudgetOptions()), fake).WriteAsync(Request, research, null, Token);
 
-        Assert.Equal(reported ? [$"Mehrere Sätze in einem Eintrag: «{text}»."] : [], briefing.Issues);
+        Assert.Equal(reported ? [$"Mehrere Sätze in einem Eintrag: «{text}»."] : [], briefing.Issues.Where(issue => issue.Kind == BriefingIssueKind.SeveralSentences).Select(issue => issue.Message));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class AuthorAgentTests
 
         var briefing = await new AuthorAgent(Config(), sources, new RunBudget(new BudgetOptions()), fake).WriteAsync(Request, research, null, Token);
 
-        Assert.Equal(["Das Briefing hat 901 Wörter, erlaubt sind höchstens 900."], briefing.Issues);
+        Assert.Equal(["Das Briefing hat 901 Wörter, erlaubt sind höchstens 900."], briefing.Issues.Select(issue => issue.Message));
     }
 
     [Fact]

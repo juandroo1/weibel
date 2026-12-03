@@ -140,7 +140,7 @@ public class TravelAgentTests
 
         var plan = await RunAsync(setup, Connection("09:06", "09:21"), null);
 
-        Assert.Equal(["Spätere Verbindung übersehen: 08.12.2026 09:27 → 09:44 kommt rechtzeitig an und fährt 21 Minuten später ab."], plan.Issues);
+        Assert.Equal(["Spätere Verbindung übersehen: 08.12.2026 09:27 → 09:44 kommt rechtzeitig an und fährt 21 Minuten später ab."], plan.Issues.Select(issue => issue.Message));
         Assert.False(plan.IsValid);
     }
 
@@ -153,7 +153,7 @@ public class TravelAgentTests
 
         Assert.Equal(
             ["Empfehlung 08.12.2026 09:30 → 09:44 steht in keinem Perron-Ergebnis dieses Laufs.", "Alternative 08.12.2026 09:20 → 09:35 steht in keinem Perron-Ergebnis dieses Laufs."],
-            plan.Issues);
+            plan.Issues.Select(issue => issue.Message));
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public class TravelAgentTests
 
         var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:27", "09:44")), null, []), At(9, 40), log, []);
 
-        Assert.Equal(["Empfehlung kommt um 08.12.2026 09:44 an, nach der spätesten Ankunft 08.12.2026 09:40."], plan.Issues);
+        Assert.Equal(["Empfehlung kommt um 08.12.2026 09:44 an, nach der spätesten Ankunft 08.12.2026 09:40."], plan.Issues.Select(issue => issue.Message));
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class TravelAgentTests
 
         var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection("09:26", "09:41")), Parse(Connection("09:27", "09:44", 2)), []), At(9, 45), log, []);
 
-        Assert.Equal(["Alternative fährt nicht vor der Empfehlung ab."], plan.Issues);
+        Assert.Equal(["Alternative fährt nicht vor der Empfehlung ab."], plan.Issues.Select(issue => issue.Message));
     }
 
     [Theory]
@@ -233,7 +233,7 @@ public class TravelAgentTests
     {
         var plan = TravelAgent.Validate(new TravelAnswer(Parse(Connection(departure, arrival)), null, []), At(9, 45), new TravelLog(), []);
 
-        Assert.Contains(issue, plan.Issues);
+        Assert.Contains(issue, plan.Issues.Select(issue => issue.Message));
         Assert.False(plan.IsValid);
     }
 
