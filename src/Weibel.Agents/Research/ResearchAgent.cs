@@ -5,7 +5,6 @@ using Microsoft.Extensions.AI;
 
 using Weibel.Core.Budget;
 using Weibel.Core.Configuration;
-using Weibel.Core.Llm;
 using Weibel.Core.Requests;
 using Weibel.Core.Sources;
 using Weibel.Core.Telemetry;
@@ -38,11 +37,7 @@ public sealed class ResearchAgent
         var tools = allowlist.Filter(parlamentTools)
             .Select(tool => tool is AIFunction function ? new SourceCollectingTool(function, sources) : tool)
             .ToList();
-        var chatClient = allowlist.Observe(ChatClientFactory.Create(configuration, configuration.Models.Research, budget, backend));
-        var builder = new ChatClientAgent(chatClient, Prompts.Load(AgentName), AgentName, tools: tools)
-            .AsBuilder()
-            .UseOpenTelemetry(WeibelTelemetry.AgentSourceName, telemetry => telemetry.EnableSensitiveData = configuration.Telemetry.TraceSensitive);
-        agent = allowlist.Guard(builder).Build();
+        agent = AgentFactory.Create(configuration, AgentName, configuration.Models.Research, allowlist, tools, budget, backend);
     }
 
     public IReadOnlyList<RejectedToolCall> RejectedToolCalls => allowlist.Rejected;
