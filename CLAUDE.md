@@ -133,11 +133,13 @@ docker-compose.yml
 
 ## CI (GitHub Actions)
 
-Bei jedem Push und Pull Request:
+Bei jedem Pull Request (auch bei jedem weiteren Push in dessen Branch), bei jedem Push auf `main` und manuell:
 
-1. `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
-2. `docker compose --profile evals build`.
-3. Smoke-Test: Mock-MCP-Server starten, `weibel check` gegen die Mocks (ab Task 1.3 mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `docker compose down -v`.
+1. Job `build-test`: `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
+2. Job `docker`: `docker compose --profile evals build` (alle Images).
+3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (ab Task 1.3 mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach immer `docker compose --profile evals --profile test down -v`.
+
+Workflow: `.github/workflows/ci.yml`. Pushes auf Branches ohne Pull Request lösen keinen Lauf aus (keine doppelten Läufe). Die CI braucht keine Secrets.
 
 Eval-Läufe mit LLM laufen nicht in der CI.
 
