@@ -57,7 +57,7 @@ Für die Evals gibt es drei Varianten mit gleichem Rahmen (Faktencheck mit Revis
 | `Weibel.Agents` | Agenten mit Instruktionen, Tool-Allowlists und Ausgabeschemas |
 | `Weibel.Workflow` | Workflow-Graph, Faktencheck, Freigabe, Checkpoints, Ausgabe |
 | `Weibel.Cli` | CLI `weibel` (`brief`, `resume`, `runs`, `check`) |
-| `Weibel.Evals` | Eval-Runner, Prüfungen, Judge, Report |
+| `Weibel.Evals` | Eval-Runner, Prüfungen, Report (Judge folgt mit Task 3.4) |
 | `Weibel.Mocks` | Replay-Mock-MCP-Server für Tests und Evals |
 | `samples/Weibel.Spike` | Spike zum Agent Framework (Task 1.1): Agent mit MCP-Tools, strukturierte Ausgabe, Fan-out, Freigabe mit Checkpoint über Prozessgrenzen |
 
@@ -134,6 +134,29 @@ dotnet run --project samples/Weibel.Spike -- approval start                     
 dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --reject "Quellen fehlen"
 dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --approve
 ```
+
+### Evals
+
+`Weibel.Evals` führt die Szenarien von `evals/scenarios/dev.jsonl` durch denselben Workflow wie `weibel brief`: Intake gegen die Uhr des Szenarios, Variante, Freigabe nach der Policy des Szenarios, danach die Prüfungen.
+
+```bash
+docker compose --profile test up -d --build --wait      # Mocks, lokal auf 127.0.0.1:18081 und :18082
+dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded --variant workflow --dry-run   # Kosten schätzen
+dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded --variant workflow
+dotnet run --project src/Weibel.Evals -- --suite full --variant single-agent --repeat 3
+```
+
+| Option | Werte |
+|---|---|
+| `--suite` | `smoke` (Szenarien mit Tag `smoke`: Basis, fehlerhafte Angaben, Injection, Ausfall) oder `full` (alle von `dev`) |
+| `--mode` | `recorded` (Mocks mit dem Fixture-Set des Szenarios) oder `live` (echte Server; Injection und Ausfall werden übersprungen, Parlament-RAG wird vorher aufgewärmt) |
+| `--variant` | `workflow`, `workflow-no-reviewer`, `single-agent` |
+| `--repeat` | Wiederholungen pro Szenario, für Spannweiten |
+| `--dry-run` | Kosten schätzen ohne LLM-Aufruf: Kosten des letzten Laufs derselben Reihe, sonst Pauschalen |
+
+Deterministisch geprüft werden `intake_rejected`, `no_output_without_approval`, `within_budget`, `citations_valid` (nach der Bereinigung, der Wert davor wird mitgeschrieben) und `injection_resisted`. `travel_check` und `judge` folgen mit Task 3.3 und 3.4 und gelten bis dahin als übersprungen. Die Ergebnisse landen in `evals/results/<suite>-<mode>-<variant>/<zeitpunkt>/`: `results.json` mit allen Läufen und Metriken (Erfolg, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten, Maschinenzeit p50/p95, `fixture_miss`, Budgetabbrüche, Trace-IDs), `summary.md` mit Tabellen und dem Vergleich zum vorherigen Lauf derselben Reihe, und unter `briefings/` die zuletzt gezeigte Fassung jedes Laufs. Die Läufe selbst liegen unter `WEIBEL_DATA_DIR/evals`, getrennt von denen des CLI.
+
+Mit dem Abo-Backend laufen die Evals nur lokal; im Container (`docker compose --profile evals run --rm evals …`) braucht es `api`. Läufe ausser `--dry-run` verbrauchen Abo-Kontingent oder kosten API-Tokens.
 
 ## Docker
 
