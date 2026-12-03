@@ -298,6 +298,11 @@ Erfolg pro Prüfung, Gesamterfolg, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten,
 - `--dry-run`: pro Szenario die mittleren Kosten im letzten Lauf derselben Reihe, sonst Pauschalen (workflow 0.80, workflow-no-reviewer 0.65, single-agent 0.60 USD, +0.40 pro Ablehnung, 0.10 ohne Parlament-RAG, 0 bei abgelehntem Intake), höchstens das Budget pro Lauf; Obergrenze = Läufe mit LLM × Budget.
 - Ergebnisse: `evals/results/<suite>-<mode>-<variant>/<yyyyMMdd-HHmmss>/` mit `results.json`, `summary.md` (mit Vergleich zum neuesten früheren Lauf derselben Reihe) und `briefings/<szenario>-<wiederholung>.md`.
 
+### Umsetzung (Task 3.3)
+- `Checks.TravelCheck` prüft die Empfehlung der zuletzt gezeigten Fassung: vorhanden, Ankunft spätestens zu Termin minus Puffer, Abfahrt höchstens `TravelAgent.LatestToleranceMinutes` (10) vor der Referenz. Später abfahrend und rechtzeitig: bestanden, mit Vermerk. Ohne Referenz: übersprungen, mit Grund.
+- Referenz `recorded`: `expected_travel`. Referenz `live`: direkt nach dem Lauf über die noch offene Perron-Verbindung `plan_trip { from, to, datetime = Termin minus Puffer, time_is = arrival }`, gelesen mit `TravelLoggingTool` und `PerronConnections` wie im Lauf; die rechtzeitige Verbindung mit der spätesten Abfahrt. Span `weibel.eval.travel_reference`.
+- `results.json` hält pro Lauf `travel_recommended` und `travel_reference` (Abfahrt, Ankunft) fest; das Detail der Prüfung nennt beide.
+
 ### Geplante Auswertungen fürs README
 1. `single-agent` vs. `workflow-no-reviewer` vs. `workflow` (Qualität, Kosten, Latenz).
 
@@ -402,6 +407,8 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 3.2: Mocks zusätzlich auf `127.0.0.1:18081` (Parlament) und `127.0.0.1:18082` (Perron) veröffentlicht; Mock-URLs der Evals über `WEIBEL_EVAL_PARLAMENT_MOCK_URL` und `WEIBEL_EVAL_PERRON_MOCK_URL` (Entscheid Sandro) | Abweichung von CLAUDE.md («nur im Compose-Netz»): Evals mit dem Abo-Backend laufen nur ausserhalb des Containers |
 | 2026-12-03 | Task 3.2: Haken `RunServices.OnApprovalRequested` liefert dem Eval-Runner den Zustand jeder Fassung, die zur Freigabe kommt (Entscheid Sandro) | Metriken und Prüfungen auch für abgelehnte Läufe, ohne vor der Freigabe etwas auszugeben |
 | 2026-12-03 | Task 3.2: `travel_check` und `judge` gelten bis Task 3.3 bzw. 3.4 als übersprungen und zählen nicht zum Gesamterfolg | Reihenfolge von tasks.md |
+| 2026-12-03 | Task 3.3: `travel_check` ohne Referenz (Perron im Modus `live` nicht erreichbar oder ohne rechtzeitige Verbindung) gilt als übersprungen (Entscheid Sandro) | Kein Fehler des Agenten; der Grund steht im Ergebnis |
+| 2026-12-03 | Task 3.3: Eine Empfehlung, die später als die Referenz abfährt und trotzdem rechtzeitig ankommt, besteht `travel_check`; die Abweichung steht im Detail (Entscheid Sandro) | Die Referenz kann sich im Modus `live` zwischen Lauf und Abfrage ändern; massgebend ist AK-3.2: rechtzeitig und nicht zu früh |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |
