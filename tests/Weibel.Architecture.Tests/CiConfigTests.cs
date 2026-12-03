@@ -47,7 +47,7 @@ public class CiConfigTests
         Assert.Equal("docker compose --profile evals build", commands[0]);
         Assert.StartsWith("docker compose --profile test up -d --wait", commands[1], StringComparison.Ordinal);
         Assert.Equal(
-            "docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check",
+            "docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check --no-model",
             commands[2]);
         Assert.Equal("docker compose --profile evals --profile test down -v", commands[^1]);
         Assert.Equal("always()", Step("docker", "Stop and remove")["if"]);

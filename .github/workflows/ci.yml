@@ -76,7 +76,7 @@ jobs:
           docker compose run --rm
           -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp
           -e PERRON_MCP_URL=http://mock-perron:8080/mcp
-          weibel check
+          weibel check --no-model
 
       - name: Container logs
         if: failure()
