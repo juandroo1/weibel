@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 using Microsoft.Extensions.Configuration;
 
 using Weibel.Core;
@@ -15,26 +17,25 @@ namespace Weibel.Evals.Running;
 /// <param name="EvalsDirectory">WEIBEL_EVALS_DIR: holds <c>scenarios/</c> and <c>results/</c>.</param>
 public sealed record EvalSettings(Uri ParlamentMock, Uri PerronMock, string EvalsDirectory)
 {
-    public const string DefaultParlamentMock = "http://127.0.0.1:18081/mcp";
-    public const string DefaultPerronMock = "http://127.0.0.1:18082/mcp";
-
     public string ScenariosDirectory => Path.Combine(EvalsDirectory, "scenarios");
 
     public string ResultsDirectory => Path.Combine(EvalsDirectory, "results");
 
+    /// <summary>Bound and validated like the settings of a run (<see cref="EvalsOptions"/>).</summary>
     /// <exception cref="WeibelConfigurationException">A URL is invalid.</exception>
     public static EvalSettings Load(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        var errors = new List<string>();
-        var parlament = Url(configuration, "WEIBEL_EVAL_PARLAMENT_MOCK_URL", DefaultParlamentMock, errors);
-        var perron = Url(configuration, "WEIBEL_EVAL_PERRON_MOCK_URL", DefaultPerronMock, errors);
-        if (errors.Count > 0)
+        var options = new EvalsOptions();
+        configuration.Bind(options);
+        var errors = new List<ValidationResult>();
+        if (!Validator.TryValidateObject(options, new ValidationContext(options), errors, validateAllProperties: true))
         {
-            throw new WeibelConfigurationException(string.Join(Environment.NewLine, errors));
+            throw new WeibelConfigurationException(string.Join(Environment.NewLine, errors.Select(error => error.ErrorMessage)));
         }
 
-        return new EvalSettings(parlament!, perron!, Value(configuration, "WEIBEL_EVALS_DIR") ?? "evals");
+        var directory = string.IsNullOrWhiteSpace(options.EvalsDirectory) ? "evals" : options.EvalsDirectory.Trim();
+        return new EvalSettings(new Uri(options.ParlamentMockUrl.Trim()), new Uri(options.PerronMockUrl.Trim()), directory);
     }
 
     /// <summary>The endpoint of a fixture set: <c>&lt;mock&gt;/&lt;set&gt;</c> (plan.md, section 3).</summary>
@@ -42,21 +43,6 @@ public sealed record EvalSettings(Uri ParlamentMock, Uri PerronMock, string Eval
     {
         ArgumentNullException.ThrowIfNull(mock);
         return new Uri($"{mock.ToString().TrimEnd('/')}/{Uri.EscapeDataString(set)}");
-    }
-
-    private static string? Value(IConfiguration configuration, string name) =>
-        configuration[name] is { } value && value.Trim().Length > 0 ? value.Trim() : null;
-
-    private static Uri? Url(IConfiguration configuration, string name, string fallback, List<string> errors)
-    {
-        var text = Value(configuration, name) ?? fallback;
-        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            return uri;
-        }
-
-        errors.Add($"{name} ist keine gültige HTTP-URL.");
-        return null;
     }
 }
 
