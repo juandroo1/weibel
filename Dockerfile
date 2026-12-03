@@ -1,0 +1,54 @@
+# Build context: repository root. One build stage, three runtime targets:
+#   weibel  CLI (docker compose run --rm weibel ...)
+#   evals   eval runner (profile evals)
+#   mocks   replay mock MCP server (profiles evals and test)
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+WORKDIR /src
+
+# Restore in its own layer: only reruns when project files or central props change.
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/Weibel.Core/Weibel.Core.csproj src/Weibel.Core/
+COPY src/Weibel.Agents/Weibel.Agents.csproj src/Weibel.Agents/
+COPY src/Weibel.Workflow/Weibel.Workflow.csproj src/Weibel.Workflow/
+COPY src/Weibel.Cli/Weibel.Cli.csproj src/Weibel.Cli/
+COPY src/Weibel.Evals/Weibel.Evals.csproj src/Weibel.Evals/
+COPY src/Weibel.Mocks/Weibel.Mocks.csproj src/Weibel.Mocks/
+RUN dotnet restore src/Weibel.Cli/Weibel.Cli.csproj \
+ && dotnet restore src/Weibel.Evals/Weibel.Evals.csproj \
+ && dotnet restore src/Weibel.Mocks/Weibel.Mocks.csproj
+
+COPY src/ src/
+
+FROM build AS publish-weibel
+RUN dotnet publish src/Weibel.Cli/Weibel.Cli.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+
+FROM build AS publish-evals
+RUN dotnet publish src/Weibel.Evals/Weibel.Evals.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+
+FROM build AS publish-mocks
+RUN dotnet publish src/Weibel.Mocks/Weibel.Mocks.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0 AS weibel
+WORKDIR /app
+COPY --from=publish-weibel /app .
+# Runs, checkpoints and outputs (volume weibel-data); owned by the non-root user so a new volume is writable.
+RUN mkdir /data && chown "$APP_UID" /data
+ENV WEIBEL_DATA_DIR=/data
+# Non-root user provided by the .NET images (UID 1654).
+USER $APP_UID
+ENTRYPOINT ["dotnet", "weibel.dll"]
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0 AS evals
+WORKDIR /app
+COPY --from=publish-evals /app .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Weibel.Evals.dll"]
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS mocks
+WORKDIR /app
+COPY --from=publish-mocks /app .
+# Listens on ASPNETCORE_HTTP_PORTS=8080 (default of the aspnet image).
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Weibel.Mocks.dll"]

@@ -6,14 +6,14 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [x] 0.0 MCP-Endpunkt in Parlament-RAG (`C:\code\vibe\python-proj\parlament-rag`, dort eigener Branch ab aktuellem `main`, Tests und PR): FastMCP mit Streamable HTTP im FastAPI-App unter `:8000/mcp`, Tools `search_debates`, `get_document`, `get_business` ohne LLM-Aufruf (plan.md, Abschnitt 3); Service `web` dort auf Host-Port 8090, README dort anpassen. Danach exakte Schemas beider MCP-Server in plan.md, Abschnitt 3, eintragen
 - [x] 0.1 Repo-Grundgerüst: Solution mit den Projekten gemäss CLAUDE.md, `global.json`, `Directory.Build.props` (Nullable, TreatWarningsAsErrors), `Directory.Packages.props`, `.editorconfig`, `.gitignore`, `.env.example`, README-Skelett, MIT-Lizenz. GitHub-Repo anlegen und ersten Stand auf `main` pushen (Ausnahme vom Branch-Prinzip, da `main` noch nicht existiert)
-- [ ] 0.2 Docker: Dockerfiles (Non-Root), `docker-compose.yml` mit `weibel`, `aspire-dashboard`, `mock-parlament`, `mock-perron`, `evals` (Profile), `.dockerignore`, `extra_hosts` für `host.docker.internal`. CLI-Befehl `weibel check` (vorerst nur MCP-Verbindung)
-- [ ] 0.3 GitHub Actions: Build, Format, Tests, Compose-Build, Smoke-Test `weibel check --no-model` gegen die Mocks
+- [x] 0.2 Docker: Dockerfiles (Non-Root), `docker-compose.yml` mit `weibel`, `aspire-dashboard`, `mock-parlament`, `mock-perron`, `evals` (Profile), `.dockerignore`, `extra_hosts` für `host.docker.internal`. CLI-Befehl `weibel check` (vorerst nur MCP-Verbindung)
+- [ ] 0.3 GitHub Actions: Build, Format, Tests, Compose-Build, Smoke-Test `weibel check` gegen die Mocks
 
 ## Phase 1 – Grundlagen
 
 - [ ] 1.1 Spike Agent Framework: Agent mit Claude, MCP-Tools über den MCP-Client, strukturierte Ausgabe mit Anthropic, Mini-Workflow mit Fan-out (Parallelität messen), Request/Response für eine Freigabe, dateibasierter Checkpoint (`FileSystemJsonCheckpointStore`) und Fortsetzen in einem neuen Prozess. APIs und Paketnamen verifizieren, Ergebnis in plan.md, Abschnitt 2, nachtragen. Spike-Code danach entfernen oder unter `samples/` ablegen
 - [ ] 1.2 Replay-Mock-MCP-Server (eine Anwendung, zwei Instanzen, `tools/list` aus der Fixture) mit der Zuordnungsstrategie aus plan.md, Abschnitt 3, und `fixture_miss`; Aufzeichnungs-Decorator im MCP-Client (`WEIBEL_RECORD_DIR`). Zusätzliche Fixtures für Injection, Timeout, leere Ergebnisse und nicht erreichbaren Server
-- [ ] 1.3 Konfiguration (Options-Pattern mit Validierung), Modelle pro Rolle, Preise pro Modell, Fake-Chat-Client für Tests, Budget-Middleware für Kosten und Anzahl LLM-Aufrufe (AK-8.2), OpenTelemetry-Export ins Aspire Dashboard (AK-9.1)
+- [ ] 1.3 Konfiguration (Options-Pattern mit Validierung), Modelle pro Rolle, Preise pro Modell, Fake-Chat-Client für Tests, Budget-Middleware für Kosten und Anzahl LLM-Aufrufe (AK-8.2), Modellprüfung in `weibel check` mit Schalter `--no-model` (CI-Smoke-Test darauf umstellen), OpenTelemetry-Export ins Aspire Dashboard (AK-9.1)
 
 ## Phase 2 – Agenten und Workflow
 
