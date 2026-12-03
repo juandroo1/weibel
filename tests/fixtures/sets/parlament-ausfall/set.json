@@ -1,0 +1,7 @@
+{
+  "description": "Parlament-RAG nicht erreichbar (HTTP 503, AK-8.3); Perron wie bahninfrastruktur.",
+  "base": "bahninfrastruktur",
+  "parlament": {
+    "behavior": "unavailable"
+  }
+}

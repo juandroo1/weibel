@@ -1,0 +1,7 @@
+{
+  "description": "Parlament-RAG findet nichts (leere Ergebnisse ohne fixture_miss); Perron wie bahninfrastruktur.",
+  "base": "bahninfrastruktur",
+  "parlament": {
+    "behavior": "empty"
+  }
+}

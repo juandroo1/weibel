@@ -1,0 +1,8 @@
+{
+  "description": "Parlament-RAG antwortet erst nach 90 s, also nach dem Standard-Timeout von 60 s (WEIBEL_MCP_TIMEOUT_SECONDS); Perron wie bahninfrastruktur.",
+  "base": "bahninfrastruktur",
+  "parlament": {
+    "behavior": "timeout",
+    "delay_seconds": 90
+  }
+}
