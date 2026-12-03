@@ -3,7 +3,7 @@ namespace Weibel.Core.Llm.ClaudeCode;
 /// <param name="Model">Claude model, e.g. claude-sonnet-5-5.</param>
 public sealed record ClaudeCodeOptions(string Model)
 {
-    public string Executable { get; init; } = LlmSettings.DefaultClaudeExecutable;
+    public string Executable { get; init; } = "claude";
 
     /// <summary>Effort level (low, medium, high, xhigh, max); null keeps the default of the model.</summary>
     public string? Effort { get; init; }
