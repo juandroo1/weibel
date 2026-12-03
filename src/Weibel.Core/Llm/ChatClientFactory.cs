@@ -33,7 +33,8 @@ public static class ChatClientFactory
 
     /// <param name="budget">The run's budget; null for calls outside a run (e.g. <c>weibel check</c>).</param>
     /// <param name="backend">For tests: replaces the backend, e.g. with a fake chat client.</param>
-    public static IChatClient Create(WeibelConfiguration configuration, string model, RunBudget? budget = null, IChatClient? backend = null)
+    /// <param name="agent">The agent the client belongs to; its usage is booked per agent.</param>
+    public static IChatClient Create(WeibelConfiguration configuration, string model, RunBudget? budget = null, IChatClient? backend = null, string? agent = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -43,7 +44,7 @@ public static class ChatClientFactory
             .UseOpenTelemetry(sourceName: WeibelTelemetry.LlmSourceName, configure: client => client.EnableSensitiveData = configuration.Telemetry.TraceSensitive);
         if (budget is not null)
         {
-            builder.Use(inner => new BudgetChatClient(inner, budget, configuration.Prices, model));
+            builder.Use(inner => new BudgetChatClient(inner, budget, configuration.Prices, model, agent));
         }
 
         return builder.Build();
