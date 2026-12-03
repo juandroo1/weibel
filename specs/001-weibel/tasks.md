@@ -5,7 +5,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 ## Phase 0 – Setup
 
 - [x] 0.0 MCP-Endpunkt in Parlament-RAG (`C:\code\vibe\python-proj\parlament-rag`, dort eigener Branch ab aktuellem `main`, Tests und PR): FastMCP mit Streamable HTTP im FastAPI-App unter `:8000/mcp`, Tools `search_debates`, `get_document`, `get_business` ohne LLM-Aufruf (plan.md, Abschnitt 3); Service `web` dort auf Host-Port 8090, README dort anpassen. Danach exakte Schemas beider MCP-Server in plan.md, Abschnitt 3, eintragen
-- [ ] 0.1 Repo-Grundgerüst: Solution mit den Projekten gemäss CLAUDE.md, `global.json`, `Directory.Build.props` (Nullable, TreatWarningsAsErrors), `Directory.Packages.props`, `.editorconfig`, `.gitignore`, `.env.example`, README-Skelett, MIT-Lizenz. GitHub-Repo anlegen und ersten Stand auf `main` pushen (Ausnahme vom Branch-Prinzip, da `main` noch nicht existiert)
+- [x] 0.1 Repo-Grundgerüst: Solution mit den Projekten gemäss CLAUDE.md, `global.json`, `Directory.Build.props` (Nullable, TreatWarningsAsErrors), `Directory.Packages.props`, `.editorconfig`, `.gitignore`, `.env.example`, README-Skelett, MIT-Lizenz. GitHub-Repo anlegen und ersten Stand auf `main` pushen (Ausnahme vom Branch-Prinzip, da `main` noch nicht existiert)
 - [ ] 0.2 Docker: Dockerfiles (Non-Root), `docker-compose.yml` mit `weibel`, `aspire-dashboard`, `mock-parlament`, `mock-perron`, `evals` (Profile), `.dockerignore`, `extra_hosts` für `host.docker.internal`. CLI-Befehl `weibel check` (vorerst nur MCP-Verbindung)
 - [ ] 0.3 GitHub Actions: Build, Format, Tests, Compose-Build, Smoke-Test `weibel check --no-model` gegen die Mocks
 
