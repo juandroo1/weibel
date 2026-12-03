@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Weibel.Workflow.Tests\Runs\RunFixture.cs" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>
