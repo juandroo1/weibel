@@ -30,8 +30,8 @@ Docker ist die Referenzumgebung. Was dort nicht läuft, gilt als nicht fertig.
 
 ```bash
 cp .env.example .env                                     # einmalig, Werte eintragen
-docker compose up -d --build                             # Aspire Dashboard
-docker compose run --rm weibel check                     # MCP-Server und Modell erreichbar?
+docker compose up -d --build                             # Aspire Dashboard, baut auch das CLI-Image
+docker compose run --rm weibel check                     # MCP-Server erreichbar, Tools vorhanden?
 docker compose run --rm weibel brief --date 2027-03-02 --time 10:00 \
   --from "Muri bei Bern" --topic "Ausbau Bahninfrastruktur"
 docker compose run --rm weibel runs                      # Läufe auflisten
@@ -39,6 +39,13 @@ docker compose run --rm weibel resume <run-id>           # z. B. nach späterer 
 docker compose run --rm weibel resume <run-id> --approve # oder --reject "Kommentar"
 docker compose --profile evals run --rm evals --suite smoke --mode recorded
 docker compose down
+```
+
+Gegen die Mock-MCP-Server statt der echten Server:
+
+```bash
+docker compose --profile test up -d --build --wait
+docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
 ```
 
 Das Aspire Dashboard mit allen Traces läuft unter `http://127.0.0.1:18888`.
@@ -67,11 +74,11 @@ dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded
 ## Docker
 
 - Services in `docker-compose.yml`:
-  - `weibel`: CLI-Image (`run --rm`), Volume `weibel-data` für Checkpoints, Läufe und Ausgaben.
+  - `weibel`: CLI-Image (`run --rm`), Volume `weibel-data` für Checkpoints, Läufe und Ausgaben. `scale: 0`: `up --build` baut das Image, startet aber keinen Container.
   - `aspire-dashboard`: Image `mcr.microsoft.com/dotnet/aspire-dashboard`, empfängt OpenTelemetry über OTLP.
-  - `mock-parlament`, `mock-perron` (Profile `evals` und `test`): zwei Instanzen des Replay-Mock-MCP-Servers mit Fixtures.
+  - `mock-parlament`, `mock-perron` (Profile `evals` und `test`): zwei Instanzen des Replay-Mock-MCP-Servers mit den Fixtures aus `tests/fixtures/` (schreibgeschützt eingehängt), nur im Compose-Netz erreichbar (`http://mock-<server>:8080/mcp`).
   - `evals` (Profil `evals`): Eval-Runner.
-- Dockerfiles: Multi-Stage-Builds (`mcr.microsoft.com/dotnet/sdk:10.0` zum Bauen, `runtime:10.0` bzw. `aspnet:10.0` zur Laufzeit), Ausführung als Non-Root-User.
+- `Dockerfile`: ein Multi-Stage-Build mit den Zielen `weibel`, `evals` und `mocks` (`mcr.microsoft.com/dotnet/sdk` in der Version aus `global.json` zum Bauen, `runtime:10.0` bzw. `aspnet:10.0` zur Laufzeit), Ausführung als Non-Root-User (`$APP_UID`).
 - Konfiguration nur über `.env` (`env_file`). Keine Secrets im Image und keine in `docker-compose.yml`.
 - `.dockerignore`: `.git`, `bin/`, `obj/`, `evals/results/`, `data/`, `.env`.
 - Neue Abhängigkeit, neue Konfiguration oder neuer Service: Dockerfiles, `docker-compose.yml` und `.env.example` im selben Task anpassen.
@@ -130,7 +137,7 @@ Bei jedem Push und Pull Request:
 
 1. `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
 2. `docker compose --profile evals build`.
-3. Smoke-Test: Mock-MCP-Server starten, `weibel check --no-model` gegen die Mocks: Tool-Listen der beiden Server werden korrekt geladen. Danach `docker compose down -v`.
+3. Smoke-Test: Mock-MCP-Server starten, `weibel check` gegen die Mocks (ab Task 1.3 mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `docker compose down -v`.
 
 Eval-Läufe mit LLM laufen nicht in der CI.
 

@@ -54,7 +54,31 @@ dotnet test
 dotnet run --project src/Weibel.Cli -- --help
 ```
 
-Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Docker, Mock-MCP-Server und CI folgen mit den nächsten Tasks.
+Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Ohne `.env` erwartet `weibel check` Parlament-RAG unter `http://127.0.0.1:8000/mcp` und Perron unter `http://127.0.0.1:8080/mcp`.
+
+## Docker
+
+Parlament-RAG und Perron laufen in ihren eigenen Compose-Stacks; Weibel erreicht sie aus dem Container über `host.docker.internal`.
+
+```bash
+cp .env.example .env                    # einmalig, Werte eintragen
+docker compose up -d --build            # Aspire Dashboard (http://127.0.0.1:18888), baut das CLI-Image
+docker compose run --rm weibel check    # MCP-Server erreichbar, Tools vorhanden?
+```
+
+```
+Parlament-RAG ok      frag-das-parlament 0.1.0 · Protokoll 2026-07-28 · 3 Tools · 215 ms (http://host.docker.internal:8000/mcp)
+Perron        ok      perron-rich 1.0.0 · Protokoll 2026-07-28 · 3 Tools · 106 ms (http://host.docker.internal:8080/mcp)
+```
+
+Ohne die echten Server gibt es Mock-MCP-Server mit aufgezeichneten Antworten aus [`tests/fixtures/`](tests/fixtures/) (Profil `test`, in Evals `evals`):
+
+```bash
+docker compose --profile test up -d --build --wait
+docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
+```
+
+Die Mocks liefern vorerst die Tool-Listen der echten Server; die Wiedergabe aufgezeichneter Tool-Aufrufe folgt mit Task 1.2. Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte. CI folgt mit Task 0.3.
 
 ## Arbeitsweise
 
