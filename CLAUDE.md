@@ -50,7 +50,7 @@ docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  
 
 Das Aspire Dashboard mit allen Traces läuft unter `http://127.0.0.1:18888`.
 
-`brief` und Eval-Läufe im Modus `live` kosten API-Tokens. Vor einem `full`-Lauf die Kosten mit `--dry-run` schätzen und bei Sandro nachfragen.
+LLM-Aufrufe in der Entwicklung laufen nur über das Claude-Abo (`WEIBEL_LLM_BACKEND=claude-code`, Standard, lokal mit angemeldeter Claude-Code-CLI). Das Backend `api` mit `ANTHROPIC_API_KEY` ist für Demos von Sandro gedacht und wird nicht ohne Rückfrage verwendet. `brief` und Eval-Läufe im Modus `live` verbrauchen Abo-Kontingent oder kosten API-Tokens. Vor einem `full`-Lauf die Kosten mit `--dry-run` schätzen und bei Sandro nachfragen.
 
 Lokale Entwicklung:
 

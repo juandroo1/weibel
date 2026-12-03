@@ -49,7 +49,7 @@ Varianten für die Evals (gleicher Rahmen: Intake, deterministischer Faktencheck
 |---|---|---|
 | Plattform | .NET 10 (LTS), SDK in `global.json` fixiert | Kernkompetenz |
 | Agenten und Workflows | Microsoft Agent Framework 1.28.0 (`Microsoft.Agents.AI`, `Microsoft.Agents.AI.Workflows`), stabil | Nachfolger von Semantic Kernel und AutoGen, Workflows mit Checkpoints und Human-in-the-Loop |
-| Modell | Claude über `Microsoft.Agents.AI.Anthropic` 1.28.0 (stabil). `Anthropic` nur transitiv (12.53.x), nicht direkt referenzieren, solange das Framework nicht auf 13.x geht. Modelle pro Rolle über `.env` | Gleiche Modelle wie in den anderen Projekten |
+| Modell | Claude über `Microsoft.Agents.AI.Anthropic` 1.28.0 (stabil) oder über das Claude-Abo (Claude-Code-CLI), wählbar mit `WEIBEL_LLM_BACKEND`. `Anthropic` nur transitiv (12.53.x), nicht direkt referenzieren, solange das Framework nicht auf 13.x geht. Modelle pro Rolle über `.env` | Gleiche Modelle wie in den anderen Projekten |
 | MCP | Offizielles C#-SDK `ModelContextProtocol` 2.4.0 als Client; Mocks mit `ModelContextProtocol.AspNetCore` 2.4.0 | Gleiche Version wie Perron |
 | Observability | OpenTelemetry: `UseOpenTelemetry` an Chat-Client und Agent, `WithOpenTelemetry` am Workflow → Aspire Dashboard (Container) | Traces ohne Cloud-Dienst |
 | Checkpoints | Dateibasiert im Volume `weibel-data` über `CheckpointManager.CreateJson` mit `FileSystemJsonCheckpointStore` (im Paket 1.28.0 vorhanden, in der Doku nicht beschrieben, in Task 1.1 verifizieren). Fallback: eigene Implementierung von `ICheckpointStore` | Einfach, ausreichend für ein Einzelsystem |
@@ -57,15 +57,18 @@ Varianten für die Evals (gleicher Rahmen: Intake, deterministischer Faktencheck
 | CLI | System.CommandLine, Spectre.Console für die Freigabe im Terminal | |
 | Tests | xUnit, Fake-Chat-Client mit festen Antworten, Mock-MCP-Server | Kein Netz, keine Kosten |
 
-APIs laut Doku (Stand 2026-12-03, in Task 1.1 verifizieren und hier bestätigen):
+APIs, verifiziert im Spike (Task 1.1, `samples/Weibel.Spike`, Lerntests in `tests/Weibel.Workflow.Tests` und `tests/Weibel.Agents.Tests`):
 
-- Agent: `new AnthropicClient { ApiKey = … }.AsAIAgent(model, name, instructions, tools)`.
-- MCP-Tools: `McpClient.CreateAsync(…)`, `ListToolsAsync()`, Ergebnis als `AITool` an den Agenten.
-- Strukturierte Ausgabe: `RunAsync<T>()` oder `ChatResponseFormat.ForJsonSchema<T>()`. Die Anthropic-Seite sagt nichts dazu; im Spike prüfen, sonst Validierung mit einem erneuten Versuch.
-- Workflow: `WorkflowBuilder`, `AddFanOutEdge`, `AddFanInBarrierEdge`, bedingte `AddEdge<T>(…, condition)`, `AddSwitch`. Ob die Fan-out-Zweige tatsächlich parallel laufen, im Spike messen (wichtig für den Latenzvergleich).
-- Freigabe: `RequestPort.Create<TRequest, TResponse>(…)`; der Host erhält ein `RequestInfoEvent` und antwortet mit `SendResponseAsync(evt.Request.CreateResponse(…))`. Offene Anfragen liegen im Checkpoint und werden beim Fortsetzen erneut gemeldet.
-- Fortsetzen: `InProcessExecution.ResumeStreamingAsync(workflow, checkpointInfo, checkpointManager)`. Voraussetzung: stabile Executor-IDs, alle Nachrichten und Zustände JSON-serialisierbar.
+- Chat-Client pro Backend: `ChatClientFactory.Create(settings, model)` liefert für `api` `new AnthropicClient { ApiKey = … }.AsIChatClient(model, maxTokens)` und für `claude-code` den eigenen `ClaudeCodeChatClient` (siehe unten). Agenten entstehen darauf einheitlich mit `new ChatClientAgent(chatClient, instructions, name, tools: …)`.
+- MCP-Tools: `McpClient.CreateAsync(new HttpClientTransport(…))`, `ListToolsAsync()`; die `McpClientTool`s sind `AIFunction`s. Allowlist durch Filtern nach Namen. Live geprüft gegen Parlament-RAG (`search_debates`) und Perron (`plan_trip`).
+- Strukturierte Ausgabe: `agent.RunAsync<T>(…)` → `AgentResponse<T>.Result`, auch zusammen mit Tools. Der Anthropic-Adapter sendet das Schema als `output_config.format` (`json_schema`) und kein erzwungenes `tool_choice`; Sonnet 5.5 ist damit verträglich (Test `AnthropicRequestShapeTests`, ohne Kosten). Kein Fallback nötig.
+- Workflow: `WorkflowBuilder`, `AddFanOutEdge`, `AddFanInBarrierEdge`, `AddEdge`, `WithOutputFrom`. Die Fan-out-Zweige laufen im selben Superstep parallel: zwei Zweige à 2 s brauchen 2.1 s. Der Fan-in liefert jede Nachricht einzeln; zusammenführen in `OnMessageDeliveryFinishedAsync`. Ein `Executor<TInput>` deklariert keinen Ausgabetyp: `[YieldsOutput(typeof(T))]` setzen, sonst scheitert `YieldOutputAsync` zur Laufzeit. Mehrere Eingabetypen über `ConfigureProtocol` mit `ConfigureRoutes(r => r.AddHandler<T>(…))` (der Source-Generator für `[MessageHandler]` ist im Paket nicht enthalten).
+- Freigabe: `RequestPort.Create<TRequest, TResponse>(id)`; der Host erhält ein `RequestInfoEvent` und antwortet mit `SendResponseAsync(request.CreateResponse(…))`. Mit `WatchStreamAsync(blockOnPendingRequest: false)` endet der Stream an der offenen Anfrage; nach einer Antwort muss der Host den Stream erneut beobachten.
+- Checkpoints und Fortsetzen: `CheckpointManager.CreateJson(new FileSystemJsonCheckpointStore(dir), options)` funktioniert; eigene Nachrichtentypen brauchen `JsonSerializerOptions` mit `DefaultJsonTypeInfoResolver`. In einem neuen Prozess: `GetLatestCheckpointAsync(runId)`, dann `InProcessExecution.ResumeStreamingAsync(workflow, checkpoint, manager)`; die offene Anfrage wird mit derselben `RequestId` erneut gemeldet. Executor-Zustand über `OnCheckpointingAsync` / `OnCheckpointRestoredAsync`. Live geprüft: Start, Ablehnung und Freigabe in drei getrennten Prozessen. Fallback eigener `ICheckpointStore` nicht nötig.
+- Abo-Backend `ClaudeCodeChatClient`: ein `claude -p`-Aufruf pro Modell-Turn, zustandslos, mit `--tools ""`, `--safe-mode`, `--strict-mcp-config`, `--no-session-persistence`, eigenem System-Prompt aus einer Datei und dem Verlauf über stdin; Variablen, die auf den API-Key oder eine aufrufende Sitzung umlenken, werden entfernt (wie in Parlament-RAG). Tools gibt Claude Code nicht selbst aus: Ihre Beschreibung steht im System-Prompt, und die Antwort folgt per `--json-schema` dem Format `{tool_calls, answer}`. Der Adapter macht daraus `FunctionCallContent`, das Framework führt die Tools aus (Allowlist, Budget und Spans wie beim API-Backend). Tokens und `total_cost_usd` kommen aus der JSON-Ausgabe; die Kosten sind beim Abo eine Schätzung.
 - Agenten laufen in eigenen Executors (nicht direkt als Executor im Graphen), damit Schema-Validierung, Budget und Allowlist an einer Stelle liegen.
+
+Messwerte des Spikes übers Abo (Sonnet 5.5, 2026-12-03): Recherche mit `search_debates` 2 LLM-Aufrufe, 31.8 s, geschätzt 0.12 USD; Anreise mit `plan_trip` und strukturierter Ausgabe 2 LLM-Aufrufe, 11.6 s, geschätzt 0.03 USD.
 
 ## 3. Abhängigkeiten
 
@@ -149,7 +152,9 @@ Allowlist: Weibel filtert die Tool-Liste des MCP-Clients pro Agent selbst (das F
 ## 7. Konfiguration (`.env`)
 
 ```
+WEIBEL_LLM_BACKEND=claude-code
 ANTHROPIC_API_KEY=
+WEIBEL_CLAUDE_EXECUTABLE=claude
 WEIBEL_MODEL_RESEARCH=claude-sonnet-5-5
 WEIBEL_MODEL_TRAVEL=claude-sonnet-5-5
 WEIBEL_MODEL_AUTHOR=claude-sonnet-5-5
@@ -210,7 +215,8 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 
 | Risiko | Massnahme |
 |---|---|
-| Framework-APIs ändern sich schnell, dateibasierte Checkpoints in .NET nicht dokumentiert | Versionen fixieren, Spike in Task 1.1, Fallback eigener `ICheckpointStore` |
+| Framework-APIs ändern sich schnell, dateibasierte Checkpoints in .NET nicht dokumentiert | Versionen fixieren, Spike in Task 1.1 (bestanden), Lerntests in `tests/Weibel.Workflow.Tests` |
+| Abo-Backend verhält sich anders als die API (Tool-Aufrufe über das Antwortschema, Start der CLI pro Aufruf) | Gleiche Agenten und Tests für beide Backends; Vergleichsmessungen der Evals nur innerhalb eines Backends, Backend im Report ausgewiesen |
 | Abhängigkeit von zwei anderen Projekten | Mocks für Tests und Evals, klare Schnittstelle in Abschnitt 3 |
 | Evals werden teuer | Modus `recorded`, `--dry-run`, kleine `smoke`-Suite, Rückfrage vor `full` |
 | Echtzeitdaten machen Reiseprüfung instabil | Referenzabfrage direkt nach dem Lauf, Toleranz, Modus `recorded` für die Entwicklung |
@@ -246,3 +252,7 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | `weibel check --no-model` erst mit der Modellprüfung in Task 1.3; der CI-Smoke-Test in 0.3 ruft `weibel check` auf | Ein Schalter ohne Wirkung wäre irreführend |
 | 2026-12-03 | CI nur für Pull Requests, Pushes auf `main` und manuell, nicht für jeden Push auf einen Branch ohne PR; Images ohne Layer-Cache | Keine doppelten Läufe (wie bei Perron); der Build dauert rund eine Minute |
 | 2026-12-03 | URLs der MCP-Server ohne Docker standardmässig `127.0.0.1:8000` bzw. `:8080`, in Compose `host.docker.internal`; Options-Pattern erst in Task 1.3 | `dotnet run -- check` funktioniert ohne `.env`; Compose braucht für die CI keine `.env` |
+| 2026-12-03 | Zwei LLM-Backends über `WEIBEL_LLM_BACKEND`: `claude-code` (Standard) nutzt das eigene Claude-Abo über die unveränderte, lokal angemeldete Claude-Code-CLI; `api` die Anthropic API mit `ANTHROPIC_API_KEY` (Demo, Container). Ein Key in `.env` wirkt nur mit `api` | Wunsch von Sandro: Entwicklung nur übers Abo, API-Key nur für Demos. Gleiches Vorgehen wie Parlament-RAG (`LLM_BACKEND=claude-code`); nur für die eigene, lokale Nutzung, keine Abo-Tokens direkt gegen die API |
+| 2026-12-03 | Abo-Backend als `IChatClient` mit Tool-Aufrufen über das Antwortschema (`{tool_calls, answer}`) statt eines MCP-Proxys für Claude Code | Das Framework behält die Tool-Schleife: Allowlist, Budget, Aufzeichnung und Spans gelten für beide Backends gleich. Mit einem MCP-Proxy liefe die Schleife in Claude Code, ausserhalb des Frameworks. Der Prompt sagt ausdrücklich, dass die Funktionen nicht als Tools aufrufbar sind; ohne diesen Hinweis versuchte Sonnet 5.5 im Spike einen nativen Aufruf |
+| 2026-12-03 | Im Container ist das Abo-Backend nicht verfügbar; Compose setzt kein Backend, ohne `api` meldet der Lauf, dass die CLI fehlt | Kein stiller Wechsel auf kostenpflichtige API-Aufrufe |
+| 2026-12-03 | Spike 1.1: kein Fallback für strukturierte Ausgabe und Checkpoints nötig; Spike-Code bleibt unter `samples/Weibel.Spike` (in der Solution, in der CI gebaut), seine Workflows laufen als Lerntests | Adapter nutzt `output_config.format`; `FileSystemJsonCheckpointStore` funktioniert über Prozessgrenzen |
