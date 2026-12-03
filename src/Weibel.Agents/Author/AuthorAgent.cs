@@ -21,7 +21,7 @@ namespace Weibel.Agents.Author;
 /// Author (AK-4.1 to AK-4.5): writes the four sections of the briefing from the research findings and the texts of
 /// their sources, given in marked data blocks; without tools. Its answer is numbered and checked without an LLM.
 /// </summary>
-public sealed partial class AuthorAgent
+public sealed partial class AuthorAgent : IBriefingWriter
 {
     public const string AgentName = "author";
 
