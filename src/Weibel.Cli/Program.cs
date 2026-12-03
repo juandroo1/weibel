@@ -1,7 +1,12 @@
-using System.CommandLine;
+using Weibel.Cli;
+using Weibel.Core.Mcp;
 
-// Commands follow with their tasks: check (0.2), brief, resume and runs (2.6).
-var root = new RootCommand(
-    "Weibel: Briefing und Anreiseplan für einen Termin im Bundeshaus, mit Faktencheck und Freigabe.");
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellation.Cancel();
+};
 
-return await root.Parse(args).InvokeAsync();
+return await WeibelCli.RunAsync(
+    args, Console.Out, Console.Error, Environment.GetEnvironmentVariable, new McpServerCheck(), cancellation.Token);
