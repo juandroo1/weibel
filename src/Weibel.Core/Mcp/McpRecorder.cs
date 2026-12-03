@@ -14,7 +14,8 @@ namespace Weibel.Core.Mcp;
 /// </summary>
 public sealed class McpRecorder
 {
-    private static readonly JsonSerializerOptions Indented = new(McpJsonUtilities.DefaultOptions) { WriteIndented = true };
+    // Fixed line feed, so recordings are the same on every platform.
+    private static readonly JsonSerializerOptions Indented = new(McpJsonUtilities.DefaultOptions) { WriteIndented = true, NewLine = "\n" };
     private static readonly JsonSerializerOptions Compact = new(McpJsonUtilities.DefaultOptions) { WriteIndented = false };
 
     private readonly SemaphoreSlim gate = new(1, 1);
