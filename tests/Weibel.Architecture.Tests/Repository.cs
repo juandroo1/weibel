@@ -15,7 +15,7 @@ internal static class Repository
 
     /// <summary>All project files below src/ and tests/, relative and with forward slashes.</summary>
     public static IReadOnlyList<string> ProjectFiles() =>
-        new[] { "src", "tests" }
+        new[] { "samples", "src", "tests" }
             .SelectMany(folder => Directory.EnumerateFiles(PathOf(folder), "*.csproj", SearchOption.AllDirectories))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
