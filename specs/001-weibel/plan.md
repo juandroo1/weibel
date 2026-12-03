@@ -186,6 +186,12 @@ Umsetzung (Task 2.5):
     - Messung (Abo, Sonnet 5.5, «Ausbau Bahninfrastruktur», eine Ablehnung mit Kommentar, dann Freigabe): 14 LLM-Aufrufe, rund 1.09 USD; bis zur ersten Freigabeanfrage 8 Aufrufe, rund 0.60 USD.
 - Ausfall eines MCP-Servers: Parlament-RAG nicht erreichbar → Briefing nur mit Anreise und Vermerk, Faktencheck entfällt, Freigabe bleibt. Perron nicht erreichbar → Briefing ohne Anreise mit Vermerk, `anreise.ics` enthält nur den Termin.
 - Ausgabe: Markdown-Rendering mit Datenstand des Korpus, ICS mit zwei Ereignissen (Reise inkl. Fussweg, Termin), `run-report.json`.
+  - Umsetzung (Task 2.7):
+    - Geschrieben wird nur an einer Stelle: `RunOutput` im Runner, wenn der Workflow `RunOutcome` mit Status «freigegeben» liefert (Span `output.write`). Die Executors schreiben keine Dateien. Ablage im Laufordner `runs/<run-id>/` neben `run.json`.
+    - `briefing.md` ist die freigegebene Ansicht.
+    - `anreise.ics` (Ical.Net 5.2.4, `CalDateTime(DateTime, "Europe/Zurich", true)`, `AddTimeZone` ab dem Vortag der Abfahrt, CRLF): Ereignis «Anreise» von der Abfahrt der empfohlenen Verbindung bis Ankunft plus `WEIBEL_WALK_MINUTES`, Beschreibung mit Abschnitten, Fussweg und Alternative; Ereignis «Termin» ab Terminbeginn, 60 Minuten, Ort Bundeshaus. Ohne empfohlene Verbindung nur der Termin. UIDs `<run-id>-anreise@weibel` und `<run-id>-termin@weibel`, `DTSTAMP` = Zeitpunkt der Freigabe. Texte deutsch oder französisch nach Sprache des Briefings.
+    - `run-report.json` (snake_case): `run_id`, `trace_ids` (ein Trace pro Prozess), `status`, `variant`, `backend`, `models`, `request`, `created_at`, `approved_at`, `duration_seconds` (Maschinenzeit ohne Wartezeit an der Abfrage, aus `run.json` `active_seconds`), `usage`, `budget`, `agents` (Aufrufe, Tokens, Kosten, LLM-Zeit pro Agent), `steps` (Recherche, Reise, jeder Faktencheck mit Start und Dauer), `approvals` (Entscheid, Kommentar, Zeit), `fact_checks` (pro Fassung: Runden, Prüfvermerk, Zitat-Validität vor und nach der Bereinigung), `research`, `travel`, `outputs`.
+    - Messwerte: `BudgetChatClient` bucht pro Agent (Name aus `AgentFactory`), `RunState` führt Schritte, Faktenchecks, Freigaben und Verbrauch pro Agent über Checkpoints hinweg.
 
 ## 6. Guardrails
 
@@ -346,6 +352,10 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 2.6: Ctrl+C während Recherche, Reise oder Faktencheck beendet den Lauf mit Status «Fehler» (Exit-Code 1), Ctrl+C an der Abfrage lässt ihn warten (Exit-Code 2) | Nur an der Freigabe gibt es einen fortsetzbaren Checkpoint mit vollständigem Zustand |
 | 2026-12-03 | Task 2.6: OTLP-Port des Dashboards auf `127.0.0.1:4317` veröffentlicht (Entscheid Sandro) | Lokale Läufe ohne Docker (Abo-Backend) zeigen ihre Spans im Dashboard |
 | 2026-12-03 | Task 2.6: `prompts/` wird ins Build-Image kopiert; der Build von Weibel.Agents bricht ohne Instruktionen ab | Fehler gefunden beim Container-Lauf: Das Image enthielt keine Instruktionen, der erste Agent scheiterte erst zur Laufzeit |
+| 2026-12-03 | Task 2.7: Termin im Kalender fest 60 Minuten (Entscheid Sandro) | Die Spec nennt keine Dauer; keine zusätzliche Variable |
+| 2026-12-03 | Task 2.7: Ausgabedateien im Laufordner `runs/<run-id>/` im Volume, README zeigt das Herauskopieren; eigener Ausgabeordner unter «Offene Fragen» (Entscheid Sandro) | Nichts bauen, was nicht in der Spec steht |
+| 2026-12-03 | Task 2.7: Abgelehnte, abgebrochene und fehlerhafte Läufe erhalten keinen `run-report.json`; ihre Messwerte stehen in `run.json` (Entscheid Sandro) | AK-7.2: ohne Freigabe keine Ausgabedatei; der Eval-Runner (3.2) liest dafür `run.json` |
+| 2026-12-03 | Task 2.7: `run-report.json` führt alle Trace-IDs des Laufs (`trace_ids`), nicht nur eine | Ein Lauf mit `resume` besteht aus mehreren Prozessen und damit mehreren Traces (AK-9.2) |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |
