@@ -10,6 +10,8 @@ Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet: Aus 
 
 Lohnt sich Multi-Agent? Was bringen Rollentrennung und Faktencheck-Schleife bei Qualität, Kosten und Latenz im Vergleich zu einem einzelnen Agenten mit allen Tools? Gemessen wird mit Szenario-Evals in drei Varianten: `single-agent`, `workflow-no-reviewer` und `workflow`. Antwort und Ergebnistabellen folgen, sobald die Evals gelaufen sind.
 
+Die Szenarien stehen in [`evals/scenarios/`](evals/scenarios/), eines pro Zeile im Format von plan.md, Abschnitt 8. `dev.jsonl` enthält 12 Szenarien zum Entwickeln (Basis, Geschäftsnummer, Französisch, anderer Puffer, fehlerhafte Angaben, Injection, Ausfall eines Servers, Ablehnungen), jedes mit fester Uhr und eigenem Fixture-Set. Das zurückgehaltene Test-Set folgt mit Task 3.5.
+
 ## Architektur
 
 ```
@@ -178,6 +180,9 @@ Die Mocks spielen Fixture-Sets aus [`tests/fixtures/sets/`](tests/fixtures/sets/
 | `parlament-leer` | Parlament-RAG findet nichts |
 | `parlament-timeout` | Parlament-RAG antwortet erst nach 90 s |
 | `parlament-ausfall`, `perron-ausfall` | Server nicht erreichbar (HTTP 503, AK-8.3) |
+| `geschaeft-24-045` | Aufgezeichnet: Geschäft 24.045, Anreise Thun → Bern |
+| `bahn-fr` | Aufgezeichnet: «Infrastructure ferroviaire» auf Französisch, Anreise Lausanne → Bern |
+| `individualbesteuerung` | Aufgezeichnet: Individualbesteuerung, Anreise Zürich HB → Bern |
 
 Ein Set besteht aus `set.json` (Beschreibung, optional `base` und Verhalten pro Server: `normal`, `empty`, `timeout` mit `delay_seconds`, `unavailable`) und pro Server `calls.jsonl` mit den aufgezeichneten Aufrufen. Der Mock ordnet Anfragen nach plan.md, Abschnitt 3, zu: Parlament-RAG über eine lexikalische Suche im aufgezeichneten Korpus, Perron über dieselben Haltestellen mit der nächstgelegenen Zeit (± 60 Minuten). Fehlt eine Aufzeichnung, gibt er ein leeres Ergebnis zurück; Weibel meldet das als Ereignis `fixture_miss` im Trace, das Modell sieht davon nichts.
 
