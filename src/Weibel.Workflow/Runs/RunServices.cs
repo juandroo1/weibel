@@ -32,4 +32,10 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
     public IReadOnlyList<AITool>? ParlamentTools { get; init; }
 
     public IReadOnlyList<AITool>? PerronTools { get; init; }
+
+    /// <summary>Why Parlament-RAG could not be connected at the start; the run goes on without research (AK-8.3).</summary>
+    public string? ParlamentError { get; init; }
+
+    /// <summary>Why Perron could not be connected at the start; the run goes on without travel plan (AK-8.3).</summary>
+    public string? PerronError { get; init; }
 }

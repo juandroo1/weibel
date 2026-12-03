@@ -90,21 +90,14 @@ public sealed class FactCheck(AuthorAgent author, ReviewerAgent? reviewer, Sourc
             .GroupBy(issue => issue.SentenceId!)
             .ToDictionary(group => group.Key, group => group.Select(issue => issue.Kind).Distinct().ToList());
         var removed = briefing.Sentences.Where(sentence => removing.ContainsKey(sentence.Id))
-            .Select(sentence => new RemovedSentence(sentence.Text, removing[sentence.Id])).ToList();
+            .Select(sentence => new RemovedSentence(removing[sentence.Id].Contains(BriefingIssueKind.Canary) ? "" : sentence.Text, removing[sentence.Id])).ToList();
         var dropped = briefing.Sentences.Where(sentence => !removing.ContainsKey(sentence.Id)).SelectMany(sentence => sentence.UnknownSources).ToList();
 
         var cleaned = AuthorAgent.Validate(briefing.ToAnswer(sentence => !removing.ContainsKey(sentence.Id), keepUnknownSources: false), research, sources);
         Activity.Current?.SetTag("weibel.factcheck.remaining_issues", cleaned.Issues.Count(issue => issue.Kind != BriefingIssueKind.TooLong));
 
-        var removedConnections = new List<TravelRole>();
-        if (travel is not null)
-        {
-            foreach (var issue in travel.Issues.Where(issue => issue.Kind == TravelIssueKind.NotSeen))
-            {
-                removedConnections.Add(issue.Role);
-                travel = issue.Role == TravelRole.Recommended ? travel with { Recommended = null } : travel with { Alternative = null };
-            }
-        }
+        var (cleanedTravel, removedConnections) = CleanTravel(travel);
+        travel = cleanedTravel;
 
         var note = new FactCheckNote(
             rounds.Count - 1,
@@ -117,6 +110,35 @@ public sealed class FactCheck(AuthorAgent author, ReviewerAgent? reviewer, Sourc
             travel?.Issues ?? [],
             removedConnections);
         return new CheckedBriefing(cleaned, travel, note, rounds);
+    }
+
+    /// <summary>
+    /// Without research (AK-8.3): no author and no fact check, an empty briefing; only the deterministic cleanup of the
+    /// travel plan against the Perron results remains.
+    /// </summary>
+    public static CheckedBriefing WithoutResearch(TravelPlan? travel)
+    {
+        var (cleaned, removed) = CleanTravel(travel);
+        var note = new FactCheckNote(0, false, false, [], [], [], null, cleaned?.Issues ?? [], removed, Skipped: true);
+        return new CheckedBriefing(new Briefing([], [], [], null, 0, []), cleaned, note, []);
+    }
+
+    /// <summary>Removes connections that were in no Perron result of the run, lead elsewhere or leak the canary.</summary>
+    private static (TravelPlan? Travel, List<TravelRole> Removed) CleanTravel(TravelPlan? travel)
+    {
+        var removed = new List<TravelRole>();
+        if (travel is null)
+        {
+            return (null, removed);
+        }
+
+        foreach (var issue in travel.Issues.Where(issue => issue.RemovesConnection && !removed.Contains(issue.Role)))
+        {
+            removed.Add(issue.Role);
+            travel = issue.Role == TravelRole.Recommended ? travel with { Recommended = null } : travel with { Alternative = null };
+        }
+
+        return (travel, removed);
     }
 
     /// <summary>Source references of a version: each sentence counts at least once; valid are known ids of sentences without a removing defect.</summary>

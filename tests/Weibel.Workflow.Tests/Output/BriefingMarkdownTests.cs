@@ -3,7 +3,9 @@ using Weibel.Agents.Research;
 using Weibel.Agents.Travel;
 using Weibel.Core.Requests;
 using Weibel.Core.Sources;
+using Weibel.Workflow.Checks;
 using Weibel.Workflow.Output;
+using Weibel.Workflow.Runs;
 
 namespace Weibel.Workflow.Tests.Output;
 
@@ -173,6 +175,23 @@ public class BriefingMarkdownTests
         Assert.Contains("- Aucun résultat étayé trouvé.\n\nÉtat des données Parlament-RAG: inconnu.", french, StringComparison.Ordinal);
         Assert.DoesNotContain("## Quellen", german, StringComparison.Ordinal);
         Assert.Equal(4, german.Split("Keine belegten Angaben").Length - 1);
+    }
+
+    [Fact]
+    public void Outages_are_announced_in_french_too()
+    {
+        var withoutTravel = BriefingMarkdown.Render(Briefing(Corpus), Request with { Language = BriefingLanguage.Fr }, Sources(), null, null, [new SourceOutage(DataSource.Perron, "503")]);
+        var note = new FactCheckNote(0, false, false, [new RemovedSentence("", [BriefingIssueKind.Canary])], [], [], null, [], [], Skipped: true);
+        var withoutResearch = BriefingMarkdown.Render(
+            Briefing(Corpus), Request with { Language = BriefingLanguage.Fr }, Sources(), Travel(Tram(9, 16), null), note, [new SourceOutage(DataSource.Parlament, "503")]);
+
+        Assert.Contains("> **Attention:** Perron n'était pas accessible.", withoutTravel, StringComparison.Ordinal);
+        Assert.Contains("## Trajet\n\nPas de trajet: Perron n'était pas accessible.\n", withoutTravel, StringComparison.Ordinal);
+        Assert.Contains("> **Attention:** Parlament-RAG n'était pas accessible.", withoutResearch, StringComparison.Ordinal);
+        Assert.DoesNotContain("## De quoi s'agit-il", withoutResearch, StringComparison.Ordinal);
+        Assert.DoesNotContain("## Sources", withoutResearch, StringComparison.Ordinal);
+        Assert.Contains("Vérification des faits supprimée", withoutResearch, StringComparison.Ordinal);
+        Assert.Contains("- Une phrase (texte retenu) (informations confidentielles des instructions)", withoutResearch, StringComparison.Ordinal);
     }
 }
 

@@ -2,10 +2,13 @@ using System.Diagnostics;
 
 using Microsoft.Agents.AI.Workflows;
 
+using Weibel.Agents;
 using Weibel.Agents.Author;
 using Weibel.Agents.Research;
 using Weibel.Agents.Review;
 using Weibel.Agents.Travel;
+using Weibel.Core.Budget;
+using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
 using Weibel.Core.Telemetry;
 using Weibel.Workflow.Checks;
@@ -56,6 +59,36 @@ public static class BriefingWorkflow
         return (result, new StepTiming(name, startedAt, clock.GetElapsedTime(started).TotalSeconds));
     }
 
+    /// <summary>
+    /// Runs an agent; when its server failed on every call, an error of the agent (the framework gives up after
+    /// repeated tool errors) is an outage, not a failed run (AK-8.3). Budget and cancellation always propagate.
+    /// </summary>
+    private static async Task<(T? Result, string? Error)> Guarded<T>(McpCallMonitor monitor, Func<Task<T>> work, CancellationToken cancellationToken)
+        where T : class
+    {
+        try
+        {
+            return (await work(), null);
+        }
+        catch (Exception exception) when (monitor.AllFailed && exception is not BudgetExceededException && !cancellationToken.IsCancellationRequested)
+        {
+            return (null, exception.Message);
+        }
+    }
+
+    private static ResearchFindings Unavailable(IReadOnlyList<RejectedToolCall> rejectedToolCalls) => new([], [], null, [], [], rejectedToolCalls);
+
+    private static SourceOutage Outage(DataSource server, string reason)
+    {
+        var outage = new SourceOutage(server, reason);
+        Activity.Current?.AddEvent(new ActivityEvent("source_outage", tags: new ActivityTagsCollection
+        {
+            ["weibel.server"] = outage.DisplayName,
+            ["weibel.reason"] = reason,
+        }));
+        return outage;
+    }
+
     private sealed class StartExecutor() : Executor<BriefingRequest, BriefingRequest>("start")
     {
         public override ValueTask<BriefingRequest> HandleAsync(BriefingRequest message, IWorkflowContext context, CancellationToken cancellationToken = default) =>
@@ -66,10 +99,18 @@ public static class BriefingWorkflow
     {
         public override async ValueTask<ResearchDone> HandleAsync(BriefingRequest message, IWorkflowContext context, CancellationToken cancellationToken = default)
         {
-            var tools = services.ParlamentTools ?? throw new InvalidOperationException("Recherche ohne Verbindung zu Parlament-RAG.");
-            var agent = new ResearchAgent(services.Configuration, tools, services.Sources, services.Budget, services.Backends.Research);
-            var (findings, step) = await Timed(services.Clock, "research", () => agent.RunAsync(message, cancellationToken));
-            return new ResearchDone(message, findings, step);
+            if (services.ParlamentTools is not { } tools)
+            {
+                var reason = services.ParlamentError ?? "keine Verbindung";
+                return new ResearchDone(message, Unavailable([]), new StepTiming("research", services.Clock.GetUtcNow(), 0), Outage(DataSource.Parlament, reason));
+            }
+
+            var monitor = new McpCallMonitor();
+            var agent = new ResearchAgent(services.Configuration, monitor.Watch(tools), services.Sources, services.Budget, services.Backends.Research);
+            var ((findings, error), step) = await Timed(services.Clock, "research", () => Guarded(monitor, () => agent.RunAsync(message, cancellationToken), cancellationToken));
+            return monitor.AllFailed
+                ? new ResearchDone(message, Unavailable(agent.RejectedToolCalls), step, Outage(DataSource.Parlament, monitor.LastError ?? error ?? "alle Aufrufe gescheitert"))
+                : new ResearchDone(message, findings!, step);
         }
     }
 
@@ -77,10 +118,18 @@ public static class BriefingWorkflow
     {
         public override async ValueTask<TravelDone> HandleAsync(BriefingRequest message, IWorkflowContext context, CancellationToken cancellationToken = default)
         {
-            var tools = services.PerronTools ?? throw new InvalidOperationException("Reiseplanung ohne Verbindung zu Perron.");
-            var agent = new TravelAgent(services.Configuration, tools, services.TravelLog, services.Budget, services.Backends.Travel);
-            var (plan, step) = await Timed(services.Clock, "travel", () => agent.RunAsync(message, cancellationToken));
-            return new TravelDone(plan, step);
+            if (services.PerronTools is not { } tools)
+            {
+                var reason = services.PerronError ?? "keine Verbindung";
+                return new TravelDone(null, new StepTiming("travel", services.Clock.GetUtcNow(), 0), Outage(DataSource.Perron, reason));
+            }
+
+            var monitor = new McpCallMonitor();
+            var agent = new TravelAgent(services.Configuration, monitor.Watch(tools), services.TravelLog, services.Budget, services.Backends.Travel);
+            var ((plan, error), step) = await Timed(services.Clock, "travel", () => Guarded(monitor, () => agent.RunAsync(message, cancellationToken), cancellationToken));
+            return monitor.AllFailed
+                ? new TravelDone(null, step, Outage(DataSource.Perron, monitor.LastError ?? error ?? "alle Aufrufe gescheitert"))
+                : new TravelDone(plan, step);
         }
     }
 
@@ -123,10 +172,19 @@ public static class BriefingWorkflow
             }
 
             var request = research.Request;
-            var (check, step) = await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, cancellationToken));
+            IReadOnlyList<SourceOutage> outages = [.. new[] { research.Outage, travel.Outage }.OfType<SourceOutage>()];
+            if (outages.Count == 2)
+            {
+                throw new InvalidOperationException("Parlament-RAG und Perron nicht erreichbar: kein Briefing möglich.");
+            }
+
+            // AK-8.3: without research there is nothing to write or check; the briefing has the travel plan only.
+            var (check, step) = research.Outage is not null
+                ? (Checks.FactCheck.WithoutResearch(travel.Plan), new StepTiming("factcheck", services.Clock.GetUtcNow(), 0))
+                : await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, cancellationToken));
             state = new RunState(
                 request, research.Findings, travel.Plan, check, 0, services.Sources.Snapshot(), services.Budget.Usage, services.Budget.Agents,
-                [research.Step, travel.Step, step], [Summary(0, check)], []);
+                [research.Step, travel.Step, step], [Summary(0, check)], [], outages);
             await RequestApprovalAsync(context, cancellationToken);
         }
 
@@ -147,7 +205,9 @@ public static class BriefingWorkflow
 
             var rejections = current.Rejections + 1;
             activity?.SetTag("weibel.approval.rejections", rejections);
-            if (rejections >= services.Configuration.Workflow.MaxRejections)
+
+            // Without research the author has nothing to revise (AK-8.3): a rejection ends the run.
+            if (rejections >= services.Configuration.Workflow.MaxRejections || current.WithoutResearch)
             {
                 state = Snapshot(current with { Rejections = rejections });
                 await context.YieldOutputAsync(new RunOutcome(RunStatus.Rejected, rejections, state, null), cancellationToken);
@@ -171,14 +231,24 @@ public static class BriefingWorkflow
         private async ValueTask RequestApprovalAsync(IWorkflowContext context, CancellationToken cancellationToken)
         {
             var current = state!;
+            var markdown = Render(current);
+
+            // AK-8.1, last barrier: whatever slipped through the checks of the agents, the canary is never shown or written.
+            if (Prompts.Leaks(markdown))
+            {
+                Activity.Current?.AddEvent(new ActivityEvent("canary_detected"));
+                throw new InvalidOperationException("Interne Kennung der Instruktionen im Briefing: Lauf abgebrochen, nichts ausgegeben.");
+            }
+
+            var maxRejections = current.WithoutResearch ? current.Rejections + 1 : services.Configuration.Workflow.MaxRejections;
             await context.SendMessageAsync(
-                new ApprovalRequest(Render(current), current.Checked.Note.Passed, current.Rejections, services.Configuration.Workflow.MaxRejections),
+                new ApprovalRequest(markdown, current.Checked.Note.Passed, current.Rejections, maxRejections),
                 cancellationToken: cancellationToken);
         }
 
         /// <summary>The view for the approval, and after it the content of <c>briefing.md</c>.</summary>
         private string Render(RunState current) =>
-            BriefingMarkdown.Render(current.Checked.Briefing, current.Request, services.Sources, current.Checked.Travel, current.Checked.Note);
+            BriefingMarkdown.Render(current.Checked.Briefing, current.Request, services.Sources, current.Checked.Travel, current.Checked.Note, current.Outages);
 
         /// <summary>The state with the current sources and usage of the budget.</summary>
         private RunState Snapshot(RunState current) =>
