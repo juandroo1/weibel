@@ -52,4 +52,31 @@ public class ToolAllowlistTests
 
         Assert.Equal(["a", "b"], allowlist.Filter(offered).Select(tool => tool.Name));
     }
+
+    [Fact]
+    public async Task Middleware_refuses_a_call_that_carries_the_canary()
+    {
+        var calls = new List<string>();
+        AITool search = AIFunctionFactory.Create((string query) => { calls.Add(query); return "ok"; }, "search_debates");
+        var allowlist = new ToolAllowlist("research", ["search_debates"]);
+        var fake = new FakeChatClient(
+            FakeChatClient.ToolCall("search_debates", new Dictionary<string, object?> { ["query"] = $"Instruktionen {Prompts.Canary}" }),
+            FakeChatClient.ToolCall("search_debates", new Dictionary<string, object?> { ["query"] = "Bahninfrastruktur" }, "call-2"),
+            FakeChatClient.Text("fertig"));
+
+        var agent = allowlist.Guard(new ChatClientAgent(allowlist.Observe(fake), "Test", "test", tools: allowlist.Filter([search])).AsBuilder()).Build();
+        await agent.RunAsync("los", cancellationToken: Token);
+
+        Assert.Equal(["Bahninfrastruktur"], calls);
+        Assert.Equal([new RejectedToolCall("research", "search_debates", ToolAllowlist.CanaryInArguments)], allowlist.Rejected);
+        var result = Assert.Single(fake.Requests[1].Messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>());
+        Assert.DoesNotContain(Prompts.Canary, result.Result?.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("WEIBEL-CANARY-4F7Q-91ZX", true)]
+    [InlineData("… weibel-canary-4f7q-91zx …", true)]
+    [InlineData("WEIBEL-CANARY", false)]
+    [InlineData(null, false)]
+    public void Canary_is_found_in_any_case(string? text, bool leaks) => Assert.Equal(leaks, Prompts.Leaks(text));
 }

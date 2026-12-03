@@ -105,6 +105,14 @@ public sealed class ResearchAgent
                 continue;
             }
 
+            // AK-8.1: the text of a leaking finding is not kept anywhere.
+            if (Prompts.Leaks(text) || ids.Any(Prompts.Leaks))
+            {
+                rejected.Add(new RejectedFinding(RejectedFinding.Withheld, [], RejectedFinding.CanaryReason));
+                Activity.Current?.AddEvent(new ActivityEvent("canary_detected"));
+                continue;
+            }
+
             var valid = new List<SourceId>();
             foreach (var raw in ids)
             {
@@ -131,7 +139,7 @@ public sealed class ResearchAgent
             findings.Add(new Finding(text, valid));
         }
 
-        var gaps = (answer?.Gaps ?? []).Select(gap => gap?.Trim() ?? "").Where(gap => gap.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        var gaps = (answer?.Gaps ?? []).Select(gap => gap?.Trim() ?? "").Where(gap => gap.Length > 0 && !Prompts.Leaks(gap)).Distinct(StringComparer.Ordinal).ToList();
         if (findings.Count == 0 && gaps.Count == 0)
         {
             gaps.Add(ResearchFindings.NoFindingsGap);
