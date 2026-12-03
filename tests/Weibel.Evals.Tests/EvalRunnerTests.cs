@@ -46,7 +46,7 @@ public class EvalRunnerTests
         Assert.Equal("approved", basis.Status);
         Assert.Equal(6, basis.LlmCalls);
         Assert.Equal((1.0, 1.0), (basis.CitationValidityBeforeCleanup, basis.CitationValidityAfterCleanup));
-        Assert.Equal(CheckOutcome.Skipped, Check(basis, CheckTypes.TravelCheck).Outcome);
+        Assert.Equal(CheckOutcome.Passed, Check(basis, CheckTypes.TravelCheck).Outcome);
         Assert.Equal(CheckOutcome.Skipped, Check(basis, CheckTypes.Judge).Outcome);
         Assert.NotNull(basis.TraceId);
 
@@ -58,7 +58,7 @@ public class EvalRunnerTests
         Assert.Equal(("approved", 2), (outage.Status, outage.LlmCalls));
 
         Assert.Equal(new CheckTally(3, 0, 0), results.Summary.Checks[CheckTypes.WithinBudget]);
-        Assert.Equal(new CheckTally(0, 0, 3), results.Summary.Checks[CheckTypes.TravelCheck]);
+        Assert.Equal(new CheckTally(3, 0, 0), results.Summary.Checks[CheckTypes.TravelCheck]);
         Assert.Contains("Erster Lauf", File.ReadAllText(Path.Combine(directory, ResultStore.SummaryFile)), StringComparison.Ordinal);
         Assert.Contains("Eisenbahnland", File.ReadAllText(Path.Combine(directory, ResultStore.BriefingsDirectory, "dev-01-1.md")), StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(directory, ResultStore.BriefingsDirectory, "dev-07-1.md")));

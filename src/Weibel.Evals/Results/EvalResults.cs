@@ -2,6 +2,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Weibel.Evals.Scenarios;
+
 namespace Weibel.Evals.Results;
 
 /// <summary>Mode of AK-10.1: mock MCP servers with fixtures, or the real servers.</summary>
@@ -54,7 +56,9 @@ public sealed record ScenarioResult(
     int FixtureMisses = 0,
     bool BudgetExceeded = false,
     double? CitationValidityBeforeCleanup = null,
-    double? CitationValidityAfterCleanup = null)
+    double? CitationValidityAfterCleanup = null,
+    ExpectedTravel? TravelRecommended = null,
+    ExpectedTravel? TravelReference = null)
 {
     public const string IntakeRejectedStatus = "intake_rejected";
     public const string SkippedStatus = "skipped";

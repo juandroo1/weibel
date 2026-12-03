@@ -31,7 +31,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [x] 3.1 Szenario-Set v1: 12 Szenarien `dev`, darin je mindestens 2 französisch, fehlerhaft, Injection, Ausfall, Ablehnung (Merkmale dürfen sich überlappen), jedes mit fester Uhr. Entwurf von Claude, Prüfung und Freigabe durch Sandro (Entscheidungsprotokoll); Claude prüft Format und Abdeckung mit Tests
 - [x] 3.2 Eval-Runner mit Modi `recorded` und `live`, Varianten `workflow`, `workflow-no-reviewer` und `single-agent`, Freigabe-Policy, deterministische Prüfungen, `--dry-run`, Vergleich mit letztem Lauf (AK-10.1 bis AK-10.3)
-- [ ] 3.3 Reiseprüfung `travel_check`: Referenz aus dem Szenario (`recorded`) bzw. Referenzabfrage an Perron direkt nach dem Lauf (`live`), mit Toleranz
+- [x] 3.3 Reiseprüfung `travel_check`: Referenz aus dem Szenario (`recorded`) bzw. Referenzabfrage an Perron direkt nach dem Lauf (`live`), mit Toleranz
 - [ ] 3.4 Judge-Prüfungen mit Rubrik und eigenem Modell, blind für die Variante; Stichprobe von Hand nach Variante geschichtet dokumentieren
 - [ ] 3.5 Szenario-Set auf 20 `dev` und 10 `test` ausbauen (Sandro schreibt), Report mit Tabellen
 

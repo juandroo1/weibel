@@ -41,11 +41,14 @@ internal sealed class EvalFixture : IAsyncDisposable
         File.Copy(Path.Combine(AppContext.BaseDirectory, "scenarios", ScenarioSet.DevFile), Path.Combine(scenarios.FullName, ScenarioSet.DevFile));
     }
 
+    /// <summary>The mocks with the set <c>bahninfrastruktur</c> stand in for the real servers of the mode <c>live</c>.</summary>
     public IConfiguration Configuration() => TestConfiguration.From(
         ("WEIBEL_DATA_DIR", Path.Combine(Root.FullName, "data")),
         ("WEIBEL_EVALS_DIR", EvalsDirectory),
         ("WEIBEL_EVAL_PARLAMENT_MOCK_URL", Parlament.Endpoint().ToString()),
-        ("WEIBEL_EVAL_PERRON_MOCK_URL", Perron.Endpoint().ToString()));
+        ("WEIBEL_EVAL_PERRON_MOCK_URL", Perron.Endpoint().ToString()),
+        ("PARLAMENT_MCP_URL", Parlament.Endpoint("bahninfrastruktur").ToString()),
+        ("PERRON_MCP_URL", Perron.Endpoint("bahninfrastruktur").ToString()));
 
     public WeibelConfiguration Weibel() => WeibelConfiguration.Load(Configuration());
 
@@ -98,9 +101,12 @@ internal sealed class Fakes
         FakeChatClient.ToolCall("search_debates", new Dictionary<string, object?> { ["query"] = "Ausbau der Bahninfrastruktur", ["council"] = "NR", ["limit"] = 10 }),
         Json(new { findings = new[] { new { claim = EvalFixture.Sentence, source_ids = new[] { EvalFixture.Source } } }, gaps = Array.Empty<string>() }));
 
-    public FakeChatClient Travel { get; init; } = new(
+    public FakeChatClient Travel { get; init; } = TravelRecommending("09:16", "09:29", "09:06", "09:19");
+
+    /// <summary>A travel agent that plans the recorded trip and recommends the given trams of that Perron result.</summary>
+    public static FakeChatClient TravelRecommending(string departure, string arrival, string alternativeDeparture, string alternativeArrival) => new(
         FakeChatClient.ToolCall("plan_trip", new Dictionary<string, object?> { ["from"] = "Muri bei Bern", ["to"] = "Bern", ["datetime"] = "2026-12-08T09:30", ["time_is"] = "arrival" }),
-        Json(new { recommended = Tram("09:16", "09:29"), alternative = Tram("09:06", "09:19"), notes = Array.Empty<string>() }));
+        Json(new { recommended = Tram(departure, arrival), alternative = Tram(alternativeDeparture, alternativeArrival), notes = Array.Empty<string>() }));
 
     public FakeChatClient Author { get; init; } = new(Draft());
 
