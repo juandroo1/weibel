@@ -12,7 +12,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 ## Phase 1 – Grundlagen
 
 - [x] 1.1 Spike Agent Framework: Agent mit Claude, MCP-Tools über den MCP-Client, strukturierte Ausgabe mit Anthropic, Mini-Workflow mit Fan-out (Parallelität messen), Request/Response für eine Freigabe, dateibasierter Checkpoint (`FileSystemJsonCheckpointStore`) und Fortsetzen in einem neuen Prozess. APIs und Paketnamen verifizieren, Ergebnis in plan.md, Abschnitt 2, nachtragen. Spike-Code danach entfernen oder unter `samples/` ablegen
-- [ ] 1.2 Replay-Mock-MCP-Server (eine Anwendung, zwei Instanzen, `tools/list` aus der Fixture) mit der Zuordnungsstrategie aus plan.md, Abschnitt 3, und `fixture_miss`; Aufzeichnungs-Decorator im MCP-Client (`WEIBEL_RECORD_DIR`). Zusätzliche Fixtures für Injection, Timeout, leere Ergebnisse und nicht erreichbaren Server
+- [x] 1.2 Replay-Mock-MCP-Server (eine Anwendung, zwei Instanzen, `tools/list` aus der Fixture) mit der Zuordnungsstrategie aus plan.md, Abschnitt 3, und `fixture_miss`; Aufzeichnungs-Decorator im MCP-Client (`WEIBEL_RECORD_DIR`). Zusätzliche Fixtures für Injection, Timeout, leere Ergebnisse und nicht erreichbaren Server
 - [ ] 1.3 Konfiguration (Options-Pattern mit Validierung), Modelle pro Rolle, Preise pro Modell, Fake-Chat-Client für Tests, Budget-Middleware für Kosten und Anzahl LLM-Aufrufe (AK-8.2), Modellprüfung in `weibel check` mit Schalter `--no-model` (CI-Smoke-Test darauf umstellen), OpenTelemetry-Export ins Aspire Dashboard (AK-9.1)
 
 ## Phase 2 – Agenten und Workflow

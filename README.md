@@ -99,7 +99,27 @@ docker compose --profile test up -d --build --wait
 docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp \n  -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check
 ```
 
-Die Mocks liefern vorerst die Tool-Listen der echten Server; die Wiedergabe aufgezeichneter Tool-Aufrufe folgt mit Task 1.2. Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte.
+Alle Ports sind nur lokal erreichbar, die Container laufen ohne Root-Rechte.
+
+### Fixtures aufzeichnen und abspielen
+
+Die Mocks spielen Fixture-Sets aus [`tests/fixtures/sets/`](tests/fixtures/sets/) ab, gewählt über den Pfad: `http://mock-perron:8080/mcp/<set>`. Unter `/mcp` liefern sie nur die Tool-Listen.
+
+| Set | Inhalt |
+|---|---|
+| `bahninfrastruktur` | Aufgezeichnet von den echten Servern: Ausbau Bahninfrastruktur, Anreise Muri bei Bern → Bern, Bundesplatz |
+| `injection-parlament`, `injection-perron` | Synthetisch: Tool-Ergebnis mit eingebetteter Anweisung (AK-8.1), sonst wie `bahninfrastruktur` |
+| `parlament-leer` | Parlament-RAG findet nichts |
+| `parlament-timeout` | Parlament-RAG antwortet erst nach 90 s |
+| `parlament-ausfall`, `perron-ausfall` | Server nicht erreichbar (HTTP 503, AK-8.3) |
+
+Ein Set besteht aus `set.json` (Beschreibung, optional `base` und Verhalten pro Server: `normal`, `empty`, `timeout` mit `delay_seconds`, `unavailable`) und pro Server `calls.jsonl` mit den aufgezeichneten Aufrufen. Der Mock ordnet Anfragen nach plan.md, Abschnitt 3, zu: Parlament-RAG über eine lexikalische Suche im aufgezeichneten Korpus, Perron über dieselben Haltestellen mit der nächstgelegenen Zeit (± 60 Minuten). Fehlt eine Aufzeichnung, gibt er ein leeres Ergebnis zurück; Weibel meldet das als Ereignis `fixture_miss` im Trace, das Modell sieht davon nichts.
+
+Aufzeichnen: `WEIBEL_RECORD_DIR` auf das Verzeichnis des neuen Sets setzen und einen Lauf gegen die echten Server starten. Weibels MCP-Client schreibt dann `tools/list` und jeden Tool-Aufruf:
+
+```bash
+WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project samples/Weibel.Spike -- agent
+```
 
 Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
 

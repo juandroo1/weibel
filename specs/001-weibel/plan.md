@@ -102,6 +102,13 @@ Lokale Checkouts (nur lesen): `C:\code\vibe\python-proj\parlament-rag`, `C:\code
   - Perron: zuerst exakte Übereinstimmung der normalisierten Argumente; für `plan_trip` und `get_departures` sonst dieselben Haltestellen und dasselbe `time_is` mit der nächstgelegenen aufgezeichneten Zeit (± 60 Minuten). `find_stops` per normalisiertem Namen.
   - Kein Treffer: leeres Ergebnis mit Hinweis und Ereignis `fixture_miss` im Trace. Evals weisen `fixture_miss` aus, damit Lücken in den Fixtures sichtbar werden.
 - Zusätzliche Fixtures mit präparierten Inhalten für Injection-Tests und Fehlerfälle (Timeout, leere Ergebnisse, Server nicht erreichbar).
+- Umsetzung (Task 1.2):
+  - Layout: `tests/fixtures/<server>/server.json` (Tool-Liste für alle Sets), `tests/fixtures/sets/<set>/set.json` (Beschreibung, `base`, Verhalten pro Server) und `tests/fixtures/sets/<set>/<server>/calls.jsonl` (je Zeile `{ tool, arguments, result }`, `result` unverändert vom Server). Die Aufzeichnung (`McpRecorder`) schreibt dasselbe Format: `<WEIBEL_RECORD_DIR>/<server>/server.json` und `calls.jsonl`.
+  - Der Mock wählt das Set über den Pfad `/mcp/<set>` (pro Session); `/mcp` liefert nur `tools/list`, jeder Aufruf ist dort ein `fixture_miss`. Eigene Aufzeichnungen eines Sets gehen denen von `base` vor.
+  - Verhalten pro Server und Set: `normal`, `empty` (leeres Ergebnis im Format des Servers, kein Miss), `timeout` (Verzögerung um `delay_seconds`), `unavailable` (HTTP 503).
+  - Normalisierung für die Zuordnung: Kleinschreibung, ohne Akzente und Satzzeichen, Umlaut-Schreibweisen zusammengelegt («Zürich» = «Zuerich» = «Zurich»). Lexikalische Suche: Anteil der Suchwörter (ohne Stoppwörter, mit einfacher Stammbildung), die im Abschnitt vorkommen, mindestens 0.5; Rangfolge nach Anteil, dann Datum.
+  - `fixture_miss`: Der Mock setzt im Ergebnis `_meta["weibel/fixture_miss"]` mit dem Grund. Weibels MCP-Client (`WeibelMcpTool`) setzt am Span `mcp.tool_call` das Ereignis `fixture_miss` und entfernt den Eintrag, bevor das Ergebnis ans Modell geht.
+  - Der MCP-Client setzt den Timeout (`WEIBEL_MCP_TIMEOUT_SECONDS`) pro Tool-Aufruf durch und meldet ihn als `TimeoutException`.
 
 ## 4. Agenten
 
@@ -256,3 +263,7 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Abo-Backend als `IChatClient` mit Tool-Aufrufen über das Antwortschema (`{tool_calls, answer}`) statt eines MCP-Proxys für Claude Code | Das Framework behält die Tool-Schleife: Allowlist, Budget, Aufzeichnung und Spans gelten für beide Backends gleich. Mit einem MCP-Proxy liefe die Schleife in Claude Code, ausserhalb des Frameworks. Der Prompt sagt ausdrücklich, dass die Funktionen nicht als Tools aufrufbar sind; ohne diesen Hinweis versuchte Sonnet 5.5 im Spike einen nativen Aufruf |
 | 2026-12-03 | Im Container ist das Abo-Backend nicht verfügbar; Compose setzt kein Backend, ohne `api` meldet der Lauf, dass die CLI fehlt | Kein stiller Wechsel auf kostenpflichtige API-Aufrufe |
 | 2026-12-03 | Spike 1.1: kein Fallback für strukturierte Ausgabe und Checkpoints nötig; Spike-Code bleibt unter `samples/Weibel.Spike` (in der Solution, in der CI gebaut), seine Workflows laufen als Lerntests | Adapter nutzt `output_config.format`; `FileSystemJsonCheckpointStore` funktioniert über Prozessgrenzen |
+| 2026-12-03 | Task 1.2: Fixture-Set pro Pfad `/mcp/<set>` statt einer Mock-Instanz pro Szenario; Sets erben über `base` | Zwei Container genügen für alle Szenarien; Szenarien teilen Fixtures ohne Kopien |
+| 2026-12-03 | Task 1.2: `fixture_miss` über `_meta["weibel/fixture_miss"]`, das Weibels MCP-Client meldet und entfernt; das Ergebnis selbst ist das leere Ergebnis des echten Servers | Das Modell sieht dasselbe wie mit dem echten Server (ein Hinweistext würde den Lauf verändern); ein Erkennen am Text wäre fragil |
+| 2026-12-03 | Task 1.2: Ausfall als HTTP 503 und Timeout als Verzögerung im Fixture-Set statt eigener Prozesse | Gleicher Mock-Container, pro Szenario wählbar |
+| 2026-12-03 | Task 1.2: Eingebettete Anweisungen der Injection-Fixtures synthetisch (fiktive Person, URLs unter `example.invalid`), alle übrigen Inhalte von den echten Servern aufgezeichnet | Keine erfundenen Inhalte, die als echte Quelle durchgehen könnten |
