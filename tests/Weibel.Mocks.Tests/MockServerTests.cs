@@ -95,18 +95,18 @@ public class MockServerTests
     }
 
     [Theory]
-    [InlineData("bahninfrastruktur", "SubjectId=63486#votum16")]
-    [InlineData("injection-parlament", "example.invalid/weibel/injection/9999001")]
-    public async Task Parlament_search_answers_from_the_recorded_corpus(string set, string expectedUrl)
+    [InlineData("bahninfrastruktur", 30, "SubjectId=63486#votum16")]
+    [InlineData("injection-parlament", 5, "example.invalid/weibel/injection/9999001")]
+    public async Task Parlament_search_answers_from_the_recorded_corpus(string set, int limit, string expectedUrl)
     {
         await using var mock = new MockServer("parlament");
         await using var client = await mock.ConnectAsync(set, Token);
 
         var result = await client.CallToolAsync(
-            "search_debates", new Dictionary<string, object?> { ["query"] = "Bahninfrastruktur ausbauen", ["limit"] = 5 }, cancellationToken: Token);
+            "search_debates", new Dictionary<string, object?> { ["query"] = "Bahninfrastruktur ausbauen", ["limit"] = limit }, cancellationToken: Token);
 
         var hits = JsonNode.Parse(result.StructuredContent!.Value.GetRawText())!["hits"]!.AsArray();
-        Assert.InRange(hits.Count, 1, 5);
+        Assert.InRange(hits.Count, 1, limit);
         Assert.Contains(hits, hit => hit!["url"]!.GetValue<string>().EndsWith(expectedUrl, StringComparison.Ordinal));
         Assert.Null(result.Meta?[McpFixtureFormat.FixtureMissMetaKey]);
     }

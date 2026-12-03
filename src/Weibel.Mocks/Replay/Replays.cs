@@ -16,9 +16,10 @@ public interface IReplay
 
 public static class Replays
 {
-    public static IReplay For(string server, IReadOnlyList<RecordedCall> calls) => server switch
+    /// <param name="ownCalls">How many of the calls (at the start) belong to the set itself rather than to its base.</param>
+    public static IReplay For(string server, IReadOnlyList<RecordedCall> calls, int ownCalls = 0) => server switch
     {
-        "parlament" => new ParlamentReplay(calls),
+        "parlament" => new ParlamentReplay(calls, ownCalls),
         "perron" => new PerronReplay(calls),
         _ => throw new ArgumentOutOfRangeException(nameof(server), server, "Unknown server."),
     };

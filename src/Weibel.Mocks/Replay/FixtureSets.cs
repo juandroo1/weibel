@@ -37,7 +37,8 @@ public sealed record SetDefinition(
     [property: JsonPropertyName("perron")] ServerSetup? Perron);
 
 /// <summary>A fixture set as one mock instance serves it: behaviour plus all recorded calls (own first, then the base set's).</summary>
-public sealed record ServerSet(string Name, ServerSetup Setup, IReadOnlyList<RecordedCall> Calls);
+/// <param name="OwnCalls">How many of <paramref name="Calls"/> are the set's own; they come first.</param>
+public sealed record ServerSet(string Name, ServerSetup Setup, IReadOnlyList<RecordedCall> Calls, int OwnCalls = 0);
 
 /// <summary>
 /// All fixture sets of one server, loaded at start (<c>&lt;fixtures&gt;/sets/&lt;set&gt;/</c>, plan.md, section 3).
@@ -83,7 +84,7 @@ public sealed partial class FixtureSets
 
             var definition = definitions[name];
             var setup = (server == "parlament" ? definition.Parlament : definition.Perron) ?? new ServerSetup();
-            loaded[name] = new ServerSet(name, setup, Calls(root, definitions, name, server, []));
+            loaded[name] = new ServerSet(name, setup, Calls(root, definitions, name, server, []), OwnCalls(root, name, server).Count);
         }
 
         return new FixtureSets(loaded);
@@ -117,6 +118,22 @@ public sealed partial class FixtureSets
             throw new WeibelConfigurationException($"Fixture-Set '{name}': Zyklus über 'base'.");
         }
 
+        var calls = OwnCalls(root, name, server);
+        if (definitions[name].Base is { } baseName)
+        {
+            if (!definitions.ContainsKey(baseName))
+            {
+                throw new WeibelConfigurationException($"Fixture-Set '{name}': Basis '{baseName}' gibt es nicht.");
+            }
+
+            calls.AddRange(Calls(root, definitions, baseName, server, visited));
+        }
+
+        return calls;
+    }
+
+    private static List<RecordedCall> OwnCalls(DirectoryInfo root, string name, string server)
+    {
         var calls = new List<RecordedCall>();
         var path = Path.Combine(root.FullName, name, server, McpFixtureFormat.CallsFileName);
         if (File.Exists(path))
@@ -132,16 +149,6 @@ public sealed partial class FixtureSets
                     throw new WeibelConfigurationException($"Aufzeichnung ist ungültig: {path}, Zeile {number} ({exception.Message})");
                 }
             }
-        }
-
-        if (definitions[name].Base is { } baseName)
-        {
-            if (!definitions.ContainsKey(baseName))
-            {
-                throw new WeibelConfigurationException($"Fixture-Set '{name}': Basis '{baseName}' gibt es nicht.");
-            }
-
-            calls.AddRange(Calls(root, definitions, baseName, server, visited));
         }
 
         return calls;

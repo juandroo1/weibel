@@ -33,7 +33,7 @@ var server = builder.Configuration[MockFixture.ServerVariable];
 var fixturesDirectory = builder.Configuration[MockFixture.FixturesDirectoryVariable];
 var fixture = MockFixture.Load(server, fixturesDirectory);
 var sets = FixtureSets.Load(fixturesDirectory!, server!);
-var replays = sets.Names.ToDictionary(name => name, name => (Set: Get(name), Replay: Replays.For(server!, Get(name).Calls)), StringComparer.Ordinal);
+var replays = sets.Names.ToDictionary(name => name, name => (Set: Get(name), Replay: Replays.For(server!, Get(name).Calls, Get(name).OwnCalls)), StringComparer.Ordinal);
 var withoutRecordings = (Set: FixtureSets.NoRecordings, Replay: Replays.For(server!, []));
 
 builder.Services
