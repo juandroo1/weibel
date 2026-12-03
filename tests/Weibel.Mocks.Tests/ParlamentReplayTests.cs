@@ -56,6 +56,22 @@ public class ParlamentReplayTests
     }
 
     [Fact]
+    public void Own_recordings_rank_before_the_base_sets_at_equal_score()
+    {
+        // Set with base: own call first (older hit), then the base set's (newer hit), both fully matching.
+        var replay = new ParlamentReplay(
+            [
+                Search("Bahn", Hit("transcript:9999001", "NR", "2024-03-05", "Muster Max", "V", "Der Ausbau der Bahninfrastruktur ist zentral.")),
+                Search("Bahn", Hit("transcript:1", "NR", "2026-09-01", "Roth David", "S", "Der Ausbau der Bahninfrastruktur ist nötig.")),
+            ],
+            ownCalls: 1);
+
+        var hits = StructuredOf(replay.Call("search_debates", new JsonObject { ["query"] = "Ausbau Bahninfrastruktur" }, empty: false))["hits"]!.AsArray();
+
+        Assert.Equal(["transcript:9999001", "transcript:1"], Keys(hits));
+    }
+
+    [Fact]
     public void Corpus_has_each_hit_once()
     {
         Assert.Single(Hits(new JsonObject { ["query"] = "Rückgrat" }, out _));

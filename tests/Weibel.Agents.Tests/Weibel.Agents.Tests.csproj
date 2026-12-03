@@ -2,14 +2,16 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Agents.AI" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Weibel.Agents\Weibel.Agents.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Mocks\Weibel.Mocks.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\FakeProcessRunner.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

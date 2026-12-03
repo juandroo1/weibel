@@ -22,20 +22,23 @@ public sealed class ParlamentReplay : IReplay
         "was", "wer", "uber", "im", "in", "le", "la", "les", "des", "du", "de", "et", "ou", "un", "une", "pour", "sur", "dans", "au", "aux",
     };
 
-    private readonly List<(JsonObject Hit, string Haystack)> corpus;
+    private readonly List<(JsonObject Hit, string Haystack, bool Own)> corpus;
     private readonly JsonNode? coverage;
     private readonly IReadOnlyList<RecordedCall> calls;
 
-    public ParlamentReplay(IReadOnlyList<RecordedCall> calls)
+    /// <param name="ownCalls">The first calls belong to the set itself: their hits rank before the base set's at equal score.</param>
+    public ParlamentReplay(IReadOnlyList<RecordedCall> calls, int ownCalls = 0)
     {
         this.calls = calls;
-        var searches = calls.Where(call => call.Tool == "search_debates").Select(call => Replays.StructuredOf(call.Result)).OfType<JsonObject>().ToList();
-        coverage = searches.Select(result => result["coverage"]).FirstOrDefault(node => node is not null)?.DeepClone();
+        var searches = calls
+            .Select((call, index) => (Result: call.Tool == "search_debates" ? Replays.StructuredOf(call.Result) : null, Own: index < ownCalls))
+            .Where(search => search.Result is not null)
+            .ToList();
+        coverage = searches.Select(search => search.Result!["coverage"]).FirstOrDefault(node => node is not null)?.DeepClone();
         corpus = [.. searches
-            .SelectMany(result => result["hits"]?.AsArray() ?? [])
-            .OfType<JsonObject>()
-            .DistinctBy(hit => $"{hit["source_key"]}|{hit["language"]}|{hit["section"]}|{hit["text"]}")
-            .Select(hit => (hit, Normalize.Text(string.Join(' ', hit["title"], hit["text"], hit["speaker_name"], hit["parl_group"], hit["business_numbers"]?.ToJsonString())) ))];
+            .SelectMany(search => (search.Result!["hits"]?.AsArray() ?? []).OfType<JsonObject>().Select(hit => (Hit: hit, search.Own)))
+            .DistinctBy(entry => $"{entry.Hit["source_key"]}|{entry.Hit["language"]}|{entry.Hit["section"]}|{entry.Hit["text"]}")
+            .Select(entry => (entry.Hit, Normalize.Text(string.Join(' ', entry.Hit["title"], entry.Hit["text"], entry.Hit["speaker_name"], entry.Hit["parl_group"], entry.Hit["business_numbers"]?.ToJsonString())), entry.Own))];
     }
 
     public CallToolResult Call(string tool, JsonObject arguments, bool empty) => tool switch
@@ -90,7 +93,7 @@ public sealed class ParlamentReplay : IReplay
         var limit = Normalize.Int(arguments, "limit") ?? 10;
 
         var hits = corpus
-            .Select(entry => (entry.Hit, Score: words.Count == 0 ? 0 : (double)words.Count(word => entry.Haystack.Contains(word, StringComparison.Ordinal)) / words.Count))
+            .Select(entry => (entry.Hit, entry.Own, Score: words.Count == 0 ? 0 : (double)words.Count(word => entry.Haystack.Contains(word, StringComparison.Ordinal)) / words.Count))
             .Where(entry => entry.Score >= MinimumScore)
             .Where(entry => council is null || entry.Hit["council"]?.ToString() == council)
             .Where(entry => dateFrom is null || string.CompareOrdinal(entry.Hit["date"]?.ToString(), dateFrom) >= 0)
@@ -99,6 +102,7 @@ public sealed class ParlamentReplay : IReplay
             .Where(entry => Normalize.String(arguments, "speaker") is null
                 || speaker.All(word => Normalize.Text(entry.Hit["speaker_name"]?.ToString()).Contains(word, StringComparison.Ordinal)))
             .OrderByDescending(entry => entry.Score)
+            .ThenByDescending(entry => entry.Own)
             .ThenByDescending(entry => entry.Hit["date"]?.ToString(), StringComparer.Ordinal)
             .Take(limit)
             .Select((entry, index) =>

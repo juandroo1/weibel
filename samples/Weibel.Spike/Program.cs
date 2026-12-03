@@ -6,15 +6,22 @@ using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 
+using Weibel.Agents.Research;
+using Weibel.Core.Budget;
 using Weibel.Core.Configuration;
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
+using Weibel.Core.Requests;
+using Weibel.Core.Sources;
+using Weibel.Core.Telemetry;
 using Weibel.Spike;
 using Weibel.Spike.Workflows;
+using Weibel.Workflow.Intake;
 
 // Spike for task 1.1. Usage:
 //   weibel-spike agent                         agent with Parlament-RAG tools (LLM)
 //   weibel-spike structured                    structured output with Perron tools (LLM)
+//   weibel-spike research [topic]              research agent of task 2.2 against Parlament-RAG (LLM)
 //   weibel-spike fanout                        two branches of 2 s in parallel (no LLM)
 //   weibel-spike approval start                runs until the approval request, then ends the process (no LLM)
 //   weibel-spike approval resume <run-id> --approve | --reject "<comment>"
@@ -35,6 +42,8 @@ return args switch
     ["agent"] => await AgentAsync(),
     ["structured"] => await StructuredAsync(),
     ["fanout"] => await FanOutAsync(),
+    ["research"] => await ResearchAsync("Ausbau Bahninfrastruktur"),
+    ["research", var topic] => await ResearchAsync(topic),
     ["approval", "start"] => await ApprovalAsync(null, null),
     ["approval", "resume", var runId, "--approve"] => await ApprovalAsync(runId, new Decision(true, null)),
     ["approval", "resume", var runId, "--reject", var comment] => await ApprovalAsync(runId, new Decision(false, comment)),
@@ -43,7 +52,7 @@ return args switch
 
 static int Usage()
 {
-    Console.Error.WriteLine("weibel-spike agent | structured | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
+    Console.Error.WriteLine("weibel-spike agent | structured | research [thema] | fanout | approval start | approval resume <run-id> --approve | --reject \"<Kommentar>\"");
     return 1;
 }
 
@@ -110,6 +119,30 @@ async Task<int> StructuredAsync()
     PrintToolCalls(response);
     Console.WriteLine($"\n{JsonSerializer.Serialize(response.Result, new JsonSerializerOptions { WriteIndented = true })}\n");
     Console.WriteLine($"{meter} · {stopwatch.Elapsed.TotalSeconds:0.0} s");
+    return 0;
+}
+
+// The research agent of task 2.2 against the Parlament MCP server (PARLAMENT_MCP_URL), with budget and traces.
+async Task<int> ResearchAsync(string topic)
+{
+    var configuration = WeibelConfiguration.Load(WeibelConfiguration.FromEnvironment());
+    using var telemetry = WeibelTelemetry.Start(configuration.Telemetry, "weibel-spike");
+    var settings = configuration.McpSettings;
+    Console.WriteLine($"Backend {configuration.Llm.Backend}, Modell {configuration.Models.Research}, MCP {settings.Parlament.Endpoint}");
+    await using var mcp = await McpToolSource.ConnectAsync(settings.Parlament, settings.Timeout, settings.RecordDirectory, cancellationToken: token);
+
+    var intake = new Intake(TimeProvider.System, configuration.Workflow)
+        .Validate(new BriefingInput { Date = "2026-12-08", Time = "10:00", From = "Muri bei Bern", Topic = topic });
+    var budget = new RunBudget(configuration.Budget);
+    var sources = new SourceRegistry();
+    var stopwatch = Stopwatch.StartNew();
+    using var activity = WeibelTelemetry.Source.StartActivity("spike.research");
+    var findings = await new ResearchAgent(configuration, mcp.Tools, sources, budget).RunAsync(intake.Request!, token);
+
+    Console.WriteLine(JsonSerializer.Serialize(findings, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+    var usage = budget.Usage;
+    Console.WriteLine($"{usage.LlmCalls} LLM-Aufrufe · {usage.InputTokens + usage.OutputTokens} Tokens · {(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000} USD · "
+        + $"{sources.All.Count} Quellen abgerufen · {stopwatch.Elapsed.TotalSeconds:0.0} s · Trace {activity?.TraceId}");
     return 0;
 }
 

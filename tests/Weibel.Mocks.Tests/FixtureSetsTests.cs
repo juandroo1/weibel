@@ -23,6 +23,7 @@ public class FixtureSetsTests
         Assert.True(FixtureSets.Load(fixtures.Root.FullName, "parlament").TryGet("abgeleitet", out var parlament));
 
         Assert.Equal(["own", "base"], perron.Calls.Select(call => TextOf(call.Result)));
+        Assert.Equal(1, perron.OwnCalls);
         Assert.Equal(ServerBehavior.Normal, perron.Setup.Behavior);
         Assert.Equal(new ServerSetup(ServerBehavior.Timeout, 5), parlament.Setup);
     }
