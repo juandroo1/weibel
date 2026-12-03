@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -150,11 +151,66 @@ internal static class ClaudeCodePrompt
         var other => JsonSerializer.Serialize(other, CompactJson),
     };
 
+    /// <summary>
+    /// The answer schema without <c>$schema</c> and with local <c>$ref</c>s inlined: the schema is embedded in the
+    /// reply schema, where a pointer like <c>#/properties/recommended/properties/legs</c> (MEAI's form for a type used
+    /// twice) no longer resolves, and Claude Code's strict mode rejects the <c>items: {}</c> next to it.
+    /// </summary>
     private static JsonObject WithoutMetaSchema(JsonElement schema)
     {
-        var node = JsonNode.Parse(schema.GetRawText())?.AsObject() ?? [];
-        node.Remove("$schema");
-        return node;
+        var root = JsonNode.Parse(schema.GetRawText())?.AsObject() ?? [];
+        root.Remove("$schema");
+        return (JsonObject)Inline(root, root, depth: 0);
+    }
+
+    private static JsonNode Inline(JsonNode node, JsonObject root, int depth)
+    {
+        switch (node)
+        {
+            case JsonObject value when value["$ref"]?.GetValue<string>() is { } reference && Resolve(root, reference) is { } target && depth < 32:
+                var inlined = (JsonObject)Inline(target.DeepClone(), root, depth + 1);
+                if (value["description"] is { } description)
+                {
+                    inlined["description"] = description.DeepClone();
+                }
+
+                return inlined;
+            case JsonObject value:
+                var copy = new JsonObject();
+                foreach (var (key, child) in value)
+                {
+                    copy[key] = child is null ? null : Inline(child, root, depth);
+                }
+
+                return copy;
+            case JsonArray array:
+                return new JsonArray([.. array.Select(child => child is null ? null : Inline(child, root, depth))]);
+            default:
+                return node.DeepClone();
+        }
+    }
+
+    /// <summary>A JSON pointer within the schema ("#", "#/properties/x/items"), or null.</summary>
+    private static JsonNode? Resolve(JsonObject root, string reference)
+    {
+        if (!reference.StartsWith('#'))
+        {
+            return null;
+        }
+
+        JsonNode? current = root;
+        foreach (var segment in reference[1..].Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = segment.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+            current = current switch
+            {
+                JsonObject value => value[name],
+                JsonArray array when int.TryParse(name, CultureInfo.InvariantCulture, out var index) && index < array.Count => array[index],
+                _ => null,
+            };
+        }
+
+        return current;
     }
 
     private static string CultureInvariant(FormattableString text) => FormattableString.Invariant(text);

@@ -81,6 +81,7 @@ Das Abo-Backend ruft die unveränderte CLI ohne deren eigene Tools, MCP-Server u
 dotnet run --project samples/Weibel.Spike -- agent        # Agent mit Parlament-RAG-Tools (LLM)
 dotnet run --project samples/Weibel.Spike -- structured   # Anreise als strukturierte Ausgabe mit Perron (LLM)
 dotnet run --project samples/Weibel.Spike -- research     # Recherche-Agent (Task 2.2) gegen Parlament-RAG (LLM)
+dotnet run --project samples/Weibel.Spike -- travel       # Reise-Agent (Task 2.3) gegen Perron (LLM)
 dotnet run --project samples/Weibel.Spike -- fanout       # zwei Zweige parallel (ohne LLM)
 dotnet run --project samples/Weibel.Spike -- approval start                       # endet mit Exit-Code 2 und run-id
 dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --reject "Quellen fehlen"
