@@ -1,4 +1,5 @@
 using Weibel.Core.Requests;
+using Weibel.Evals.Scenarios;
 using Weibel.Workflow.Intake;
 using Weibel.Workflow.Runs;
 
@@ -26,4 +27,10 @@ public sealed record RunObservation(IntakeResult Intake)
     public bool PolicyExhausted { get; init; }
 
     public int FixtureMisses { get; init; }
+
+    /// <summary>Reference connection of <c>travel_check</c>: <c>expected_travel</c> (recorded) or Perron's answer right after the run (live).</summary>
+    public ExpectedTravel? TravelReference { get; init; }
+
+    /// <summary>Why there is no reference; the check is then skipped.</summary>
+    public string? TravelReferenceMissing { get; init; }
 }

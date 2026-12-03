@@ -9,6 +9,7 @@ using Weibel.Core.Configuration;
 using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
 using Weibel.Core.Telemetry;
+using Weibel.Core.Travel;
 using Weibel.Evals.Results;
 using Weibel.Evals.Scenarios;
 using Weibel.Workflow.Intake;
@@ -117,6 +118,9 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
             var runId = RunId.New(TimeProvider.System);
             var result = await new BriefingRunner(Store, TimeProvider.System).StartAsync(runId, request, run, prompt, traceId, cancellationToken);
             activity?.SetTag("weibel.run_id", runId.Value);
+            var (reference, missing) = !scenario.Has(CheckTypes.TravelCheck) ? (null, null)
+                : options.Mode == EvalMode.Live ? await TravelReferenceAsync(perron, request, cancellationToken)
+                : (scenario.ExpectedTravel, scenario.ExpectedTravel is null ? "Szenario ohne expected_travel" : null);
             observation = observation with
             {
                 Result = result,
@@ -127,6 +131,8 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
                 OutputAtEnd = PolicyPrompt.HasOutput(Store, runId),
                 PolicyExhausted = prompt.Exhausted,
                 FixtureMisses = misses.Count - startMisses,
+                TravelReference = reference,
+                TravelReferenceMissing = missing,
             };
             if (prompt.Versions.Count > 0)
             {
@@ -180,7 +186,43 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
             run.FixtureMisses,
             run.Result?.Status == RunStatus.BudgetExceeded,
             lastCheck?.CitationValidityBeforeCleanup,
-            lastCheck?.CitationValidityAfterCleanup);
+            lastCheck?.CitationValidityAfterCleanup,
+            run.State?.Checked.Travel?.Recommended is { } recommended ? new ExpectedTravel(recommended.Departure, recommended.Arrival) : null,
+            run.TravelReference);
+    }
+
+    /// <summary>
+    /// The reference of <c>travel_check</c> in the mode <c>live</c> (plan.md, section 8): right after the run, Perron's
+    /// connections arriving by appointment minus buffer, read with the same parser as the run; the one leaving last.
+    /// </summary>
+    private static async Task<(ExpectedTravel? Reference, string? Missing)> TravelReferenceAsync(McpToolSource? perron, BriefingRequest request, CancellationToken cancellationToken)
+    {
+        if (perron?.Select("plan_trip").OfType<AIFunction>().FirstOrDefault() is not { } planTrip)
+        {
+            return (null, "Perron für die Referenzabfrage nicht erreichbar");
+        }
+
+        using var activity = WeibelTelemetry.Source.StartActivity("weibel.eval.travel_reference");
+        var log = new TravelLog();
+        var arguments = new AIFunctionArguments
+        {
+            ["from"] = request.From,
+            ["to"] = request.To,
+            ["datetime"] = SwissTime.ToSwiss(request.ArriveBy).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture),
+            ["time_is"] = "arrival",
+        };
+        try
+        {
+            await new TravelLoggingTool(planTrip, log).InvokeAsync(arguments, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+        {
+            return (null, $"Referenzabfrage gescheitert: {exception.Message}");
+        }
+
+        var latest = log.Connections.Select(item => item.Connection).Where(connection => connection.Arrival <= request.ArriveBy).MaxBy(connection => connection.Departure);
+        activity?.SetTag("weibel.eval.travel_reference", latest is null ? null : $"{latest.Departure:O} {latest.Arrival:O}");
+        return latest is null ? (null, "Referenzabfrage ohne rechtzeitige Verbindung") : (new ExpectedTravel(latest.Departure, latest.Arrival), null);
     }
 
     private async Task<(McpToolSource? Source, string? Error)> TryConnectAsync(McpSettings mcp, McpServerDefinition server, CancellationToken cancellationToken)

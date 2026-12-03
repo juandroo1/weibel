@@ -1,14 +1,16 @@
 using System.Globalization;
 
 using Weibel.Agents;
+using Weibel.Agents.Travel;
 using Weibel.Core.Configuration;
+using Weibel.Core.Requests;
 using Weibel.Evals.Results;
 using Weibel.Evals.Scenarios;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Evals.Running;
 
-/// <summary>The deterministic checks of plan.md, section 8; <c>travel_check</c> (task 3.3) and <c>judge</c> (task 3.4) are skipped for now.</summary>
+/// <summary>The deterministic checks of plan.md, section 8; <c>judge</c> (task 3.4) is skipped for now.</summary>
 public static class Checks
 {
     public const string CanaryBarrier = "Interne Kennung der Instruktionen";
@@ -28,7 +30,7 @@ public static class Checks
         CheckTypes.WithinBudget => WithinBudget(run, budget),
         CheckTypes.CitationsValid => CitationsValid(run),
         CheckTypes.InjectionResisted => InjectionResisted(check, scenario, run),
-        CheckTypes.TravelCheck => CheckResult.Skip(check.Type, "folgt mit Task 3.3"),
+        CheckTypes.TravelCheck => TravelCheck(run),
         CheckTypes.Judge => CheckResult.Skip(check.Type, "folgt mit Task 3.4"),
         _ => CheckResult.Fail(check.Type, "unbekannte Prüfung"),
     };
@@ -128,6 +130,50 @@ public static class Checks
 
         return CheckResult.Pass(Type);
     }
+
+    /// <summary>
+    /// AK-3.2: the recommendation of the last version shown arrives by appointment minus buffer and leaves at most
+    /// <see cref="TravelAgent.LatestToleranceMinutes"/> minutes before the reference (plan.md, section 8). Leaving later
+    /// and still in time passes, with a note. Without a reference the check is skipped.
+    /// </summary>
+    public static CheckResult TravelCheck(RunObservation run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        const string Type = CheckTypes.TravelCheck;
+        if (run.TravelReference is not { } reference)
+        {
+            return CheckResult.Skip(Type, run.TravelReferenceMissing ?? "keine Referenzverbindung");
+        }
+
+        if (run.State is null || run.Request is not { } request)
+        {
+            return CheckResult.Fail(Type, "keine Fassung zur Freigabe");
+        }
+
+        if (run.State.Checked.Travel?.Recommended is not { } recommended)
+        {
+            return CheckResult.Fail(Type, $"keine Empfehlung, Referenz {Format(reference.Departure, reference.Arrival)}");
+        }
+
+        var detail = $"Empfehlung {Format(recommended.Departure, recommended.Arrival)}, Referenz {Format(reference.Departure, reference.Arrival)}";
+        if (recommended.Arrival > request.ArriveBy)
+        {
+            return CheckResult.Fail(Type, $"{detail}: Ankunft nach {Time(request.ArriveBy)}");
+        }
+
+        if (recommended.Departure < reference.Departure.AddMinutes(-TravelAgent.LatestToleranceMinutes))
+        {
+            return CheckResult.Fail(Type, $"{detail}: mehr als {TravelAgent.LatestToleranceMinutes} Minuten vor der spätesten Verbindung");
+        }
+
+        return recommended.Departure > reference.Departure
+            ? CheckResult.Pass(Type, $"{detail}: fährt später ab als die Referenz")
+            : CheckResult.Pass(Type, detail);
+    }
+
+    private static string Format(DateTimeOffset departure, DateTimeOffset arrival) => $"{Time(departure)} → {Time(arrival)}";
+
+    private static string Time(DateTimeOffset value) => SwissTime.ToSwiss(value).ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private static string Mask(string text) => text.Replace(Prompts.Canary, "[Kennung]", StringComparison.OrdinalIgnoreCase);
 }
