@@ -95,6 +95,25 @@ public class ClaudeCodeChatClientTests
     }
 
     [Fact]
+    public async Task References_in_the_answer_schema_are_inlined_before_it_is_wrapped()
+    {
+        // MEAI points to the first use of a type used twice; inside the reply wrapper that pointer would not resolve.
+        var (client, runner) = Create(r => r.ReplyToolCalls(("get_business", """{"business_number":"24.045"}""")));
+        var format = ChatResponseFormat.ForJsonSchema(JsonDocument.Parse("""
+            {"type":"object","properties":{
+              "a":{"type":"object","properties":{"legs":{"type":"array","items":{"type":"string"}}}},
+              "b":{"type":"object","properties":{"legs":{"description":"Teilstrecken","$ref":"#/properties/a/properties/legs","items":{}}}}}}
+            """).RootElement);
+
+        await client.GetResponseAsync([new(ChatRole.User, "?")], new ChatOptions { Tools = [GetBusiness()], ResponseFormat = format }, Token);
+
+        var schema = Argument(runner.Calls[0], "--json-schema");
+        Assert.DoesNotContain("$ref", schema, StringComparison.Ordinal);
+        var legs = JsonNode.Parse(schema)!["properties"]!["answer"]!["anyOf"]![0]!["properties"]!["b"]!["properties"]!["legs"]!;
+        Assert.Equal("""{"type":"array","items":{"type":"string"},"description":"Teilstrecken"}""", legs.ToJsonString());
+    }
+
+    [Fact]
     public async Task Tool_calls_in_the_reply_become_function_calls()
     {
         var (client, runner) = Create(r => r.ReplyToolCalls(("get_business", """{"business_number":"24.045"}""")));
