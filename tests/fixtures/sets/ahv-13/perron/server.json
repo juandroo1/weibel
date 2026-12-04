@@ -1,0 +1,209 @@
+{
+  "serverInfo": {
+    "name": "perron-rich",
+    "version": "1.0.0"
+  },
+  "tools": [
+    {
+      "name": "find_stops",
+      "title": "Find stops",
+      "description": "Find public transport stops in Switzerland by name or near a coordinate. Returns stop IDs, names, the kind of stop (train, tram, bus \u2026) and coordinates; a search near a coordinate also returns the straight-line distance. Use it to turn a place name into a stop ID, to see which stops a name could mean (e.g. \u0022Buchs\u0022 matches Buchs AG, Buchs SG and others), or to find the stop nearest to a point. It returns no connections or departures. Example: query \u0022Luzern\u0022 \u2192 8505000 Luzern.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Stop or place name, e.g. \u0022Z\u00FCrich HB\u0022, \u0022Gen\u00E8ve\u0022, \u0022Buchs\u0022. Omit when searching near a coordinate."
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null,
+            "description": "WGS84 latitude (e.g. 47.378177) to find the nearest stops. Give together with longitude, and no query."
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null,
+            "description": "WGS84 longitude (e.g. 8.540192) to find the nearest stops. Give together with latitude, and no query."
+          },
+          "limit": {
+            "type": "integer",
+            "default": 5,
+            "description": "Maximum number of stops, 1\u201310. Default 5."
+          }
+        }
+      },
+      "annotations": {
+        "title": "Find stops",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "plan_trip",
+      "title": "Plan trip",
+      "description": "Plan public transport connections in Switzerland from one stop to another, optionally via up to two stops, leaving after or arriving before a given time. Returns connections with date, departure and arrival times, platforms, delays, duration, number of transfers, and every leg with its line and the transfer time between legs. Stops can be names or IDs from find_stops. Pass place names as the user wrote them; do not add a canton or region yourself. If a name matches several stops (e.g. \u0022Buchs\u0022), the result lists the candidates with their IDs instead of connections: ask which one is meant, or call again with the right ID. Times are local Swiss time (Europe/Zurich). Example: from \u0022Z\u00FCrich HB\u0022, to \u0022Bern\u0022, datetime \u00222026-11-26T08:00\u0022.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Departure stop: name (e.g. \u0022Z\u00FCrich HB\u0022) or ID (e.g. \u00228503000\u0022)."
+          },
+          "to": {
+            "type": "string",
+            "description": "Arrival stop: name or ID."
+          },
+          "via": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null,
+            "description": "Up to 2 stops the connection must pass through, names or IDs, e.g. [\u0022Olten\u0022]."
+          },
+          "datetime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Local Swiss time, ISO 8601 without offset, e.g. \u00222026-11-26T08:00\u0022. Default: now."
+          },
+          "time_is": {
+            "type": "string",
+            "enum": [
+              "departure",
+              "arrival"
+            ],
+            "default": "departure",
+            "description": "\u0022departure\u0022 (default): leave at or after datetime. \u0022arrival\u0022: arrive at or before datetime."
+          },
+          "transport_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "train",
+                "tram",
+                "bus",
+                "ship",
+                "cableway"
+              ]
+            },
+            "default": null,
+            "description": "Only use these means of transport, e.g. [\u0022train\u0022]. Default: all."
+          },
+          "min_transfer_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "description": "Minimum time for each transfer in minutes, 0\u201360, e.g. 10 with heavy luggage. Connections with shorter transfers are left out. Default: the usual transfer times of the timetable."
+          },
+          "limit": {
+            "type": "integer",
+            "default": 4,
+            "description": "Number of connections, 1\u20138. Default 4."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "annotations": {
+        "title": "Plan trip",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_departures",
+      "title": "Get departures",
+      "description": "Show the next departures (or arrivals) at one public transport stop in Switzerland, from now or from a given time. Returns for each the date and time, delay, line, final destination and platform. The stop can be a name or an ID from find_stops. If a name matches several stops (e.g. \u0022Buchs\u0022), the result lists the candidates with their IDs instead: ask which one is meant, or call again with the right ID. Arrivals also show the vehicle\u0027s final destination, not where it comes from. To check whether a vehicle stops at a certain station, or to get from A to B, use plan_trip. Times are local Swiss time (Europe/Zurich). Example: stop \u0022Bern\u0022, datetime \u00222026-11-26T08:00\u0022, transport_types [\u0022train\u0022].",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "type": "string",
+            "description": "Stop name (e.g. \u0022Bern\u0022, \u0022Z\u00FCrich, Central\u0022) or ID (e.g. \u00228507000\u0022)."
+          },
+          "datetime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Local Swiss time, ISO 8601 without offset, e.g. \u00222026-11-26T08:00\u0022. Default: now."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "departure",
+              "arrival"
+            ],
+            "default": "departure",
+            "description": "\u0022departure\u0022 (default) or \u0022arrival\u0022."
+          },
+          "transport_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "train",
+                "tram",
+                "bus",
+                "ship",
+                "cableway"
+              ]
+            },
+            "default": null,
+            "description": "Only use these means of transport, e.g. [\u0022train\u0022]. Default: all."
+          },
+          "limit": {
+            "type": "integer",
+            "default": 10,
+            "description": "Number of departures, 1\u201330. Default 10. A few more may follow if they leave in the same minute as the last one."
+          }
+        },
+        "required": [
+          "stop"
+        ]
+      },
+      "annotations": {
+        "title": "Get departures",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      }
+    }
+  ]
+}
