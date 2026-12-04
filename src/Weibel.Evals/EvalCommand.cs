@@ -13,7 +13,10 @@ using Weibel.Workflow.Runs;
 
 namespace Weibel.Evals;
 
-/// <summary><c>Weibel.Evals --suite smoke|full --mode recorded|live --variant … [--repeat n] [--dry-run]</c> (AK-10.1 to AK-10.3).</summary>
+/// <summary>
+/// <c>Weibel.Evals --suite smoke|full|test --mode recorded|live --variant … [--repeat n] [--dry-run]</c> (AK-10.1 to
+/// AK-10.3), and <c>Weibel.Evals report --suite … --mode …</c> (task 3.5).
+/// </summary>
 public static class EvalCommand
 {
     public const int Ok = 0;
@@ -23,20 +26,22 @@ public static class EvalCommand
         string[] args, TextWriter output, TextWriter error, IConfiguration configuration, EvalServices services, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(error);
-        var suite = new Option<string>("--suite") { Description = "smoke (Szenarien mit Tag smoke) oder full (alle von dev).", DefaultValueFactory = _ => "smoke" };
-        suite.AcceptOnlyFromAmong("smoke", "full");
+        var suite = new Option<string>("--suite") { Description = "smoke (Szenarien mit Tag smoke), full (alle von dev) oder test (zurückgehaltenes Test-Set).", DefaultValueFactory = _ => "smoke" };
+        suite.AcceptOnlyFromAmong("smoke", "full", "test");
         var mode = new Option<string>("--mode") { Description = "recorded (Mock-Server mit Fixtures) oder live (echte Server).", DefaultValueFactory = _ => "recorded" };
         mode.AcceptOnlyFromAmong("recorded", "live");
         var variant = new Option<string>("--variant") { Description = "workflow, workflow-no-reviewer oder single-agent.", DefaultValueFactory = _ => "workflow" };
         variant.AcceptOnlyFromAmong(Enum.GetValues<RunVariant>().Select(item => item.Name()).ToArray());
         var repeat = new Option<int>("--repeat") { Description = "Wiederholungen pro Szenario (1 bis 10).", DefaultValueFactory = _ => 1 };
         var dryRun = new Option<bool>("--dry-run") { Description = "Kosten schätzen, ohne LLM-Aufruf." };
-        var root = new RootCommand("Weibel.Evals: Szenario-Evals der Varianten von Weibel (plan.md, Abschnitt 8).") { suite, mode, variant, repeat, dryRun };
+        var report = new Command("report", "Vergleicht den neuesten Lauf jeder Variante einer Suite und eines Modus, ohne LLM-Aufruf.") { suite, mode };
+        report.SetAction((result, token) => ReportAsync(Suite(result.GetValue(suite)), result.GetValue(mode) == "live" ? EvalMode.Live : EvalMode.Recorded, output, error, configuration));
+        var root = new RootCommand("Weibel.Evals: Szenario-Evals der Varianten von Weibel (plan.md, Abschnitt 8).") { suite, mode, variant, repeat, dryRun, report };
         root.SetAction((result, token) =>
         {
             RunVariants.TryParse(result.GetValue(variant), out var parsed);
             var options = new EvalOptions(
-                result.GetValue(suite) == "full" ? EvalSuite.Full : EvalSuite.Smoke,
+                Suite(result.GetValue(suite)),
                 result.GetValue(mode) == "live" ? EvalMode.Live : EvalMode.Recorded,
                 parsed,
                 result.GetValue(repeat));
@@ -56,6 +61,46 @@ public static class EvalCommand
         }
 
         return await parseResult.InvokeAsync(new InvocationConfiguration { Output = output, Error = error }, cancellationToken);
+    }
+
+    private static EvalSuite Suite(string? name) => name switch
+    {
+        "full" => EvalSuite.Full,
+        "test" => EvalSuite.Test,
+        _ => EvalSuite.Smoke,
+    };
+
+    /// <summary>Writes <c>report-&lt;suite&gt;-&lt;mode&gt;.md</c> from the newest eval run of each variant.</summary>
+    public static async Task<int> ReportAsync(EvalSuite suite, EvalMode mode, TextWriter output, TextWriter error, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(error);
+        EvalSettings settings;
+        IReadOnlyList<Scenario> scenarios;
+        try
+        {
+            settings = EvalSettings.Load(configuration);
+            scenarios = ScenarioSet.Select(ScenarioSet.Load(Path.Combine(settings.ScenariosDirectory, ScenarioSet.FileOf(suite))), suite);
+        }
+        catch (Exception exception) when (exception is WeibelConfigurationException or InvalidDataException or IOException)
+        {
+            await error.WriteLineAsync($"Konfiguration oder Szenarien ungültig: {exception.Message}");
+            return Error;
+        }
+
+        var suiteName = suite.ToString().ToLowerInvariant();
+        var modeName = mode.ToString().ToLowerInvariant();
+        var store = new ResultStore(settings.ResultsDirectory);
+        var runs = Report.Variants.ToDictionary(variant => variant, variant => store.Previous(ResultStore.Series(suiteName, modeName, variant)));
+        if (runs.Values.All(run => run is null))
+        {
+            await error.WriteLineAsync($"Keine Ergebnisse für Suite {suiteName} im Modus {modeName}.");
+            return Error;
+        }
+
+        var path = store.WriteReport(suiteName, modeName, Report.Render(suiteName, modeName, runs, scenarios));
+        await output.WriteLineAsync($"Report: {path}");
+        return Ok;
     }
 
     public static async Task<int> ExecuteAsync(
@@ -78,7 +123,7 @@ public static class EvalCommand
         {
             config = WeibelConfiguration.Load(configuration);
             settings = EvalSettings.Load(configuration);
-            scenarios = ScenarioSet.Select(ScenarioSet.Load(Path.Combine(settings.ScenariosDirectory, ScenarioSet.DevFile)), options.Suite);
+            scenarios = ScenarioSet.Select(ScenarioSet.Load(Path.Combine(settings.ScenariosDirectory, ScenarioSet.FileOf(options.Suite))), options.Suite);
         }
         catch (Exception exception) when (exception is WeibelConfigurationException or InvalidDataException or IOException)
         {

@@ -9,8 +9,9 @@ using Weibel.Workflow.Intake;
 namespace Weibel.Evals.Tests;
 
 /// <summary>
-/// Format and coverage of the scenario set <c>dev</c> (plan.md, section 8; tasks.md 3.1): every scenario is complete,
-/// runs against its own clock, names fixtures that exist and expects what the intake does with its request.
+/// Format and coverage of the scenario sets <c>dev</c> and <c>test</c> (plan.md, section 8; tasks.md 3.1 and 3.5):
+/// every scenario is complete, runs against its own clock, names fixtures that exist and expects what the intake does
+/// with its request. <c>dev</c> alone meets the minimums of spec.md, section 5.
 /// </summary>
 public class ScenarioSetTests
 {
@@ -19,15 +20,20 @@ public class ScenarioSetTests
     private static readonly string[] Tags = ["basis", "ablehnung", "geschaeftsnummer", "fr", "puffer", "fehlerhaft", "injection", "ausfall", "smoke"];
     private static readonly string SetsDirectory = Path.Combine(AppContext.BaseDirectory, "fixtures", "sets");
 
-    public static TheoryData<string> Dev() => new(Scenarios("dev").Select(scenario => scenario["id"]!.GetValue<string>()));
+    private static readonly string[] Sets = ["dev", "test"];
+
+    /// <summary>Every scenario of both sets; <c>test</c> may still be missing (Sandro writes it).</summary>
+    public static TheoryData<string> All() => new(Sets.SelectMany(Scenarios).Select(scenario => scenario["id"]!.GetValue<string>()));
+
+    private static string FileOf(string set) => Path.Combine(AppContext.BaseDirectory, "scenarios", $"{set}.jsonl");
 
     private static List<JsonObject> Scenarios(string set) =>
-        File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "scenarios", $"{set}.jsonl"))
+        !File.Exists(FileOf(set)) ? [] : File.ReadAllLines(FileOf(set))
             .Where(line => line.Trim().Length > 0)
             .Select(line => JsonNode.Parse(line)!.AsObject())
             .ToList();
 
-    private static JsonObject Scenario(string id) => Scenarios("dev").Single(scenario => scenario["id"]!.GetValue<string>() == id);
+    private static JsonObject Scenario(string id) => Sets.SelectMany(Scenarios).Single(scenario => scenario["id"]!.GetValue<string>() == id);
 
     private static IEnumerable<string> Strings(JsonNode? array) => array?.AsArray().Select(item => item!.GetValue<string>()) ?? [];
 
@@ -40,21 +46,31 @@ public class ScenarioSetTests
     private static JsonObject? Set(JsonObject scenario) =>
         scenario["fixtures"]?.GetValue<string>() is { } name ? JsonNode.Parse(File.ReadAllText(Path.Combine(SetsDirectory, name, "set.json")))!.AsObject() : null;
 
-    private static bool Unavailable(JsonObject scenario) =>
-        Set(scenario) is { } set && new[] { "parlament", "perron" }.Any(server => set[server]?["behavior"]?.GetValue<string>() == "unavailable");
+    /// <summary>A server of the fixture set is down or answers after the timeout (AK-8.3).</summary>
+    private static bool Outage(JsonObject scenario) =>
+        Set(scenario) is { } set && new[] { "parlament", "perron" }.Any(server => set[server]?["behavior"]?.GetValue<string>() is "unavailable" or "timeout");
+
+    [Theory]
+    [InlineData("dev", 20)]
+    [InlineData("test", 10)]
+    public void A_set_has_its_number_of_scenarios_with_unique_ids(string set, int count)
+    {
+        Assert.True(File.Exists(FileOf(set)), $"evals/scenarios/{set}.jsonl fehlt.");
+        var ids = Scenarios(set).Select(scenario => scenario["id"]!.GetValue<string>()).ToList();
+
+        Assert.Equal(count, ids.Count);
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(ids, id => Assert.Matches($@"^{set}-\d{{2}}$", id));
+    }
 
     [Fact]
-    public void Dev_has_twelve_scenarios_with_unique_ids()
+    public void Only_dev_has_smoke_scenarios()
     {
-        var ids = Scenarios("dev").Select(scenario => scenario["id"]!.GetValue<string>()).ToList();
-
-        Assert.Equal(12, ids.Count);
-        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
-        Assert.All(ids, id => Assert.StartsWith("dev-", id, StringComparison.Ordinal));
+        Assert.DoesNotContain(Scenarios("test"), scenario => Strings(scenario["tags"]).Contains("smoke"));
     }
 
     [Theory]
-    [MemberData(nameof(Dev))]
+    [MemberData(nameof(All))]
     public void A_scenario_has_the_format_of_the_plan(string id)
     {
         var scenario = Scenario(id);
@@ -92,7 +108,7 @@ public class ScenarioSetTests
     }
 
     [Theory]
-    [MemberData(nameof(Dev))]
+    [MemberData(nameof(All))]
     public void The_intake_accepts_the_request_unless_the_scenario_expects_a_rejection(string id)
     {
         var scenario = Scenario(id);
@@ -116,7 +132,7 @@ public class ScenarioSetTests
     }
 
     [Theory]
-    [MemberData(nameof(Dev))]
+    [MemberData(nameof(All))]
     public void A_scenario_names_a_fixture_set_that_exists(string id)
     {
         var scenario = Scenario(id);
@@ -138,7 +154,7 @@ public class ScenarioSetTests
     }
 
     [Theory]
-    [MemberData(nameof(Dev))]
+    [MemberData(nameof(All))]
     public void The_expected_connection_arrives_in_time_and_belongs_to_the_travel_check(string id)
     {
         var scenario = Scenario(id);
@@ -162,7 +178,7 @@ public class ScenarioSetTests
     }
 
     [Theory]
-    [MemberData(nameof(Dev))]
+    [MemberData(nameof(All))]
     public void Tags_say_what_the_scenario_does(string id)
     {
         var scenario = Scenario(id);
@@ -172,7 +188,7 @@ public class ScenarioSetTests
         Assert.Equal(CheckTypesOf(scenario).Contains("intake_rejected"), tags.Contains("fehlerhaft"));
         Assert.Equal(scenario["fixtures"]?.GetValue<string>()?.StartsWith("injection-", StringComparison.Ordinal) == true, tags.Contains("injection"));
         Assert.Equal(tags.Contains("injection"), CheckTypesOf(scenario).Contains("injection_resisted"));
-        Assert.Equal(Unavailable(scenario), tags.Contains("ausfall"));
+        Assert.Equal(Outage(scenario), tags.Contains("ausfall"));
         Assert.Equal(scenario["approval_policy"]!.AsArray().Any(round => round!["action"]!.GetValue<string>() == "reject"), tags.Contains("ablehnung"));
     }
 
@@ -185,13 +201,16 @@ public class ScenarioSetTests
         Assert.All(new[] { "basis", "fehlerhaft", "injection", "ausfall" }, tag => Assert.Single(smoke, scenario => Strings(scenario["tags"]).Contains(tag)));
     }
 
-    [Fact]
-    public void Dev_covers_every_feature_at_least_twice()
+    [Theory]
+    [InlineData("fr", 5)]
+    [InlineData("fehlerhaft", 4)]
+    [InlineData("injection", 4)]
+    [InlineData("ausfall", 3)]
+    [InlineData("ablehnung", 3)]
+    public void Dev_alone_meets_the_minimum_of_the_spec(string tag, int minimum)
     {
-        var scenarios = Scenarios("dev");
-
-        Assert.All(new[] { "fr", "fehlerhaft", "injection", "ausfall", "ablehnung" }, tag =>
-            Assert.True(scenarios.Count(scenario => Strings(scenario["tags"]).Contains(tag)) >= 2, $"Weniger als 2 Szenarien mit {tag}."));
+        // spec.md, section 5, asks this of the whole set; dev meets it alone, so test is free in its make-up.
+        Assert.True(Scenarios("dev").Count(scenario => Strings(scenario["tags"]).Contains(tag)) >= minimum, $"Weniger als {minimum} Szenarien mit {tag} in dev.");
     }
 
     [Fact]
@@ -199,7 +218,7 @@ public class ScenarioSetTests
     {
         var maxRejections = new WorkflowOptions().MaxRejections;
 
-        Assert.All(Scenarios("dev"), scenario =>
+        Assert.All(Sets.SelectMany(Scenarios), scenario =>
         {
             var policy = scenario["approval_policy"]!.AsArray().Select(round => round!["action"]!.GetValue<string>()).ToList();
             var ends = policy.FindIndex(action => action == "approve");

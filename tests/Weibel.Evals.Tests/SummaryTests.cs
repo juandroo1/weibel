@@ -105,7 +105,7 @@ public class SummaryTests
         var exit = await EvalCommand.RunAsync(["--suite", "full", "--variant", "single-agent", "--dry-run"], output, new StringWriter(), fixture.Configuration(), fixture.Services(), TestContext.Current.CancellationToken);
 
         Assert.Equal(EvalCommand.Ok, exit);
-        Assert.Contains("Suite full (12 Szenarien) · Modus recorded · Variante single-agent", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Suite full (20 Szenarien) · Modus recorded · Variante single-agent", output.ToString(), StringComparison.Ordinal);
         Assert.Contains("Kein LLM-Aufruf.", output.ToString(), StringComparison.Ordinal);
         Assert.Empty(fixture.Handed);
         Assert.False(Directory.Exists(Path.Combine(fixture.EvalsDirectory, "results")));

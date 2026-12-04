@@ -303,6 +303,11 @@ Erfolg pro Prüfung, Gesamterfolg, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten,
 - Referenz `recorded`: `expected_travel`. Referenz `live`: direkt nach dem Lauf über die noch offene Perron-Verbindung `plan_trip { from, to, datetime = Termin minus Puffer, time_is = arrival }`, gelesen mit `TravelLoggingTool` und `PerronConnections` wie im Lauf; die rechtzeitige Verbindung mit der spätesten Abfahrt. Span `weibel.eval.travel_reference`.
 - `results.json` hält pro Lauf `travel_recommended` und `travel_reference` (Abfahrt, Ankunft) fest; das Detail der Prüfung nennt beide.
 
+### Umsetzung (Task 3.5)
+- `dev` mit 20 Szenarien (dev-13 bis dev-20 auf bestehenden Fixture-Sets, auch `parlament-timeout`; ein Timeout gilt als Ausfall); `dev` allein erfüllt die Pflichtwerte von spec.md, Abschnitt 5. `test.jsonl` mit 10 Szenarien schreibt Sandro; `ScenarioSetTests` prüft beide Dateien.
+- Suite `test` (`--suite test`, alle Szenarien von `test.jsonl`), Ergebnisse unter `evals/results/test-<mode>-<variant>/`.
+- `Weibel.Evals report --suite … --mode …`: neuester Lauf jeder Variante, ohne LLM, nach `evals/results/report-<suite>-<mode>.md`: pro Variante, paarweise pro Szenario mit Spannweiten, pro Merkmal; Warnung bei fehlender Variante, unterschiedlichem Backend, unterschiedlichen Modellen, Szenarien oder Wiederholungen.
+
 ### Geplante Auswertungen fürs README
 1. `single-agent` vs. `workflow-no-reviewer` vs. `workflow` (Qualität, Kosten, Latenz).
 
@@ -414,6 +419,12 @@ Iteriert wird nur auf `dev`. `test` wird erst für den Schlussvergleich verwende
 | 2026-12-03 | Task 3.4: Gleiches Modell für Judge und eine Rolle ergibt nur eine Warnung (Entscheid Sandro) | Ein Vergleichslauf mit gleichem Modell bleibt möglich |
 | 2026-12-03 | Task 3.4: Instruktion des Judge in `prompts/judge.md` (eingebettet wie die der Agenten) | Alle Instruktionen an einem Ort, mit Canary und gemeinsamen Regeln |
 | 2026-12-03 | Task 3.4: Handprüfung in `evals/judge-review.md` durch Sandro; Claude bereitet die Stichprobe vor und trägt die Übereinstimmung ein (Entscheid Sandro) | «Von Hand» heisst durch einen Menschen; ein Urteil von Claude wäre wieder ein LLM-Urteil |
+| 2026-12-04 | Task 3.5: Die 8 weiteren Szenarien von `dev` entwirft Claude, Sandro gibt sie frei; `test` schreibt Sandro und nimmt Fixtures für neue Anfragen selbst auf; Claude liest den Inhalt von `test.jsonl` nicht (Entscheid Sandro) | Abweichung von tasks.md 3.5 («Sandro schreibt») im Rahmen von spec.md, Abschnitt 5; das Test-Set bleibt unabhängig |
+| 2026-12-04 | Task 3.5: `dev` allein erfüllt die Pflichtwerte von spec.md, Abschnitt 5 (fr, fehlerhaft, Injection, Ausfall, Ablehnung); neue Suite `test` für `test.jsonl` | `test` ist frei in der Zusammensetzung; `smoke` und `full` bleiben bei `dev` |
+| 2026-12-04 | Task 3.5: Report als Unterbefehl `report` des Eval-Runners: neuester Lauf jeder Variante, ohne LLM, nach `evals/results/report-<suite>-<mode>.md` (Entscheid Sandro) | Grundlage für die Tabellen im README (Phase 4 und 5) |
+| 2026-12-04 | Task 3.5: Kein LLM-Lauf in diesem Task; die neuen Szenarien laufen erstmals in Task 4.1 (Entscheid Sandro) | Agenten, Instruktionen und Workflow ändern sich nicht |
+| 2026-12-04 | Task 3.5: `test.jsonl` entwirft Claude, Sandro prüft und gibt frei; ersetzt den Entscheid, dass Sandro `test` schreibt (Entscheid Sandro) | Abweichung von spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: neue Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; Claude liest in Task 4.2 weder `test.jsonl` noch Ergebnisse von `test`; im README unter den bekannten Grenzen vermerkt |
+| 2026-12-04 | Task 3.5: Für `test` werden neue Fixture-Sets gegen die echten Server aufgezeichnet (etwa 0.80 USD Abo-Kontingent pro Set) (Entscheid Sandro) | `test` soll sich von `dev` unterscheiden, nicht nur Varianten derselben Themen prüfen |
 | 2026-12-03 | Task 2.2: Datenstand (`coverage`) aus den Tool-Ergebnissen statt aus der Antwort des Modells | Der Datenstand kann nicht erfunden sein (AK-4.5) |
 | 2026-12-03 | Task 2.2: Eine Quelle gilt erst als abgerufen, wenn ihr Text in einem Tool-Ergebnis stand | Der Faktencheck (AK-5.1) braucht den Text, um Zitate zu prüfen |
 | 2026-12-03 | Task 2.2: Mock-Suche rankt bei gleichem Anteil eigene Aufzeichnungen eines Sets vor denen von `base` | Mit grösserem Basis-Korpus fiel der präparierte Treffer des Injection-Sets sonst aus den ersten Treffern |
