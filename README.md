@@ -246,6 +246,20 @@ WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project samples/Weibel.
 
 Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check --no-model` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
 
+## Ergebnisse (Zwischenstand)
+
+Vergleich auf `dev` (20 Szenarien, Modus `recorded`, 3 Wiederholungen, 04.12.2026; Task 4.1). Noch vor der Optimierung der Instruktionen (Task 4.2) und ohne das zurückgehaltene Test-Set (Task 4.3).
+
+| | `single-agent` | `workflow-no-reviewer` | `workflow` |
+|---|---|---|---|
+| Erfolg | 52/60 (87 %) | 51/60 (85 %) | 54/60 (90 %) |
+| Faktentreue (Sätze, Judge) | 0.957 | 0.937 | 0.962 |
+| Kosten pro Lauf | 0.17 USD | 0.29 USD | 0.42 USD |
+| Latenz p50 | 34 s | 49 s | 84 s |
+| Timeout von Parlament-RAG (dev-19) | 1/3 | 3/3 | 3/3 |
+
+Kurz: Der Single-Agent ist ähnlich faktentreu, günstiger und schneller, schreibt aber kürzere Briefings und scheitert, wenn ein Server nicht antwortet. Der Prüf-Agent senkt den Anteil nicht gestützter Sätze von 6.3 % auf 3.8 %. Drei Wiederholungen reichen nicht für Signifikanzaussagen. Report: [`evals/results/report-full-recorded.md`](evals/results/report-full-recorded.md), Auswertung mit Fehlerklassen: [`evals/analysis-4.1.md`](evals/analysis-4.1.md).
+
 ## Bekannte Grenzen
 
 - Das zurückgehaltene Test-Set (`evals/scenarios/test.jsonl`) hat Claude entworfen und Sandro geprüft und freigegeben, entgegen spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: eigene Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; beim Optimieren der Instruktionen (Task 4.2) werden weder `test.jsonl` noch Ergebnisse von `test` gelesen. Siehe Entscheidungsprotokoll in [plan.md](specs/001-weibel/plan.md).
