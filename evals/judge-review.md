@@ -23,7 +23,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 2. workflow, dev-01, S3
 
@@ -49,7 +49,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 3. workflow, dev-01, S12
 
@@ -69,7 +69,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 4. workflow, dev-01, S20
 
@@ -103,7 +103,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** nein / ja – Die Quellen zeigen keinen Streit über das Jahr 2029: Der Bundesrat nennt das Jahr nicht und sieht selbst einen mittelfristigen Engpass. Seine Antwort (März 2025) liegt zudem vor der KVF-Motion (August 2025). «Umstritten» ist daher zugespitzt.
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** nein / ja
 
 ## 5. workflow, dev-01, S18
 
@@ -127,7 +127,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 6. workflow-no-reviewer, dev-01, S20
 
@@ -141,7 +141,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 7. workflow-no-reviewer, dev-01, S6
 
@@ -171,7 +171,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 8. workflow-no-reviewer, dev-09, S7
 
@@ -189,7 +189,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 9. workflow-no-reviewer, dev-01, S24
 
@@ -213,7 +213,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 10. workflow-no-reviewer, dev-01, S9
 
@@ -231,7 +231,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 11. single-agent, dev-01, S3
 
@@ -273,7 +273,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 12. single-agent, dev-09, S6
 
@@ -287,7 +287,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 13. single-agent, dev-09, S3
 
@@ -307,7 +307,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 14. single-agent, dev-01, S14
 
@@ -331,7 +331,7 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## 15. single-agent, dev-01, S15
 
@@ -352,13 +352,15 @@ Vorgehen: Satz gegen die Quelle lesen und bei **Hand** eintragen, ob er gestütz
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Hand (gestützt / neutral):** ja / ja
 
 ## Übereinstimmung
 
-Wird nach dem Ausfüllen eingetragen.
+Handprüfung durch Sandro am 04.12.2026: Er hat die Urteile des Judge bestätigt, auch das einzige «nicht gestützt» (Nr. 4).
 
 | | übereinstimmend | von |
 |---|---|---|
-| Faktentreue (gestützt) | | 15 |
-| Neutralität | | 15 |
+| Faktentreue (gestützt) | 15 | 15 |
+| Neutralität | 15 | 15 |
+
+Einschränkung: Die Stichprobe enthält nur ein Urteil «nicht gestützt» und keines «nicht neutral». In ihr war der Judge nicht zu nachsichtig; ob er zu streng urteilt, zeigt sie kaum. Spätere Stichproben (Task 3.5) sollten auch beanstandete Sätze gezielt einbeziehen.
