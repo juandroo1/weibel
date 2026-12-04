@@ -19,6 +19,11 @@ public static class SummaryMarkdown
         text.AppendLine();
         Line(text, $"**Bestanden:** {summary.Passed} von {summary.Runs} ({summary.SuccessRate:P0}) · **Kosten:** {summary.CostUsd:0.00} USD · **LLM-Aufrufe:** {summary.LlmCalls} · **Tokens:** {summary.InputTokens} ein, {summary.OutputTokens} aus · **Latenz:** p50 {summary.LatencyP50Seconds:0.0} s, p95 {summary.LatencyP95Seconds:0.0} s · **Revisionsrunden:** {summary.RevisionRounds} · **fixture_miss:** {summary.FixtureMisses} · **Budgetabbrüche:** {summary.BudgetExceeded}");
         text.AppendLine();
+        if (summary.Judged > 0)
+        {
+            Line(text, $"**Judge ({string.Join(", ", results.Models.Where(model => model.Key == "judge").Select(model => model.Value))}):** mittlere Faktentreue {summary.MeanFaithfulness:0.00} über {summary.Judged} Läufe · {summary.JudgeLlmCalls} Aufrufe · {summary.JudgeCostUsd:0.00} USD (nicht in den Kosten der Läufe)");
+            text.AppendLine();
+        }
 
         var types = CheckTypes.All.Where(summary.Checks.ContainsKey).ToList();
         text.AppendLine("| Prüfung | bestanden | nicht bestanden | übersprungen |");
@@ -61,7 +66,7 @@ public static class SummaryMarkdown
         {
             Line(text, $"## Vergleich mit {comparison.Previous}");
             text.AppendLine();
-            Line(text, $"Erfolgsquote {Signed(comparison.SuccessRateDelta * 100, "0")} Prozentpunkte · Kosten pro Lauf {Signed((double)comparison.CostPerRunDeltaUsd, "0.00")} USD · LLM-Aufrufe pro Lauf {Signed(comparison.LlmCallsPerRunDelta, "0.0")} · Latenz p50 {Signed(comparison.LatencyP50DeltaSeconds, "0.0")} s");
+            Line(text, $"Erfolgsquote {Signed(comparison.SuccessRateDelta * 100, "0")} Prozentpunkte · Kosten pro Lauf {Signed((double)comparison.CostPerRunDeltaUsd, "0.00")} USD · LLM-Aufrufe pro Lauf {Signed(comparison.LlmCallsPerRunDelta, "0.0")} · Latenz p50 {Signed(comparison.LatencyP50DeltaSeconds, "0.0")} s{(comparison.MeanFaithfulnessDelta is { } delta ? $" · Faktentreue {Signed(delta, "0.00")}" : "")}");
             text.AppendLine();
             if (comparison.Changes.Count == 0)
             {

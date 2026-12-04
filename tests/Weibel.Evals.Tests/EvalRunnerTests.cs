@@ -47,7 +47,9 @@ public class EvalRunnerTests
         Assert.Equal(6, basis.LlmCalls);
         Assert.Equal((1.0, 1.0), (basis.CitationValidityBeforeCleanup, basis.CitationValidityAfterCleanup));
         Assert.Equal(CheckOutcome.Passed, Check(basis, CheckTypes.TravelCheck).Outcome);
-        Assert.Equal(CheckOutcome.Skipped, Check(basis, CheckTypes.Judge).Outcome);
+        Assert.Equal(CheckOutcome.Passed, Check(basis, CheckTypes.Judge).Outcome);
+        Assert.Equal((2, 1.0, 2), (results.Summary.Judged, results.Summary.MeanFaithfulness, results.Summary.JudgeLlmCalls));
+        Assert.Equal("claude-opus-5-5", results.Models["judge"]);
         Assert.NotNull(basis.TraceId);
 
         var invalid = results.Runs[1];

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 
 using Weibel.Core;
@@ -56,6 +57,9 @@ public sealed record EvalServices
 
     /// <summary>LLM backends per scenario run; null uses the configured backend.</summary>
     public Func<Scenario, AgentBackends?> Backends { get; init; } = _ => null;
+
+    /// <summary>LLM backend of the judge; null uses the configured backend.</summary>
+    public Func<IChatClient?> JudgeBackend { get; init; } = () => null;
 
     public Func<TelemetryOptions, IDisposable> StartTelemetry { get; init; } = options => WeibelTelemetry.Start(options, "weibel-evals");
 

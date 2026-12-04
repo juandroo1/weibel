@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Weibel.Evals.Judging;
 using Weibel.Evals.Scenarios;
 
 namespace Weibel.Evals.Results;
@@ -58,7 +59,8 @@ public sealed record ScenarioResult(
     double? CitationValidityBeforeCleanup = null,
     double? CitationValidityAfterCleanup = null,
     ExpectedTravel? TravelRecommended = null,
-    ExpectedTravel? TravelReference = null)
+    ExpectedTravel? TravelReference = null,
+    JudgeResult? Judge = null)
 {
     public const string IntakeRejectedStatus = "intake_rejected";
     public const string SkippedStatus = "skipped";
@@ -93,7 +95,11 @@ public sealed record EvalSummary(
     double LatencyP95Seconds,
     int FixtureMisses,
     int BudgetExceeded,
-    IReadOnlyList<ScenarioSummary> Scenarios);
+    IReadOnlyList<ScenarioSummary> Scenarios,
+    double? MeanFaithfulness = null,
+    int Judged = 0,
+    int JudgeLlmCalls = 0,
+    decimal JudgeCostUsd = 0);
 
 /// <summary>A scenario that passed more or less often than in the previous eval run.</summary>
 public sealed record ScenarioChange(string Scenario, string Before, string After, string Change);
@@ -105,7 +111,8 @@ public sealed record Comparison(
     decimal CostPerRunDeltaUsd,
     double LlmCallsPerRunDelta,
     double LatencyP50DeltaSeconds,
-    IReadOnlyList<ScenarioChange> Changes);
+    IReadOnlyList<ScenarioChange> Changes,
+    double? MeanFaithfulnessDelta = null);
 
 /// <summary><c>results.json</c> of an eval run (AK-10.2).</summary>
 public sealed record EvalResults(

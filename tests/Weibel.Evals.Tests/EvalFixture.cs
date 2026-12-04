@@ -32,6 +32,12 @@ internal sealed class EvalFixture : IAsyncDisposable
     /// <summary>Every set of fakes handed out, per scenario id, in order.</summary>
     public List<(string Scenario, Fakes Fakes)> Handed { get; } = [];
 
+    /// <summary>Every judge handed out, in order; by default each finds every sentence supported and neutral.</summary>
+    public List<FakeChatClient> Judges { get; } = [];
+
+    /// <summary>Replaces the judge; it must never be the configured backend, so no test reaches a real model.</summary>
+    public Func<FakeChatClient> JudgeFake { get; set; } = () => new(Fakes.Verdict(("S1", true, true)));
+
     /// <summary>Replaces the fakes of a scenario; by default every role answers like a good run on «Ausbau Bahninfrastruktur».</summary>
     public Func<Scenario, Fakes> FakesFor { get; set; } = _ => new Fakes();
 
@@ -62,6 +68,12 @@ internal sealed class EvalFixture : IAsyncDisposable
             var fakes = FakesFor(scenario);
             Handed.Add((scenario.Id, fakes));
             return fakes.Backends;
+        },
+        JudgeBackend = () =>
+        {
+            var judge = JudgeFake();
+            Judges.Add(judge);
+            return judge;
         },
         StartTelemetry = _ => new NoTelemetry(),
         Clock = FixedTimeProvider.Parse(now),
@@ -119,6 +131,15 @@ internal sealed class Fakes
     public IEnumerable<FakeChatClient> All => [Research, Travel, Author, Reviewer, Single];
 
     public static ChatResponse Json(object value) => FakeChatClient.Text(JsonSerializer.Serialize(value));
+
+    /// <summary>An answer of the judge: per sentence supported and neutral; on topic.</summary>
+    public static ChatResponse Verdict(params (string Sentence, bool Supported, bool Neutral)[] sentences) =>
+        Json(new
+        {
+            sentences = sentences.Select(sentence => new { sentence = sentence.Sentence, supported = sentence.Supported, neutral = sentence.Neutral, reason = sentence.Supported && sentence.Neutral ? "" : "Quelle sagt anderes." }).ToArray(),
+            on_topic = true,
+            topic_reason = "Behandelt den Bahnausbau.",
+        });
 
     public static ChatResponse Draft(string sentence = EvalFixture.Sentence) =>
         Json(new { about = Array.Empty<object>(), status = Array.Empty<object>(), positions = new[] { new { sentences = new[] { new { text = sentence, sources = new[] { EvalFixture.Source } } } } }, open_points = Array.Empty<object>() });

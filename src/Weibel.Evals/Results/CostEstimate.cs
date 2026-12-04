@@ -30,6 +30,9 @@ public sealed record CostEstimate(IReadOnlyList<CostLine> Lines, decimal TotalUs
     };
 
     public const decimal PerRejection = 0.40m;
+
+    /// <summary>Flat rate of one verdict of the judge (Opus), on top of the run; the judge has a budget of its own.</summary>
+    public const decimal PerJudgement = 0.25m;
     public const decimal WithoutResearch = 0.10m;
 
     public static CostEstimate Create(
@@ -50,7 +53,10 @@ public sealed record CostEstimate(IReadOnlyList<CostLine> Lines, decimal TotalUs
             }
             else if (previous?.Runs.Where(run => run.Scenario == scenario.Id && run.Ran).ToList() is { Count: > 0 } earlier)
             {
-                lines.Add(new CostLine(scenario.Id, FromPrevious, Math.Round(earlier.Average(run => run.CostUsd), 2), repeat));
+                var judge = !scenario.Has(CheckTypes.Judge) ? 0
+                    : earlier.Any(run => run.Judge is not null) ? earlier.Where(run => run.Judge is not null).Average(run => run.Judge!.Usage.CostUsd)
+                    : PerJudgement;
+                lines.Add(new CostLine(scenario.Id, FromPrevious, Math.Round(earlier.Average(run => run.CostUsd) + judge, 2), repeat));
             }
             else
             {
@@ -58,13 +64,14 @@ public sealed record CostEstimate(IReadOnlyList<CostLine> Lines, decimal TotalUs
                 var cost = scenario.Tagged("ausfall") && scenario.Fixtures?.StartsWith("parlament-", StringComparison.Ordinal) == true
                     ? WithoutResearch
                     : FlatRate(variant) + (rejections * PerRejection);
-                lines.Add(new CostLine(scenario.Id, Flat, Math.Min(cost, budget.MaxCostUsd), repeat));
+                lines.Add(new CostLine(scenario.Id, Flat, Math.Min(cost, budget.MaxCostUsd) + (scenario.Has(CheckTypes.Judge) ? PerJudgement : 0), repeat));
             }
         }
 
         var total = lines.Sum(line => line.CostPerRunUsd * line.Runs);
         var withLlm = lines.Where(line => line.Basis is FromPrevious or Flat).Sum(line => line.Runs);
-        return new CostEstimate(lines, total, withLlm * budget.MaxCostUsd);
+        var judged = lines.Where(line => line.Basis is FromPrevious or Flat && scenarios.First(scenario => scenario.Id == line.Scenario).Has(CheckTypes.Judge)).Sum(line => line.Runs);
+        return new CostEstimate(lines, total, (withLlm + judged) * budget.MaxCostUsd);
     }
 
     public string Render()
@@ -75,7 +82,7 @@ public sealed record CostEstimate(IReadOnlyList<CostLine> Lines, decimal TotalUs
             text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{line.Scenario,-12} {line.Basis,-14} {line.CostPerRunUsd,6:0.00} USD × {line.Runs}"));
         }
 
-        text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"Geschätzt: {TotalUsd:0.00} USD · höchstens {UpperBoundUsd:0.00} USD (Budget pro Lauf). Kein LLM-Aufruf."));
+        text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"Geschätzt: {TotalUsd:0.00} USD mit Judge · höchstens {UpperBoundUsd:0.00} USD (Budget pro Lauf und pro Urteil). Kein LLM-Aufruf."));
         return text.ToString().ReplaceLineEndings("\n");
     }
 }
