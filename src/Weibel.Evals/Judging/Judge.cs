@@ -27,6 +27,13 @@ public sealed class Judge(WeibelConfiguration configuration, IChatClient? backen
     /// <summary>Quality target of spec.md, section 5.</summary>
     public const double MinFaithfulness = 0.90;
 
+    /// <summary>
+    /// Characters of text per source for the judge: the full text as retrieved in the run, unlike the
+    /// <see cref="DataBlocks.MaxSourceCharacters"/> of the agents, because the single agent reads whole documents
+    /// (decision log, task 4.1); capped to bound the cost.
+    /// </summary>
+    public const int MaxSourceCharacters = 20_000;
+
     /// <exception cref="BudgetExceededException">The judge's budget is used up.</exception>
     public async Task<JudgeResult> RunAsync(string rubric, BriefingRequest request, Briefing briefing, SourceSnapshot sources, CancellationToken cancellationToken)
     {
@@ -58,7 +65,7 @@ public sealed class Judge(WeibelConfiguration configuration, IChatClient? backen
         var lines = briefing.Sentences.Select(sentence => string.Create(
             CultureInfo.InvariantCulture, $"{sentence.Id} {sentence.Text} (Quellen: {string.Join(", ", sentence.SourceIds.Select(id => id.Value))})"));
         DataBlocks.Append(text, "daten typ=\"briefing\"", "daten", string.Join('\n', lines));
-        DataBlocks.AppendSources(text, briefing.Sentences.SelectMany(sentence => sentence.SourceIds), sources);
+        DataBlocks.AppendSources(text, briefing.Sentences.SelectMany(sentence => sentence.SourceIds), sources, MaxSourceCharacters);
         return text.ToString().TrimEnd();
     }
 
