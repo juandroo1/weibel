@@ -32,6 +32,16 @@ public sealed class ResultStore(string resultsDirectory)
         return latest is null ? null : Load(Path.Combine(latest.FullName, ResultsFile));
     }
 
+    /// <summary>Writes <c>report-&lt;suite&gt;-&lt;mode&gt;.md</c> next to the series and returns its path.</summary>
+    public string WriteReport(string suite, string mode, string markdown)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        Directory.CreateDirectory(resultsDirectory);
+        var path = Path.Combine(resultsDirectory, $"report-{suite}-{mode}.md");
+        File.WriteAllText(path, markdown.ReplaceLineEndings("\n"));
+        return path;
+    }
+
     public static EvalResults? Load(string path) => JsonSerializer.Deserialize<EvalResults>(File.ReadAllText(path), EvalResults.Json);
 
     /// <summary>Writes an eval run; <paramref name="briefings"/> maps «scenario#repetition» to the Markdown last shown.</summary>
