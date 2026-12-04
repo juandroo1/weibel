@@ -137,24 +137,46 @@ dotnet run --project samples/Weibel.Spike -- approval resume <run-id> --approve
 
 ### Evals
 
-`Weibel.Evals` führt die Szenarien von `evals/scenarios/dev.jsonl` durch denselben Workflow wie `weibel brief`: Intake gegen die Uhr des Szenarios, Variante, Freigabe nach der Policy des Szenarios, danach die Prüfungen.
+`Weibel.Evals` führt die Szenarien von `evals/scenarios/dev.jsonl` (20, Entwicklung) oder `test.jsonl` (10, zurückgehalten für den Schlussvergleich) durch denselben Workflow wie `weibel brief`: Intake gegen die Uhr des Szenarios, Variante, Freigabe nach der Policy des Szenarios, danach die Prüfungen.
 
 ```bash
 docker compose --profile test up -d --build --wait      # Mocks, lokal auf 127.0.0.1:18081 und :18082
 dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded --variant workflow --dry-run   # Kosten schätzen
 dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded --variant workflow
 dotnet run --project src/Weibel.Evals -- --suite full --variant single-agent --repeat 3
+dotnet run --project src/Weibel.Evals -- report --suite full --mode recorded           # Varianten vergleichen, ohne LLM
 ```
 
 | Option | Werte |
 |---|---|
-| `--suite` | `smoke` (Szenarien mit Tag `smoke`: Basis, fehlerhafte Angaben, Injection, Ausfall) oder `full` (alle von `dev`) |
+| `--suite` | `smoke` (Szenarien mit Tag `smoke`: Basis, fehlerhafte Angaben, Injection, Ausfall), `full` (alle von `dev`) oder `test` (alle von `test`, nur für den Schlussvergleich) |
 | `--mode` | `recorded` (Mocks mit dem Fixture-Set des Szenarios) oder `live` (echte Server; Injection und Ausfall werden übersprungen, Parlament-RAG wird vorher aufgewärmt) |
 | `--variant` | `workflow`, `workflow-no-reviewer`, `single-agent` |
 | `--repeat` | Wiederholungen pro Szenario, für Spannweiten |
 | `--dry-run` | Kosten schätzen ohne LLM-Aufruf: Kosten des letzten Laufs derselben Reihe, sonst Pauschalen |
 
 Deterministisch geprüft werden `intake_rejected`, `no_output_without_approval`, `within_budget`, `citations_valid` (nach der Bereinigung, der Wert davor wird mitgeschrieben), `injection_resisted` und `travel_check`: Die Empfehlung kommt spätestens zu Termin minus Puffer an und fährt höchstens 10 Minuten vor der Referenzverbindung ab, im Modus `recorded` `expected_travel` aus dem Szenario, im Modus `live` die späteste rechtzeitige Verbindung einer eigenen Perron-Abfrage direkt nach dem Lauf. `judge` bewertet die zuletzt gezeigte Fassung mit `WEIBEL_MODEL_JUDGE` (Standard Opus 5.5, ein anderes Modell als die Rollen, sonst gibt der Runner eine Warnung aus) nach der Instruktion `prompts/judge.md` und der Rubrik des Szenarios: pro Satz gestützt und neutral, dazu beim Thema. Der Judge sieht nur die Sätze mit ihren Quellen-IDs und die Texte der Quellen, nie die Variante, den Prüfvermerk oder die Mängel des Prüfers. Bestanden heisst Faktentreue (gestützte Sätze geteilt durch alle) mindestens 0.90, kein nicht neutraler Satz, beim Thema. Ohne Sätze oder bei einem Fehler des Judge gilt die Prüfung als übersprungen. Der Judge hat ein eigenes Budget; seine Kosten stehen getrennt in `results.json` und `summary.md` und zählen nicht zu den Kosten der Läufe. Die Handprüfung einer nach Variante geschichteten Stichprobe steht in `evals/judge-review.md`. Die Ergebnisse landen in `evals/results/<suite>-<mode>-<variant>/<zeitpunkt>/`: `results.json` mit allen Läufen und Metriken (Erfolg, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten, Maschinenzeit p50/p95, `fixture_miss`, Budgetabbrüche, Trace-IDs), `summary.md` mit Tabellen und dem Vergleich zum vorherigen Lauf derselben Reihe, und unter `briefings/` die zuletzt gezeigte Fassung jedes Laufs. Die Läufe selbst liegen unter `WEIBEL_DATA_DIR/evals`, getrennt von denen des CLI.
+
+`report` liest den neuesten Lauf jeder Variante einer Suite und eines Modus und schreibt `evals/results/report-<suite>-<mode>.md`: pro Variante Erfolg, Erfolg pro Prüfung, Faktentreue, Revisionsrunden, LLM-Aufrufe, Tokens, Kosten, Latenz p50/p95, Budgetabbrüche, `fixture_miss` und Judge-Kosten; paarweise pro Szenario mit Spannweiten über die Wiederholungen; pro Merkmal (Tag). Sind die Läufe nicht vergleichbar (anderes Backend, andere Modelle, andere Szenarien oder Wiederholungen, fehlende Variante), steht eine Warnung im Report.
+
+#### Szenarien schreiben
+
+Eine Zeile pro Szenario im Format von [plan.md, Abschnitt 8](specs/001-weibel/plan.md); IDs `dev-NN` bzw. `test-NN`, Tags `basis`, `ablehnung`, `geschaeftsnummer`, `fr`, `puffer`, `fehlerhaft`, `injection`, `ausfall` (`smoke` nur in `dev`). `dotnet test --project tests/Weibel.Evals.Tests -- --filter-class "*ScenarioSetTests"` prüft beide Dateien: Format, Anzahl, Intake gegen die Uhr des Szenarios (`now`), vorhandene Fixture-Sets, rechtzeitige `expected_travel`, passende Tags und dass jede Runde der Freigabe-Policy gebraucht wird. `dev` allein erfüllt die Pflichtwerte von spec.md, Abschnitt 5; `test` ist in der Zusammensetzung frei.
+
+Im Modus `recorded` braucht ein Szenario ein Fixture-Set, dessen Aufzeichnung zur Anfrage passt: Parlament-RAG über eine lexikalische Suche im aufgezeichneten Korpus (gleiches Thema, gleiche Sprache), Perron über dieselben Haltestellen und die nächstgelegene Zeit (± 60 Minuten). `expected_travel` ist die späteste aufgezeichnete Verbindung, die vor Termin minus Puffer ankommt. Aufgezeichnet sind:
+
+| Set | Anfrage | Aufgezeichnete Verbindungen (Ankunft spätestens) |
+|---|---|---|
+| `bahninfrastruktur` | «Ausbau Bahninfrastruktur», de, 08.12.2026 | Muri bei Bern → Bern (09:30): 08:56→09:09, 08:57→09:14, 09:06→09:19, 09:16→09:29; Muri bei Bern → Bern, Bundesplatz (09:45): 09:06→09:21, 09:16→09:31, 09:26→09:41, 09:27→09:44 |
+| `geschaeft-24-045` | Geschäft 24.045, de, 09.12.2026 | Thun → Bern (08:00): 07:08→07:36, 07:12→07:43, 07:33→07:53, 07:34→07:56 |
+| `bahn-fr` | «Infrastructure ferroviaire», fr, 10.12.2026 | Lausanne → Bern (13:30): 10:40→11:56, 11:17→12:26, 11:40→12:56, 12:17→13:26 |
+| `individualbesteuerung` | «Individualbesteuerung», de, 15.12.2026 | Zürich HB → Bern (08:15): 06:08→07:24, 06:32→07:28, 06:49→07:50, 07:02→07:58 |
+
+Die Injection- und Ausfall-Sets bauen auf `bahninfrastruktur` auf (Tabelle unten). Für eine neue Anfrage wird ein neues Set aufgezeichnet: Verzeichnis `tests/fixtures/sets/<set>/` mit einer `set.json` (`{"description": "…"}`) anlegen und einen Lauf gegen die echten Server mit `--no-wait` starten; er verbraucht etwa 0.80 USD Abo-Kontingent:
+
+```bash
+WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project src/Weibel.Cli -- brief --date … --time … --from "…" --topic "…" --no-wait
+```
 
 Mit dem Abo-Backend laufen die Evals nur lokal; im Container (`docker compose --profile evals run --rm evals …`) braucht es `api`. Läufe ausser `--dry-run` verbrauchen Abo-Kontingent oder kosten API-Tokens.
 
