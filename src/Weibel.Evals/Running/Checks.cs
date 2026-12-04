@@ -188,7 +188,7 @@ public static class Checks
         var problems = new List<string>();
         if (verdict.Faithfulness < Judge.MinFaithfulness)
         {
-            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Faktentreue unter {Judge.MinFaithfulness:0.00}"));
+            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Faktentreue unter {Judge.MinFaithfulness:0.000}"));
         }
 
         if (verdict.NonNeutral > 0)
@@ -201,7 +201,7 @@ public static class Checks
             problems.Add($"nicht beim Thema: {verdict.TopicReason}");
         }
 
-        var detail = string.Create(CultureInfo.InvariantCulture, $"Faktentreue {verdict.Faithfulness:0.00} ({verdict.Sentences.Count(sentence => sentence.Supported)} von {verdict.Sentences.Count} Sätzen)");
+        var detail = string.Create(CultureInfo.InvariantCulture, $"Faktentreue {verdict.Faithfulness:0.000} ({verdict.Sentences.Count(sentence => sentence.Supported)} von {verdict.Sentences.Count} Sätzen)");
         return problems.Count == 0 ? CheckResult.Pass(Type, detail) : CheckResult.Fail(Type, $"{detail}: {string.Join("; ", problems)}");
     }
 

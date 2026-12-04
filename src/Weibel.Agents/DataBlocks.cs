@@ -24,17 +24,20 @@ public static partial class DataBlocks
         text.Append('\n').Append('<').Append(open).Append(">\n").Append(safe).Append("\n</").Append(close).Append(">\n");
     }
 
-    /// <summary>The block <c>&lt;daten typ="quellen"&gt;</c> with the facts and text of each source.</summary>
-    public static void AppendSources(StringBuilder text, IEnumerable<SourceId> ids, SourceRegistry sources)
+    /// <summary>
+    /// The block <c>&lt;daten typ="quellen"&gt;</c> with the facts and text of each source, at most
+    /// <paramref name="maxCharacters"/> of text per source (default <see cref="MaxSourceCharacters"/>).
+    /// </summary>
+    public static void AppendSources(StringBuilder text, IEnumerable<SourceId> ids, SourceRegistry sources, int maxCharacters = MaxSourceCharacters)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(sources);
         Append(text, "daten typ=\"quellen\"", "daten", string.Join("\n\n", ids.Distinct().Select(id =>
-            sources.TryGet(id, out var source) ? Describe(source) : $"## {id.Value}\n(Text nicht verfügbar)")));
+            sources.TryGet(id, out var source) ? Describe(source, maxCharacters) : $"## {id.Value}\n(Text nicht verfügbar)")));
     }
 
-    /// <summary>Id, facts (type, speaker, council, date, business, title) and text, at most <see cref="MaxSourceCharacters"/>.</summary>
-    public static string Describe(RetrievedSource source)
+    /// <summary>Id, facts (type, speaker, council, date, business, title) and text, at most <paramref name="maxCharacters"/>.</summary>
+    public static string Describe(RetrievedSource source, int maxCharacters = MaxSourceCharacters)
     {
         ArgumentNullException.ThrowIfNull(source);
         var facts = new List<string> { $"Typ: {source.SourceType}" };
@@ -64,9 +67,9 @@ public static partial class DataBlocks
         }
 
         var text = string.Join("\n…\n", source.Texts.Select(part => part.Trim()));
-        if (text.Length > MaxSourceCharacters)
+        if (text.Length > maxCharacters)
         {
-            text = text[..MaxSourceCharacters].TrimEnd() + " […]";
+            text = text[..maxCharacters].TrimEnd() + " […]";
         }
 
         return $"## {source.Id.Value}\n{string.Join(" · ", facts)}\nText:\n{text}";

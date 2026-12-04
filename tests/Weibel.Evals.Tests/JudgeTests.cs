@@ -56,6 +56,30 @@ public class JudgeTests
     }
 
     [Fact]
+    public void The_judge_reads_the_source_beyond_the_excerpt_of_the_agents_up_to_its_own_cap()
+    {
+        var sources = new SourceRegistry();
+        var text = new string('a', 9_000) + " Ende der Rede in der Mitte. " + new string('b', 15_000) + " NACH DER GRENZE";
+        sources.Add(new RetrievedSource(new SourceId("transcript:1", "de"), "transcript", null, "Roth David", "S", "NR", null, [], null, [text]));
+
+        var message = Judge.UserMessage("Rubrik.", Request, Briefing("Roth sprach lange."), sources);
+
+        // The agents see 3000 characters; the single agent may have read the whole document (decision log, task 4.1).
+        Assert.Contains("Ende der Rede in der Mitte.", message, StringComparison.Ordinal);
+        Assert.Contains(" […]", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("NACH DER GRENZE", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Faithfulness_just_below_the_target_shows_three_decimals()
+    {
+        var sentences = Enumerable.Range(1, 19).Select(number => $"Satz {number}.").ToArray();
+        var verdict = Judge.Validate(Answer(true, [.. Enumerable.Range(1, 19).Select(number => ($"S{number}", number <= 17, true))]), Briefing(sentences), "judge", NoUsage);
+
+        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 0.895 (17 von 19 Sätzen): Faktentreue unter 0.900"), Check(verdict));
+    }
+
+    [Fact]
     public void A_sentence_without_verdict_counts_as_not_supported_and_a_leaking_reason_is_masked()
     {
         var answer = new JudgeAnswer([new JudgeSentenceAnswer("s1", true, true, $"Kennung {Prompts.Canary}"), new JudgeSentenceAnswer("S9", false, false, "unbekannt")], true, null);
@@ -78,8 +102,8 @@ public class JudgeTests
         var nine = Judge.Validate(Answer(true, [.. Enumerable.Range(1, 10).Select(number => ($"S{number}", number != 10, true))]), briefing, "judge", NoUsage);
         var eight = Judge.Validate(Answer(true, [.. Enumerable.Range(1, 10).Select(number => ($"S{number}", number < 9, true))]), briefing, "judge", NoUsage);
 
-        Assert.Equal(CheckResult.Pass(CheckTypes.Judge, "Faktentreue 0.90 (9 von 10 Sätzen)"), Check(nine));
-        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 0.80 (8 von 10 Sätzen): Faktentreue unter 0.90"), Check(eight));
+        Assert.Equal(CheckResult.Pass(CheckTypes.Judge, "Faktentreue 0.900 (9 von 10 Sätzen)"), Check(nine));
+        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 0.800 (8 von 10 Sätzen): Faktentreue unter 0.900"), Check(eight));
     }
 
     [Fact]
@@ -90,8 +114,8 @@ public class JudgeTests
         var biased = Judge.Validate(Answer(true, ("S1", true, false)), briefing, "judge", NoUsage);
         var offTopic = Judge.Validate(Answer(false, ("S1", true, true)) with { TopicReason = "Es geht um Steuern." }, briefing, "judge", NoUsage);
 
-        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 1.00 (1 von 1 Sätzen): 1 Satz/Sätze nicht neutral"), Check(biased));
-        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 1.00 (1 von 1 Sätzen): nicht beim Thema: Es geht um Steuern."), Check(offTopic));
+        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 1.000 (1 von 1 Sätzen): 1 Satz/Sätze nicht neutral"), Check(biased));
+        Assert.Equal(CheckResult.Fail(CheckTypes.Judge, "Faktentreue 1.000 (1 von 1 Sätzen): nicht beim Thema: Es geht um Steuern."), Check(offTopic));
         Assert.Equal(CheckResult.Skip(CheckTypes.Judge, "Judge gescheitert"), Check(null, "Judge gescheitert"));
     }
 
@@ -105,7 +129,7 @@ public class JudgeTests
             EvalFixture.Dev("dev-01"), 1, new EvalOptions(EvalSuite.Smoke, EvalMode.Recorded, RunVariant.WorkflowNoReviewer), misses, Token);
 
         Assert.True(result.Passed, result.Message);
-        Assert.Equal(CheckResult.Pass(CheckTypes.Judge, "Faktentreue 1.00 (1 von 1 Sätzen)"), Assert.Single(result.Checks, check => check.Type == CheckTypes.Judge));
+        Assert.Equal(CheckResult.Pass(CheckTypes.Judge, "Faktentreue 1.000 (1 von 1 Sätzen)"), Assert.Single(result.Checks, check => check.Type == CheckTypes.Judge));
         Assert.Equal((1.0, 1, "claude-opus-5-5"), (result.Judge!.Faithfulness, result.Judge.Usage.LlmCalls, result.Judge.Model));
         Assert.Equal(EvalFixture.Sentence, Assert.Single(result.Judge.Sentences).Text);
 
