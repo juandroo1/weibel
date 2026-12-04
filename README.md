@@ -263,6 +263,7 @@ Kurz: Der Single-Agent ist ähnlich faktentreu, günstiger und schneller, schrei
 ## Bekannte Grenzen
 
 - Das zurückgehaltene Test-Set (`evals/scenarios/test.jsonl`) hat Claude entworfen und Sandro geprüft und freigegeben, entgegen spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: eigene Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; beim Optimieren der Instruktionen (Task 4.2) werden weder `test.jsonl` noch Ergebnisse von `test` gelesen. Siehe Entscheidungsprotokoll in [plan.md](specs/001-weibel/plan.md).
+- Die zweite Stichprobe zur Prüfung des Judge (Task 4.1) hat Claude geprüft, nicht ein Mensch, entgegen spec.md, Abschnitt 5 (Faktentreue «stichprobenweise von Hand geprüft»). Von Hand geprüft ist nur Stichprobe 1 (Task 3.4). Siehe [`evals/judge-review.md`](evals/judge-review.md).
 
 ## Arbeitsweise
 

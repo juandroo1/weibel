@@ -369,7 +369,7 @@ Einschränkung: Die Stichprobe enthält nur ein Urteil «nicht gestützt» und k
 
 Stichprobe aus dem Vergleich `full`, `recorded`, 3 Wiederholungen vom 04.12.2026 (`workflow` 20261204-180754, `workflow-no-reviewer` 20261204-133737, `single-agent` 20261204-123056): 5 Sätze pro Variante aus 14 von 117 beurteilten Läufen (12 %), zusammen 15 von 2356 Satzurteilen. Anders als in Stichprobe 1 ist sie mit beanstandeten Sätzen angereichert (Entscheid 04.12.2026): 8 der 15 Sätze hat der Judge als «nicht gestützt» oder «nicht neutral» beurteilt, pro Variante mindestens einen «nicht neutral»; der Rest ist zufällig aus den übrigen Sätzen gezogen (Seed 20261204). So zeigt sie auch, ob der Judge zu streng urteilt. Beanstandet hat der Judge insgesamt `workflow` 38 von 885, `workflow-no-reviewer` 59 von 872, `single-agent` 29 von 599 Sätzen.
 
-Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gestützt / neutral` eintragen, z. B. `ja / nein`. Die Begründung des Judge steht dabei; lies den Satz am besten zuerst ohne sie. Die Quelle steht so, wie der Judge sie gesehen hat (seit dem Entscheid vom 04.12.2026 bis 20 000 Zeichen), darum eingeklappt.
+**Geprüft von Claude (Opus 5.5), nicht von Hand** (Entscheid Sandro, 04.12.2026; Abweichung von spec.md, Abschnitt 5, siehe Entscheidungsprotokoll in plan.md): Satz gegen die Quelle und gegen den Kontext im Briefing gelesen, Massstab ist die Rubrik in `prompts/judge.md`. Ein Modell derselben Familie prüft hier den Judge; das Ergebnis sagt weniger über seine Verlässlichkeit als eine Handprüfung. Die Quelle steht so, wie der Judge sie gesehen hat (seit dem Entscheid vom 04.12.2026 bis 20 000 Zeichen), darum eingeklappt.
 
 ## 1. workflow, dev-03 #3, S16
 
@@ -429,7 +429,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja
 
 ## 2. workflow, dev-02 #1, S16
 
@@ -445,7 +445,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – «sieht … die Möglichkeit von Einzelinvestitionen vor. Diese Option besteht also bereits heute.»
 
 ## 3. workflow, dev-12 #1, S10
 
@@ -465,7 +465,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** nein / ja – Antrag und Beträge sind belegt, aber die Quelle nennt nur «Candinas Martin (M-E)», NR; den Kanton GR zeigt sie nicht.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** nein / ja – Kanton GR steht in keiner Quelle; der Rest ist belegt.
 
 ## 4. workflow, dev-13 #3, S16
 
@@ -515,7 +515,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / nein – Inhaltlich durch Marets Votum gedeckt, aber ohne Zuschreibung als feststehende Tatsache formuliert; übernimmt die Einschätzung der Rednerin.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – Abweichung vom Judge: Der Satz bewertet weder Person, Partei noch Vorlage und bevorzugt keine Seite (Rubrik in `prompts/judge.md`); er steht unter «Points ouverts» und gibt Marets Einschätzung inhaltlich richtig wieder. Die fehlende Zuschreibung ist ein Mangel, nach der Rubrik aber keine Wertung.
 
 ## 5. workflow, dev-01 #2, S7
 
@@ -535,7 +535,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** nein / ja – Laut Quelle hat das UVEK die ETH Zürich beauftragt, nicht der Bundesrat.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** nein / ja – «Das UVEK hat die ETH Zürich deshalb beauftragt …»
 
 ## 6. workflow-no-reviewer, dev-03 #1, S13
 
@@ -565,7 +565,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** nein / ja – Die Quelle nennt nur «Müller Damian (RL)». Der Kanton LU ist durch keine Quelle belegt.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** nein / ja – Kanton LU steht in keiner Quelle.
 
 ## 7. workflow-no-reviewer, dev-06 #2, S12
 
@@ -587,7 +587,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – «Der vom Ständerat beschlossene Tarif ist deutlich progressiver.»
 
 ## 8. workflow-no-reviewer, dev-17 #3, S9
 
@@ -613,7 +613,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – Die Rolle als Kommissionssprecher steht nicht wörtlich da, ergibt sich aber aus dem Votum (fasst die Ausgangslage zusammen, berichtet über die Anhörungen der Kommission).
 
 ## 9. workflow-no-reviewer, dev-13 #1, S23
 
@@ -637,7 +637,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – Beide Quellen enthalten nur den Titel (70 und 79 Zeichen).
 
 ## 10. workflow-no-reviewer, dev-05 #3, S22
 
@@ -687,7 +687,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / nein – Der Satz übernimmt Marets Einschätzung als Tatsache, ohne sie ihr zuzuschreiben. Die Quelle gibt sie nur als ihre Aussage wieder.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – Abweichung vom Judge, Begründung wie Nr. 4; der vorangehende Satz nennt Maret.
 
 ## 11. single-agent, dev-05 #1, S12
 
@@ -737,7 +737,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** nein / ja – Die Quelle nennt den Urheber ausdrücklich: Maret verweist auf «M. Damian Müller, qui propose le renvoi en commission». Die Behauptung, die Quellen nennten den Urheber nicht, ist falsch.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** nein / ja – Gegen die Quelle, wie der Judge sie sah, richtig beanstandet. Die Agenten sahen aber nur die ersten 3000 Zeichen; der Name steht bei Zeichen 10 303 (analysis-4.1.md, 3.6).
 
 ## 12. single-agent, dev-02 #3, S4
 
@@ -760,7 +760,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** nein / ja – Die Quelle nennt nur ein Geschäftsdatum (16.06.2026); dass die Antwort des Bundesrats von diesem Tag stammt, geht aus ihr nicht hervor. Bei anderen Geschäften entspricht dieses Datum offenbar dem Einreichungsdatum.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** nein / ja – Die Quelle enthält die Antwort, aber kein Antwortdatum; 16.06.2026 ist das Datum des Geschäfts. Knapp.
 
 ## 13. single-agent, dev-13 #1, S15
 
@@ -788,7 +788,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / nein – Inhaltlich durch Marets Votum gedeckt, aber ohne Zuschreibung formuliert: Das Briefing übernimmt die normative Aussage («devront être évalués») als eigene, statt sie als Aussage der Rapporteurin wiederzugeben.
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – Abweichung vom Judge: Im Briefing stehen davor drei Sätze «Selon Marianne Maret …», «Elle a relevé …», «Elle a mentionné …»; der Satz setzt diese Wiedergabe fort. Keine Wertung nach der Rubrik.
 
 ## 14. single-agent, dev-01 #1, S9
 
@@ -808,7 +808,7 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – «Mitte-Fraktion» ist die Auflösung von M-E.
 
 ## 15. single-agent, dev-13 #1, S4
 
@@ -836,13 +836,16 @@ Vorgehen wie in Stichprobe 1: Satz gegen die Quelle lesen und bei **Hand** `gest
 
 **Judge (gestützt / neutral):** ja / ja
 
-**Hand (gestützt / neutral):** 
+**Claude (gestützt / neutral), nicht von Hand:** ja / ja – «Il» ist der Bundesrat (Satz davor); Maret: «le Conseil fédéral propose: … deuxièmement, un crédit d'engagement de 185 millions … troisièmement, la prorogation d'une année …»
 
 ## Übereinstimmung (Stichprobe 2)
 
-Wird nach dem Ausfüllen eingetragen.
+Prüfung durch Claude am 04.12.2026, nicht von Hand.
 
 | | übereinstimmend | von |
 |---|---|---|
-| Faktentreue (gestützt) | | 15 |
-| Neutralität | | 15 |
+| Faktentreue (gestützt) | 15 | 15 |
+| Neutralität | 12 | 15 |
+
+- **Faktentreue:** Alle 5 Urteile «nicht gestützt» sind berechtigt (zweimal Kanton, je einmal falsche Zuschreibung, Antwortdatum ohne Beleg und «die Quellen nennen den Urheber nicht»). Zu streng urteilt der Judge hier nicht. Nr. 11 ist nur gegen den vollen Quelltext falsch; die Agenten sahen die Stelle nicht.
+- **Neutralität:** Alle 3 Urteile «nicht neutral» betreffen dieselbe Passage aus Marets Votum, wiedergegeben ohne eigene Zuschreibung. Der Judge wertet die fehlende Zuschreibung als Wertung; die Rubrik verlangt dafür eine Bewertung von Personen, Parteien oder Vorlagen oder eine Wortwahl, die eine Seite bevorzugt. In Nr. 13 ist der Satz im Briefing zudem klar Maret zugeordnet. Hier urteilt der Judge strenger als seine Rubrik. Für Task 4.2: entweder die Rubrik um «Einschätzungen ohne Zuschreibung» ergänzen, wenn das gewollt ist, oder den Judge auf die Rubrik verpflichten. Die Klasse 3.2 in `analysis-4.1.md` ist entsprechend mit Vorsicht zu lesen.
