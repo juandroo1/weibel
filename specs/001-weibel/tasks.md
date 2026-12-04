@@ -33,7 +33,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 - [x] 3.2 Eval-Runner mit Modi `recorded` und `live`, Varianten `workflow`, `workflow-no-reviewer` und `single-agent`, Freigabe-Policy, deterministische Prüfungen, `--dry-run`, Vergleich mit letztem Lauf (AK-10.1 bis AK-10.3)
 - [x] 3.3 Reiseprüfung `travel_check`: Referenz aus dem Szenario (`recorded`) bzw. Referenzabfrage an Perron direkt nach dem Lauf (`live`), mit Toleranz
 - [x] 3.4 Judge-Prüfungen mit Rubrik und eigenem Modell, blind für die Variante; Stichprobe von Hand nach Variante geschichtet dokumentieren
-- [ ] 3.5 Szenario-Set auf 20 `dev` und 10 `test` ausbauen (Sandro schreibt), Report mit Tabellen
+- [x] 3.5 Szenario-Set auf 20 `dev` und 10 `test` ausbauen (Sandro schreibt), Report mit Tabellen
 
 ## Phase 4 – Auswertung
 

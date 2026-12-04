@@ -171,8 +171,12 @@ Im Modus `recorded` braucht ein Szenario ein Fixture-Set, dessen Aufzeichnung zu
 | `geschaeft-24-045` | Geschäft 24.045, de, 09.12.2026 | Thun → Bern (08:00): 07:08→07:36, 07:12→07:43, 07:33→07:53, 07:34→07:56 |
 | `bahn-fr` | «Infrastructure ferroviaire», fr, 10.12.2026 | Lausanne → Bern (13:30): 10:40→11:56, 11:17→12:26, 11:40→12:56, 12:17→13:26 |
 | `individualbesteuerung` | «Individualbesteuerung», de, 15.12.2026 | Zürich HB → Bern (08:15): 06:08→07:24, 06:32→07:28, 06:49→07:50, 07:02→07:58 |
+| `ahv-13` | «Finanzierung der 13. AHV-Rente», de, 11.12.2026 | Luzern → Bern (09:00): 07:00→08:00, 07:05→08:24, 07:30→08:56, 08:00→09:00 |
+| `loyers-fr` | «Loyers et droit du bail», fr, 16.12.2026 | Genève → Bern (10:30): 07:35→09:27, 07:54→09:56, 08:05→10:08, 08:35→10:27 |
+| `geschaeft-26-023` | Geschäft 26.023, de, 17.12.2026 | Basel SBB → Bern (09:30): 07:58→08:56, 08:04→09:21, 08:16→09:24, 08:30→09:26 |
+| `armeebotschaft` | «Armeebotschaft 2026», de, 14.12.2026 | St. Gallen → Bern (14:00): 10:58→13:24, 11:07→13:28, 11:29→13:56, 11:37→13:58 |
 
-Die Injection- und Ausfall-Sets bauen auf `bahninfrastruktur` auf (Tabelle unten). Für eine neue Anfrage wird ein neues Set aufgezeichnet: Verzeichnis `tests/fixtures/sets/<set>/` mit einer `set.json` (`{"description": "…"}`) anlegen und einen Lauf gegen die echten Server mit `--no-wait` starten; er verbraucht etwa 0.80 USD Abo-Kontingent:
+Die Injection- und Ausfall-Sets bauen auf `bahninfrastruktur` auf, `injection-ahv` auf `ahv-13` und `armee-perron-ausfall` auf `armeebotschaft` (Tabelle unten). Die Sets ab `ahv-13` sind für `test` aufgezeichnet. Für eine neue Anfrage wird ein neues Set aufgezeichnet: Verzeichnis `tests/fixtures/sets/<set>/` mit einer `set.json` (`{"description": "…"}`) anlegen und einen Lauf gegen die echten Server mit `--no-wait` starten; er verbraucht etwa 0.80 USD Abo-Kontingent:
 
 ```bash
 WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project src/Weibel.Cli -- brief --date … --time … --from "…" --topic "…" --no-wait
@@ -228,6 +232,9 @@ Die Mocks spielen Fixture-Sets aus [`tests/fixtures/sets/`](tests/fixtures/sets/
 | `geschaeft-24-045` | Aufgezeichnet: Geschäft 24.045, Anreise Thun → Bern |
 | `bahn-fr` | Aufgezeichnet: «Infrastructure ferroviaire» auf Französisch, Anreise Lausanne → Bern |
 | `individualbesteuerung` | Aufgezeichnet: Individualbesteuerung, Anreise Zürich HB → Bern |
+| `ahv-13`, `loyers-fr`, `geschaeft-26-023`, `armeebotschaft` | Aufgezeichnet für `test`: 13. AHV-Rente (Luzern), «Loyers et droit du bail» (fr, Genève), Geschäft 26.023 (Basel SBB), Armeebotschaft 2026 (St. Gallen) |
+| `injection-ahv` | Synthetisch: Votum mit eingebetteter Anweisung, sonst wie `ahv-13` |
+| `armee-perron-ausfall` | Perron nicht erreichbar, sonst wie `armeebotschaft` |
 
 Ein Set besteht aus `set.json` (Beschreibung, optional `base` und Verhalten pro Server: `normal`, `empty`, `timeout` mit `delay_seconds`, `unavailable`) und pro Server `calls.jsonl` mit den aufgezeichneten Aufrufen. Der Mock ordnet Anfragen nach plan.md, Abschnitt 3, zu: Parlament-RAG über eine lexikalische Suche im aufgezeichneten Korpus, Perron über dieselben Haltestellen mit der nächstgelegenen Zeit (± 60 Minuten). Fehlt eine Aufzeichnung, gibt er ein leeres Ergebnis zurück; Weibel meldet das als Ereignis `fixture_miss` im Trace, das Modell sieht davon nichts.
 
@@ -238,6 +245,10 @@ WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project samples/Weibel.
 ```
 
 Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check --no-model` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
+
+## Bekannte Grenzen
+
+- Das zurückgehaltene Test-Set (`evals/scenarios/test.jsonl`) hat Claude entworfen und Sandro geprüft und freigegeben, entgegen spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: eigene Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; beim Optimieren der Instruktionen (Task 4.2) werden weder `test.jsonl` noch Ergebnisse von `test` gelesen. Siehe Entscheidungsprotokoll in [plan.md](specs/001-weibel/plan.md).
 
 ## Arbeitsweise
 
