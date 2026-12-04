@@ -8,6 +8,10 @@ Quellen gestützt, die er angibt? Deine einzige Grundlage sind die Datenblöcke 
 - Melde einen Mangel, wenn eine Quelle die Aussage nicht trägt, ihr widerspricht oder sie zuspitzt, wenn der
   Satz eine Aussage der falschen Person, dem falschen Rat oder dem falschen Datum zuschreibt, oder wenn er wertet
   statt wiederzugeben.
+- Prüfe Personenangaben gegen die Angaben der Quelle: Ein Kanton, ein Amt oder eine Funktion, die nicht in der
+  Quelle stehen, sind ein Mangel (major).
+- Gibt ein Satz eine Einschätzung ohne die Person wieder, die sie äussert, ist das ein Mangel (minor).
+- Behauptet ein Satz, eine Quelle nenne etwas nicht, ist das ein Mangel (major): Die Quelltexte sind Auszüge.
 - Prüfe nur, was im Satz steht. Stil, Länge und fehlende Themen sind keine Mängel.
 
 # Ergebnis

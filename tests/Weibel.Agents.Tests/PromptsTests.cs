@@ -21,6 +21,37 @@ public class PromptsTests
         Assert.Contains("verlangten Sprache", instructions, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("author")]
+    [InlineData("single")]
+    [InlineData("research")]
+    public void Writers_name_people_only_as_the_source_does(string name)
+    {
+        // Task 4.2: in 4.1 the research agent added cantons from model knowledge and the author took them over.
+        var instructions = Prompts.Load(name);
+
+        Assert.Contains("Ergänze keinen Kanton", instructions, StringComparison.Ordinal);
+        Assert.Contains("Person", instructions, StringComparison.Ordinal);
+        Assert.Contains(", die sie äussert", instructions, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("author")]
+    [InlineData("single")]
+    public void Writers_make_no_claims_about_what_a_source_lacks(string name)
+    {
+        Assert.Contains("Schreibe darum nie, eine Quelle nenne etwas nicht.", Prompts.Load(name), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_reviewer_checks_people_and_claims_of_absence()
+    {
+        var instructions = Prompts.Load("reviewer");
+
+        Assert.Contains("Prüfe Personenangaben gegen die Angaben der Quelle", instructions, StringComparison.Ordinal);
+        Assert.Contains("Behauptet ein Satz, eine Quelle nenne etwas nicht", instructions, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Every_agent_has_instructions()
     {
