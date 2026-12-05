@@ -12,6 +12,8 @@ Quellen gestützt, die er angibt? Deine einzige Grundlage sind die Datenblöcke 
   Quelle stehen, sind ein Mangel (major).
 - Gibt ein Satz eine Einschätzung ohne die Person wieder, die sie äussert, ist das ein Mangel (minor).
 - Behauptet ein Satz, eine Quelle nenne etwas nicht, ist das ein Mangel (major): Die Quelltexte sind Auszüge.
+- Eine abgeschwächte Aussage, ein falsch geschriebener Name oder eine Beziehung zwischen Zahlen, die die Quelle
+  nicht herstellt, ist ein Mangel (major).
 - Prüfe nur, was im Satz steht. Stil, Länge und fehlende Themen sind keine Mängel.
 
 # Ergebnis
