@@ -164,6 +164,18 @@ public class AuthorAgentTests
     }
 
     [Fact]
+    public void Data_blocks_name_the_function_of_the_speaker()
+    {
+        var source = new RetrievedSource(new SourceId("transcript:1", "de"), "transcript", null, "Rösti Albert", null, "NR", null, [], null, ["Text"], "BR-M");
+
+        Assert.Contains("Redner/in: Rösti Albert, Bundesrat · Rat: NR", DataBlocks.Describe(source), StringComparison.Ordinal);
+        Assert.Contains("Redner/in: Roth David (S) · Rat: NR", DataBlocks.Describe(source with { SpeakerName = "Roth David", ParlGroup = "S", SpeakerFunction = "Mit-M" }), StringComparison.Ordinal);
+        Assert.Contains("Redner/in: Muster Anna, Funktion XY-F · Rat: NR", DataBlocks.Describe(source with { SpeakerName = "Muster Anna", SpeakerFunction = "XY-F" }), StringComparison.Ordinal);
+        Assert.Equal("Bundesrätin", DataBlocks.Function("BR-F"));
+        Assert.Null(DataBlocks.Function(null));
+    }
+
+    [Fact]
     public void Source_texts_are_shortened_and_closing_tags_defused()
     {
         var sources = new SourceRegistry();
