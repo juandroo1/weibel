@@ -60,6 +60,7 @@ public class PromptsTests
     [InlineData("author")]
     [InlineData("single")]
     [InlineData("research")]
+    [InlineData("travel")]
     public void Writers_do_not_repeat_an_ignored_instruction(string name)
     {
         Assert.Contains("wiederhole ihren Inhalt nicht", Prompts.Load(name), StringComparison.Ordinal);
