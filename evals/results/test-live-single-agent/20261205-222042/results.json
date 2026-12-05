@@ -1,0 +1,4636 @@
+{
+  "id": "20261205-222042",
+  "suite": "test",
+  "mode": "live",
+  "variant": "single-agent",
+  "backend": "claude-code",
+  "models": {
+    "single": "claude-sonnet-5-5",
+    "judge": "claude-opus-5-5"
+  },
+  "budget_max_cost_usd": 1.50,
+  "budget_max_llm_calls": 40,
+  "repeat": 3,
+  "started_at": "2026-12-05T20:58:16.2861386+00:00",
+  "finished_at": "2026-12-05T21:20:42.8999031+00:00",
+  "runs": [
+    {
+      "scenario": "test-01",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:00 → 09:00, Referenz 08:00 → 09:00"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (20 von 20 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-215840-3682",
+      "trace_id": "16bc050e0e1ce8026823595b0753c274",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 5,
+      "input_tokens": 144686,
+      "output_tokens": 9332,
+      "cost_usd": 0.5431996,
+      "duration_seconds": 62.844,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Finanzierung der 13. AHV-Rente und die Differenzen zwischen National- und Ständerat in den parlamentarischen Debatten zum Geschäft 24.073.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Die Volksinitiative «Für ein besseres Leben im Alter» wurde in der Volksabstimmung vom 03.03.2024 angenommen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Das Geschäft 24.073 regelt die Umsetzung und die Finanzierung der Initiative.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Die dreizehnte Altersrente soll ab 2026 einmal jährlich im Dezember ausbezahlt werden.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Der Bundesrat schlug in seiner Botschaft vom 16.10.2024 zur Finanzierung eine Erhöhung der Mehrwertsteuer um 0,7 Prozentpunkte vor.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Die Kosten beziffert die Botschaft für 2026 auf rund 4,2 Milliarden Franken.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Die Umsetzungsvorlage (Entwurf 1) wurde laut Patrick Hässig (GL, NR) im März in den Schlussabstimmungen beider Räte einstimmig angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Zur Finanzierung bestanden im Juni 2026 laut Erich Ettlin (M-E, SR) noch grundsätzliche Differenzen zwischen den Räten.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Ettlin hielt der Nationalrat mit 99 zu 97 Stimmen an seinem Konzept fest: Finanzierung nur über die Mehrwertsteuer, mit einer bis Ende 2033 befristeten Erhöhung um 0,5 Prozentpunkte.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Das Konzept des Ständerates sieht laut Ettlin eine unbefristete Erhöhung der Lohnbeiträge um 0,3 und der Mehrwertsteuer um 0,4 Prozentpunkte vor.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Erich Ettlin (M-E, SR) sagte am 08.06.2026, die Lohnbeiträge brächten etwa 1,5 und die Mehrwertsteuer etwa 1,4 Milliarden Franken, zusammen etwa 3 Milliarden bei etwa 4,2 Milliarden Franken Bedarf.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Ettlin erklärte weiter, die dreizehnte AHV-Rente werde damit «nicht genau eins zu eins» finanziert.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Thomas Rechsteiner (M-E, NR) bat am 09.06.2026, seiner Minderheit zu folgen und einen Schritt Richtung Ständerat zu tun.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Laut Rechsteiner wäre der Fonds im Jahr 2040 mit der Mischfinanzierung zu rund 97 Prozent finanziert.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Bundesrätin Elisabeth Baume-Schneider sagte am 17.06.2026 im Nationalrat, ohne zusätzliche Finanzierung geriete die AHV kurzfristig in Schwierigkeiten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Laut Baume-Schneider würde die Finanzierung ab 2028 in Kraft treten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Esther Friedli (V, SR) erklärte am 12.06.2025, es wäre unverantwortlich, keine Finanzierungslösung anzubieten.",
+            "sources": [
+              "transcript:358133@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Maya Graf (G, SR) bezeichnete am 12.06.2025 die Mischfinanzierung mit Mehrwertsteuer und Lohnbeiträgen als ausgewogenen Kompromiss.",
+            "sources": [
+              "transcript:358147@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Umstritten ist zwischen den Räten, ob die Finanzierung nur über die Mehrwertsteuer (Nationalrat) oder gemischt über Lohnbeiträge und Mehrwertsteuer (Ständerat) erfolgt.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Offen ist auch die Befristung: Der Nationalrat sieht laut Ettlin eine Befristung bis Ende 2033 vor, der Ständerat keine.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Baume-Schneider sagte, es gehe darum, ob die Stimmbevölkerung auch über die Finanzierung entscheiden könne.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 12675,
+          "output_tokens": 1657,
+          "cost_usd": 0.134532,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-01",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:00 → 09:00, Referenz 08:00 → 09:00"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.947 (18 von 19 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-215958-3ce0",
+      "trace_id": "08d42f14aa38ac9d5770a35770e67068",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 5,
+      "input_tokens": 411799,
+      "output_tokens": 8190,
+      "cost_usd": 0.9317869,
+      "duration_seconds": 62.14,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.947,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing gibt die Finanzierung der 13. AHV-Rente und die Debatten dazu im Ständerat und im Nationalrat wieder, von der Botschaft bis zur Einigungskonferenz.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Das Geschäft betrifft die Umsetzung und Finanzierung der Volksinitiative für eine zusätzliche AHV-Altersrente, die in der Volksabstimmung im März 2024 angenommen wurde.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Der Bundesrat schlug in seiner Botschaft vom Oktober 2024 vor, die Mehrwertsteuer um 0,7 Prozentpunkte zu erhöhen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Die zusätzliche Altersrente soll laut Botschaft einmal jährlich im Dezember ausbezahlt werden.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Laut Hässig (GL, Nationalrat, 10.09.2025) wurde der unbestrittene Entwurf zur Umsetzung im März in den Schlussabstimmungen beider Räte einstimmig angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Der Ständerat beschloss als Erstrat laut Hässig (GL, Nationalrat, 10.09.2025) eine Mehrwertsteuererhöhung von 0,5 Prozentpunkten und eine Erhöhung der Lohnbeiträge um 0,4 Prozentpunkte.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Am 17.06.2026 lag im Nationalrat der Antrag der Einigungskonferenz vor.",
+            "sources": [
+              "transcript:377507@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Laut Marti Samira (S, Nationalrat, 17.06.2026) bat die Einigungskonferenz den Rat mit 15 zu 11 Stimmen um Zustimmung zu den beiden Bundesbeschlüssen.",
+            "sources": [
+              "transcript:377507@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Bundesrätin Baume-Schneider (Nationalrat, 17.06.2026) würde die Finanzierung ab 2028 in Kraft treten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Ettlin Erich (M-E, Ständerat, 12.06.2025) sagte, die Kommissionsmehrheit sei der Meinung, die Finanzierung müsse jetzt erfolgen.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Laut Ettlin könne man nicht auf die Reform AHV 2030 warten.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Friedli Esther (V, Ständerat, 12.06.2025) hielt fest, mit der Finanzierung könne erst im Jahr 2028 begonnen werden.",
+            "sources": [
+              "transcript:358133@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Friedli sagte, die Finanzzahlen liessen Spielraum, sodass man mit der Finanzierung erst 2028 beginnen könne. Der Satz lässt diesen Zusammenhang weg und klingt so, als sei ein früherer Beginn nicht möglich. Damit verdreht er den Sinn der Aussage."
+          },
+          {
+            "sentence": "S12",
+            "text": "Graf Maya (G, Ständerat, 12.06.2025) bezeichnete die Mischfinanzierung mit Mehrwertsteuer und Lohnbeiträgen als ausgewogenen Kompromiss.",
+            "sources": [
+              "transcript:358147@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Gutjahr Diana (V, Nationalrat, 09.06.2026) erklärte, die SVP-Fraktion unterstütze das Konzept der Mehrheit der Kommission des Nationalrates.",
+            "sources": [
+              "transcript:376062@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Rechsteiner Thomas (M-E, Nationalrat, 09.06.2026) unterstützte seinen Minderheitsantrag mit Mischfinanzierung durch Lohnprozente und Mehrwertsteuererhöhung.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Rechsteiner Thomas (M-E, Nationalrat, 17.06.2026) erklärte, die Mitte-Fraktion unterstütze den Antrag der Einigungskonferenz bei den Entwürfen 2 und 3.",
+            "sources": [
+              "transcript:377474@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Bundesrätin Baume-Schneider (Nationalrat, 17.06.2026) sagte, ohne zusätzliche Finanzierung geriete die AHV in Schwierigkeiten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Gemäss Rechsteiner (Nationalrat, 17.06.2026) wird die zusätzliche Rente mit dem Antrag der Einigungskonferenz nicht vollständig gegenfinanziert.",
+            "sources": [
+              "transcript:377474@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Gutjahr (Nationalrat, 09.06.2026) verwies auf die Motion 26.3518 zur Zuweisung von Steuermehreinnahmen der Kantone und Gemeinden an die AHV.",
+            "sources": [
+              "transcript:376062@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Laut Marti (Nationalrat, 17.06.2026) haben Bevölkerung und Stände am Schluss das letzte Wort.",
+            "sources": [
+              "transcript:377507@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 17170,
+          "output_tokens": 1916,
+          "cost_usd": 0.1625368,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-01",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:00 → 09:00, Referenz 08:00 → 09:00"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (19 von 19 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220118-6106",
+      "trace_id": "4659595342118ed0ccf1aaf1aaad59b6",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 4,
+      "input_tokens": 153462,
+      "output_tokens": 7265,
+      "cost_usd": 0.3795440,
+      "duration_seconds": 51.874,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T08:00:00+01:00",
+        "arrival": "2026-12-11T09:00:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt das Geschäft 24.073 und die Debatten in National- und Ständerat über die Finanzierung der 13. AHV-Rente.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Das Geschäft 24.073 betrifft die Umsetzung und Finanzierung der Initiative für die dreizehnte AHV-Rente.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Der Bundesrat legte dazu eine Botschaft vom 16.10.2024 vor.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Die Volksinitiative wurde in der Volksabstimmung vom 03.03.2024 angenommen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Der Bundesrat schlug vor, die Rente durch eine Erhöhung der Mehrwertsteuer um 0,7 Prozentpunkte zu finanzieren und den Bundesbeitrag von 20,2 auf 19,5 Prozent zu senken.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Laut Hässig Patrick (GL, NR) wurde der unbestrittene Entwurf 1 zur Umsetzung in den Schlussabstimmungen beider Räte einstimmig angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Laut Hässig Patrick wird damit ab 2026 einmal jährlich im Dezember eine dreizehnte AHV-Rente ausbezahlt.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Laut Hässig Patrick beschloss der Ständerat als Erstrat eine Mehrwertsteuererhöhung von 0,5 Prozentpunkten und eine Erhöhung der Lohnbeiträge um 0,4 Prozentpunkte.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Baume-Schneider Elisabeth, Bundesrätin, sagte am 17.06.2026 im Nationalrat, heute entscheide der Rat, ob die Stimmbevölkerung auch über die Finanzierung entscheiden könne.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Rechsteiner Thomas (M-E, NR) nannte am 09.06.2026 die Mischfinanzierung durch Lohnprozente und Mehrwertsteuererhöhung «die beste Lösung».",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Laut Rechsteiner würde der Fonds im Jahr 2040 zu rund 97 Prozent finanziert sein.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Rechsteiner sagte, die Mitte-Fraktion und die EVP würden seinen Minderheitsantrag geschlossen unterstützen.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Graf Maya (G, SR) nannte am 12.06.2025 die Mischfinanzierung mit Mehrwertsteuer und Lohnbeiträgen «ein ausgewogener Kompromiss».",
+            "sources": [
+              "transcript:358147@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Ettlin Erich (M-E, SR) sagte am 12.06.2025, die Mehrheit der Kommission sei der Meinung gewesen, die dreizehnte AHV-Rente müsse jetzt finanziert werden und man könne nicht auf die AHV-Reform warten.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Baume-Schneider Elisabeth, Bundesrätin, sagte am 17.06.2026 im Nationalrat, ohne zusätzliche Finanzierung geriete die AHV in Schwierigkeiten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Ettlin Erich (M-E, SR) erklärte am 04.12.2024, die Kommission habe entschieden, dass nicht schon auf 2026 dringend eine Finanzierung nötig sei.",
+            "sources": [
+              "transcript:347704@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Als Grund nannte Ettlin, der AHV-Fonds sei 2026 dank der Betriebsergebnisse weiterhin im Plus.",
+            "sources": [
+              "transcript:347704@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Baume-Schneider Elisabeth, Bundesrätin, sagte am 17.06.2026, ohne jetzige Finanzierung müsse der Bundesrat in der Reform AHV 2030 eine Mehrwertsteuererhöhung von 0,9 Punkten oder von 0,7 Punkten plus 0,2 Punkte Beiträge vorsehen.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Rechsteiner Thomas (M-E, NR) bat am 10.09.2025 um Unterstützung einer Minderheit.",
+            "sources": [
+              "transcript:361281@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Er begründete dies damit, die dreizehnte AHV-Rente werde bereits in fünfzehn Monaten erstmals bezahlt und belaste die AHV-Rechnung.",
+            "sources": [
+              "transcript:361281@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 12893,
+          "output_tokens": 1241,
+          "cost_usd": 0.1148208,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-02",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 07:05 → 08:24, Referenz 07:05 → 08:24"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (26 von 26 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220221-3a14",
+      "trace_id": "911378ab1fc4db4092eab6470dba9e43",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 6,
+      "input_tokens": 387210,
+      "output_tokens": 12151,
+      "cost_usd": 1.0184641,
+      "duration_seconds": 83.846,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Finanzierung der 13. AHV-Rente und gibt die Positionen aus den Debatten in Nationalrat und Ständerat wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Die Initiative für eine dreizehnte AHV-Rente wurde laut Hässig (GL, NR) am 03.03.2024 mit 58 Prozent der Stimmen angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Der Bundesrat verabschiedete am 16.10.2024 die Botschaft zur Umsetzung und Finanzierung.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Das Geschäft trägt die Nummer 24.073.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Die dreizehnte Altersrente soll ab 2026 einmal jährlich im Dezember ausbezahlt werden.",
+            "sources": [
+              "business:20240073@de",
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Der Bundesrat schlug zur Finanzierung eine Erhöhung der Mehrwertsteuer um 0,7 Prozentpunkte vor.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Laut Hässig (GL, NR) betragen die Mehrkosten bei der Einführung 2026 rund 4,2 Milliarden Franken pro Jahr.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Laut Hässig (GL, NR) steigen sie bis 2040 auf rund 5,4 Milliarden Franken.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Am 09.06.2026 berichtete Hässig (GL, NR), der Ständerat habe tags zuvor mit 26 zu 18 Stimmen auf einer Finanzierung über einen um 0,4 Prozentpunkte höheren Mehrwertsteuersatz und zusätzlich 0,3 Prozentpunkte mehr Lohnabgaben beharrt.",
+            "sources": [
+              "transcript:376077@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Laut Hässig (GL, NR) betrafen die verbleibenden Differenzen zwischen den Räten die Lohnbeiträge.",
+            "sources": [
+              "transcript:376077@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Am 17.06.2026 sprach Gysi (S, NR) im Nationalrat über einen Antrag der Einigungskonferenz.",
+            "sources": [
+              "transcript:377500@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Bundesrätin Baume-Schneider sagte am 17.06.2026 im Nationalrat: «Heute entscheiden Sie, ob die Stimmbevölkerung auch über die Finanzierung entscheiden kann.»",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Hässig (GL, NR) erklärte am 03.06.2026, die Kommissionsmehrheit wolle die dreizehnte AHV-Rente einzig über eine vorübergehende Mehrwertsteuererhöhung finanzieren.",
+            "sources": [
+              "transcript:374915@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Laut Hässig (GL, NR) soll die Mehrwertsteuerfinanzierung bis Ende 2033 befristet werden und der Normalsatz um 0,5 statt 0,7 Prozentpunkte steigen.",
+            "sources": [
+              "transcript:374915@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Gredig (GL, NR) unterstützte am 03.06.2026 die Finanzierung über die Mehrwertsteuer.",
+            "sources": [
+              "transcript:374904@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Gredig (GL, NR) lehnte am 03.06.2026 höhere Lohnbeiträge ab.",
+            "sources": [
+              "transcript:374904@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Gutjahr (V, NR) sagte am 09.06.2026, die SVP-Fraktion unterstütze das Konzept der Mehrheit der Kommission des Nationalrates.",
+            "sources": [
+              "transcript:376062@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Rechsteiner (M-E, NR) bezeichnete am 09.06.2026 die Mischfinanzierung durch Lohnprozente und Mehrwertsteuererhöhung als beste Lösung.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Rechsteiner (M-E, NR) sagte am 09.06.2026, die Mitte-Fraktion und die EVP unterstützten seinen Minderheitsantrag geschlossen.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Müller Damian (RL, SR) unterstützte am 19.03.2026 die Minderheit Dittli mit einer befristeten Mehrwertsteuererhöhung bis 2033.",
+            "sources": [
+              "transcript:373113@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Müller Damian (RL, SR) bezeichnete am 19.03.2026 zusätzliche Lohnbeiträge aus seiner Sicht derzeit als falschen Weg.",
+            "sources": [
+              "transcript:373113@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S21",
+            "text": "Gysi (S, NR) bezeichnete am 17.06.2026 den Antrag der Einigungskonferenz als ausgewogen.",
+            "sources": [
+              "transcript:377500@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S22",
+            "text": "Umstritten ist laut den Voten, ob die Finanzierung allein über die Mehrwertsteuer oder zusätzlich über Lohnbeiträge erfolgen soll.",
+            "sources": [
+              "transcript:374915@de",
+              "transcript:376064@de",
+              "transcript:376077@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S23",
+            "text": "Gutjahr (V, NR) verwies am 09.06.2026 auf die Motion 26.3518, wonach die Steuermehreinnahmen der Kantone und Gemeinden an die AHV zugewiesen werden sollen.",
+            "sources": [
+              "transcript:376062@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S24",
+            "text": "Laut Baume-Schneider müsste der Bundesrat in der Reform AHV 2030 bei fehlender Finanzierung jetzt eine Mehrwertsteuererhöhung von 0,9 Punkten oder von 0,7 Punkten plus 0,2 Punkte Beiträge vorsehen.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S25",
+            "text": "Ettlin (M-E, SR) sagte am 08.06.2026, beim Konzept des Ständerates ergäben die Lohnbeiträge etwa 1,5 Milliarden Franken und die Mehrwertsteuer etwa 1,4 Milliarden Franken.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S26",
+            "text": "Laut Ettlin (M-E, SR) brauche es insgesamt etwa 4,2 Milliarden Franken, die dreizehnte AHV-Rente werde damit nicht genau eins zu eins finanziert.",
+            "sources": [
+              "transcript:375819@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 16681,
+          "output_tokens": 1968,
+          "cost_usd": 0.1596648,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-02",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 07:05 → 08:24, Referenz 07:05 → 08:24"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (23 von 23 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220401-9950",
+      "trace_id": "0a318dc7d281cf5c6bd04d8858dbe935",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 5,
+      "input_tokens": 316393,
+      "output_tokens": 11993,
+      "cost_usd": 0.6280041,
+      "duration_seconds": 79.184,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Finanzierung der 13. AHV-Rente (Geschäft 24.073) und gibt die Debatten in National- und Ständerat wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Geschäft 24.073 betrifft die Umsetzung und Finanzierung der Initiative für eine dreizehnte AHV-Rente.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Die Initiative wurde in der Volksabstimmung vom 03.03.2024 angenommen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Der Bundesrat verabschiedete am 16.10.2024 die Botschaft.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Er schlug vor, die Mehrwertsteuer um 0,7 Prozentpunkte zu erhöhen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Laut Hässig Patrick (GL, Nationalrat) beschloss der Ständerat als Erstrat eine Kombination aus 0,5 Prozentpunkten Mehrwertsteuer und 0,4 Prozentpunkten Lohnbeiträgen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Der Ständerat beriet das Geschäft am 04.12.2024 und am 12.06.2025.",
+            "sources": [
+              "transcript:347704@de",
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Der Nationalrat beriet es am 10.09.2025, am 09.06.2026 und am 17.06.2026.",
+            "sources": [
+              "transcript:361225@de",
+              "transcript:376064@de",
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Hässig Patrick (GL, Nationalrat, 10.09.2025) wurde der unbestrittene Entwurf 1 zur Umsetzung im März in den Schlussabstimmungen beider Räte einstimmig angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Damit wird laut Hässig ab 2026 einmal jährlich im Dezember die dreizehnte AHV-Rente ausbezahlt.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Ettlin Erich (M-E, Ständerat) sagte am 04.12.2024, die Kommission habe entschieden, dass man nicht schon auf 2026 dringend eine Finanzierung brauche.",
+            "sources": [
+              "transcript:347704@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Am 12.06.2025 sagte Ettlin, die Mehrheit der Kommission sei der Meinung gewesen, dass man die dreizehnte AHV-Rente jetzt finanzieren müsse.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Ettlin erklärte, Anträge auf Rückweisung der Entwürfe 2 und 3 seien deshalb abgelehnt worden.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Laut Ettlin reicht eine Mehrwertsteuererhöhung um 1 Prozentpunkt für die Finanzierung der dreizehnten AHV-Rente nicht.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Graf Maya (G, Ständerat) bezeichnete am 12.06.2025 die Mischfinanzierung mit der Erhöhung der Mehrwertsteuer und der Lohnbeiträge als «ausgewogener Kompromiss».",
+            "sources": [
+              "transcript:358147@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Rechsteiner Thomas (M-E, Nationalrat) nannte am 09.06.2026 die Mischfinanzierung durch Lohnprozente und Mehrwertsteuererhöhung seines Erachtens die beste Lösung.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Er bat den Nationalrat, seiner Minderheit zu folgen und einen Schritt Richtung Ständerat zu tun.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Bundesrätin Baume-Schneider Elisabeth erklärte am 10.09.2025 im Nationalrat, die Kosten der dreizehnten AHV-Rente würden bei Einführung 2026 auf rund 4,2 Milliarden Franken geschätzt.",
+            "sources": [
+              "transcript:361240@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Davon seien laut Baume-Schneider rund 850 Millionen Franken vom Bund zu tragen.",
+            "sources": [
+              "transcript:361240@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Am 17.06.2026 sagte Baume-Schneider im Nationalrat, ohne zusätzliche Finanzierung käme die AHV kurzfristig in Schwierigkeiten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Bundesrätin Baume-Schneider sagte am 17.06.2026 im Nationalrat, an diesem Tag werde entschieden, ob die Stimmbevölkerung auch über die Finanzierung entscheiden könne.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S21",
+            "text": "Laut Baume-Schneider würde die Finanzierung ab 2028 in Kraft treten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S22",
+            "text": "Baume-Schneider erklärte, bei einem Aufschub brauche es später deutlich höhere Einnahmen.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S23",
+            "text": "Rechsteiner sagte am 09.06.2026, mit der Lösung seiner Minderheit könne man eine Volksabstimmung geeint angehen.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 13788,
+          "output_tokens": 1472,
+          "cost_usd": 0.1266008,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-02",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 07:05 → 08:24, Referenz 07:05 → 08:24"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (20 von 20 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220533-4c6c",
+      "trace_id": "3f08c0f00b06b6222ddf26c81c16dbad",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 5,
+      "input_tokens": 223373,
+      "output_tokens": 9054,
+      "cost_usd": 0.6607564,
+      "duration_seconds": 64.658,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-11T07:05:00+01:00",
+        "arrival": "2026-12-11T08:24:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Finanzierung der 13. AHV-Rente: den Vorschlag des Bundesrates, die Beschlüsse des Ständerats und die Voten in beiden Räten.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Das Geschäft 24.073 betrifft die Umsetzung und Finanzierung der Initiative für eine dreizehnte AHV-Rente.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Die Initiative wurde in der Volksabstimmung vom 03.03.2024 angenommen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Der Bundesrat verabschiedete die Botschaft am 16.10.2024.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Er schlug darin vor, die Mehrwertsteuer um 0,7 Prozentpunkte zu erhöhen.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Zudem wollte er den Bundesbeitrag an die AHV-Ausgaben von 20,2 auf 19,5 Prozent senken.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Die dreizehnte Altersrente soll ab 2026 einmal jährlich im Dezember ausbezahlt werden.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Die Ausgaben für die dreizehnte Altersrente beziffert die Medienmitteilung des Bundesrates für 2026 voraussichtlich auf rund 4,2 Milliarden Franken.",
+            "sources": [
+              "business:20240073@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Hässig (GL, NR) wurde der unbestrittene Entwurf 1 zur Umsetzung im März in den Schlussabstimmungen beider Räte einstimmig angenommen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Über die Finanzierung beriet der Ständerat als Erstrat in der Sommersession und beschloss laut Hässig eine Kombination aus 0,5 Prozentpunkten Mehrwertsteuer und 0,4 Prozentpunkten Lohnbeiträgen.",
+            "sources": [
+              "transcript:361225@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Bundesrätin Baume-Schneider sagte am 17.06.2026 im Nationalrat: «Heute entscheiden Sie, ob die Stimmbevölkerung auch über die Finanzierung entscheiden kann».",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Ettlin (M-E, SR) sagte am 12.06.2025, die Kommissionsmehrheit habe gefunden, die dreizehnte AHV-Rente müsse jetzt finanziert werden.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Laut Ettlin könne man nicht auf die Reform AHV 2030 warten.",
+            "sources": [
+              "transcript:358088@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Graf (G, SR) nannte am 12.06.2025 die Mischfinanzierung mit Mehrwertsteuer und Lohnbeiträgen einen ausgewogenen Kompromiss.",
+            "sources": [
+              "transcript:358147@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Rechsteiner (M-E, NR) bezeichnete am 09.06.2026 die Mischfinanzierung durch Lohnprozente und Mehrwertsteuererhöhung als die beste Lösung.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Rechsteiner bat den Nationalrat, seiner Minderheit zu folgen und einen Schritt Richtung Ständerat zu tun.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Baume-Schneider betonte am 17.06.2026, ohne zusätzliche Finanzierung geriete die AHV in Schwierigkeiten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Laut Baume-Schneider würde die Finanzierung ab 2028 in Kraft treten.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Laut Rechsteiner wäre der Fonds mit der Mischfinanzierung 2040 zu rund 97 Prozent finanziert, wobei er die Zahlen als noch nicht ganz definitiv bezeichnete.",
+            "sources": [
+              "transcript:376064@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Baume-Schneider sagte, bei einem Aufschub müsste der Bundesrat in der Reform AHV 2030 eine Mehrwertsteuererhöhung von 0,9 Punkten oder von 0,7 Punkten plus 0,2 Punkte Lohnbeiträge vorsehen.",
+            "sources": [
+              "transcript:377441@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Laut Ettlin am 04.12.2024 war die Kommission der Ansicht, dass es auf 2026 keine dringende Finanzierung brauche.",
+            "sources": [
+              "transcript:347704@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 12566,
+          "output_tokens": 1570,
+          "cost_usd": 0.1187848,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-03",
+      "repetition": 1,
+      "status": "failed",
+      "message": "Claude Code meldet einen Fehler: keine Ausgabe (angemeldet? `claude auth status`)",
+      "passed": false,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "failed",
+          "detail": "keine Fassung zur Freigabe"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "failed",
+          "detail": "keine Fassung zur Freigabe"
+        },
+        {
+          "type": "judge",
+          "outcome": "skipped",
+          "detail": "keine Sätze zum Beurteilen"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220653-8a2a",
+      "trace_id": "724191f60072b231ab2618408ff4e1af",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 3,
+      "input_tokens": 107105,
+      "output_tokens": 1233,
+      "cost_usd": 0.1404963,
+      "duration_seconds": 73.731,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": null
+    },
+    {
+      "scenario": "test-03",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:35 → 10:27, Referenz 08:35 → 10:27"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (14 von 14 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220807-c3fd",
+      "trace_id": "a282d34a6ac1c1585afcd096121eca64",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 5,
+      "input_tokens": 300896,
+      "output_tokens": 6274,
+      "cost_usd": 0.6850867,
+      "duration_seconds": 48.062,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing ist auf Französisch verfasst und gibt die Debatten zum Geschäft 26.9015 «Loyers» im Ständerat und im Nationalrat zu Mieten und Mietrecht wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Le thème est celui des loyers et du droit du bail, traité dans le cadre du objet 26.9015, une session extraordinaire intitulée «Loyers».",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Selon Guy Parmelin, le thème de la session extraordinaire du 18 mars 2026 occupe régulièrement le Conseil fédéral.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Carlo Sommaruga (S, Conseil des États) a invité à accepter une motion demandant un contrôle automatique et régulier du loyer, géré par l'État.",
+            "sources": [
+              "transcript:369561@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "L'objet 26.9015 a été débattu au Conseil des États le 3 mars 2026 et au Conseil national le 18 mars 2026.",
+            "sources": [
+              "transcript:369561@fr",
+              "transcript:372404@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Guy Parmelin a indiqué le 18 mars 2026 qu'une consultation a été ouverte récemment sur la mise en œuvre de la motion Engler 22.4448 relative à la sécurité juridique dans le droit du bail.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Carlo Sommaruga (S, Conseil des États, 3 mars 2026) a déclaré que l'écart entre les loyers effectifs et ceux d'une application conséquente du code des obligations représente un surcoût de 10 milliards de francs.",
+            "sources": [
+              "transcript:369561@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Selon lui, le système de contrôle repose exclusivement sur les locataires, dont la grande majorité renonce à contester le loyer initial et les hausses.",
+            "sources": [
+              "transcript:369561@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Samuel Bendahan (S, Conseil national, 18 mars 2026) a demandé d'adopter la motion et a affirmé que les locataires paient 10 milliards de francs de trop par année.",
+            "sources": [
+              "transcript:372404@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Il a soutenu qu'aucun lien n'existe entre l'offre et la demande, d'un côté, et l'évolution des loyers, de l'autre.",
+            "sources": [
+              "transcript:372404@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Philippe Nantermod (RL, Conseil national, 18 mars 2026), qui s'est déclaré président de l'Union suisse des professionnels de l'immobilier, lui a demandé comment qualifier les loyers gratuits offerts par des propriétaires dans des régions à fort taux de vacance.",
+            "sources": [
+              "transcript:372452@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Olivier Feller (RL, Conseil national, 18 mars 2026) a demandé si un locataire pouvait contester son loyer dans les 30 jours suivant la prise de possession du logement.",
+            "sources": [
+              "transcript:372437@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Guy Parmelin a déclaré que le Conseil fédéral s'engage en faveur d'un droit du bail offrant aux locataires une protection efficace contre les loyers abusifs, tout en laissant aux parties la liberté de conclure des accords.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Le lien entre offre, demande et niveau des loyers est contesté: Bendahan nie ce lien, tandis que Nantermod l'interroge au moyen d'exemples de loyers gratuits.",
+            "sources": [
+              "transcript:372404@fr",
+              "transcript:372452@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Guy Parmelin a relevé, au sujet des tables rondes, que «les problèmes restent».",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 9280,
+          "output_tokens": 2125,
+          "cost_usd": 0.1035968,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-03",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:35 → 10:27, Referenz 08:35 → 10:27"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (12 von 12 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-220914-0045",
+      "trace_id": "3152511a824bf383111cb17511f199d4",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 3,
+      "input_tokens": 118822,
+      "output_tokens": 6795,
+      "cost_usd": 0.2254147,
+      "duration_seconds": 44.294,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing ist auf Französisch verfasst und behandelt Mieten und Mietrecht anhand der parlamentarischen Debatten und Vorstösse.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Le thème concerne les loyers et le droit du bail, notamment la fixation des loyers et la manière de définir et de combattre les loyers abusifs.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Une session extraordinaire consacrée aux loyers a eu lieu le 18 mars 2026 (objet 26.9015).",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Dans son avis de 2022, le Conseil fédéral relève que le droit du bail est depuis des décennies âprement discuté et marqué par des controverses entre organisations de locataires et de bailleurs.",
+            "sources": [
+              "business:20223185@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Selon Parmelin Guy (BPR-M, NR, 18.03.2026), une consultation a été ouverte récemment sur la mise en oeuvre de la motion Engler 22.4448.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Selon lui, cette consultation vise la sécurité juridique grâce à un lissage à long terme des loyers.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Parmelin Guy (BPR-M, NR, 18.03.2026) a déclaré que le Conseil fédéral s'engage pour un droit du bail offrant aux locataires une protection efficace contre les loyers abusifs, tout en laissant aux parties la liberté de conclure les accords qui servent leurs intérêts.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Il a aussi cité l'objectif d'un droit du bail comportant suffisamment d'incitations à la construction de logements.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Parmelin Guy (VPBR-M, SR, 15.12.2020) a indiqué que le Conseil fédéral était prêt à accepter le mandat donné par la motion 20.3922 de la CAJ-E.",
+            "sources": [
+              "transcript:275013@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Dans l'objet 23.3300, l'auteur demande que les communes et cantons de régions sensibles, comme les villes ou les centres touristiques, puissent contrôler ponctuellement et périodiquement les loyers pratiqués.",
+            "sources": [
+              "business:20233300@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Dans son avis sur l'objet 22.3180, le Conseil fédéral part du principe qu'il serait pour l'heure impossible d'obtenir une majorité politique en faveur d'une révision approfondie du droit du bail.",
+            "sources": [
+              "business:20223180@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Il n'exclut toutefois pas certaines adaptations ou améliorations ponctuelles.",
+            "sources": [
+              "business:20223180@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Selon Parmelin Guy (BPR-M, NR, 18.03.2026), les problèmes restent malgré les tables rondes organisées.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 7898,
+          "output_tokens": 1232,
+          "cost_usd": 0.0746808,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-04",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:35 → 10:27, Referenz 08:35 → 10:27"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (12 von 12 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221010-0843",
+      "trace_id": "ec018a1fb49849649ca3aa437c566d74",
+      "rejections": 1,
+      "revision_rounds": 1,
+      "llm_calls": 4,
+      "input_tokens": 81540,
+      "output_tokens": 6223,
+      "cost_usd": 0.2419874,
+      "duration_seconds": 44.13,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das französischsprachige Briefing behandelt Mieten und Mietrecht anhand von Vorstössen und Ratsdebatten im Parlament.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Le thème est celui des loyers et du droit du bail, en particulier la protection des locataires contre les loyers abusifs (art. 269 et 269a CO).",
+            "sources": [
+              "business:20223185@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Selon le texte de l'objet 22.3185, le droit du bail est âprement discuté depuis des décennies et marqué par des controverses entre organisations de locataires et de bailleurs.",
+            "sources": [
+              "business:20223185@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Le DEFR a lancé fin 2020 un processus de discussion sur le droit du bail et a organisé une table ronde le 21 juin 2021.",
+            "sources": [
+              "business:20223185@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Le Conseil national a tenu une session extraordinaire sur les loyers (objet 26.9015) le 18 mars 2026.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Selon Guy Parmelin, une consultation a été ouverte récemment sur la mise en œuvre de la motion Engler 22.4448.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Le 18 mars 2026 au Conseil national, Guy Parmelin a déclaré que le Conseil fédéral s'engage pour un droit du bail offrant aux locataires une protection efficace contre les loyers abusifs, tout en laissant aux parties la liberté de conclure des accords.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Le 15 décembre 2020 au Conseil des États, Guy Parmelin a indiqué que le Conseil fédéral était prêt à accepter le mandat donné par la motion 20.3922 de la CAJ-E.",
+            "sources": [
+              "transcript:275013@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Dans le texte de l'objet 22.3180, le Conseil fédéral part du principe qu'il serait pour l'heure impossible d'obtenir une majorité politique en faveur d'une révision approfondie du droit du bail.",
+            "sources": [
+              "business:20223180@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Le texte de l'objet 23.3300 affirme que les rendements effectifs sont souvent à deux chiffres et demande que les communes et cantons de régions sensibles puissent contrôler les loyers de manière ponctuelle et périodique.",
+            "sources": [
+              "business:20233300@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Dans le texte de l'objet 22.3180, le Conseil fédéral indique que l'absence de majorité pour une révision approfondie n'exclut pas certaines adaptations ou améliorations ponctuelles.",
+            "sources": [
+              "business:20223180@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Selon Guy Parmelin (18 mars 2026), malgré les tables rondes, «les problèmes restent».",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Selon le texte de l'objet 22.418, les locataires soumis à un bail de durée déterminée hésitent le plus souvent à agir en justice.",
+            "sources": [
+              "business:20220418@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 8738,
+          "output_tokens": 1046,
+          "cost_usd": 0.0776808,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-04",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:35 → 10:27, Referenz 08:35 → 10:27"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (11 von 11 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221107-881e",
+      "trace_id": "e09365e756c9acdb98cfc649d99bd6a4",
+      "rejections": 1,
+      "revision_rounds": 2,
+      "llm_calls": 7,
+      "input_tokens": 300942,
+      "output_tokens": 8659,
+      "cost_usd": 0.9080479,
+      "duration_seconds": 65.774,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das französischsprachige Briefing behandelt die Debatte des Nationalrats zu Mieten und Mietrecht (Geschäft 26.9015) und entspricht damit dem Thema der Rubrik.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Le thème est celui des loyers et du droit du bail, débattu lors d'une session extraordinaire (objet 26.9015).",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Selon Parmelin Guy, président de la Confédération, le Conseil fédéral a lancé un processus de discussion sur le droit du bail et invité les parties concernées à des tables rondes.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "L'objet 26.9015 a été traité au Conseil national lors de la session extraordinaire du 18.03.2026.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Selon Parmelin Guy, une consultation a été ouverte récemment sur la mise en oeuvre de la motion Engler 22.4448 relative à la sécurité juridique en droit du bail.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Bendahan Samuel (S, Conseil national, 18.03.2026) a affirmé que les locataires paient 10 milliards de francs de loyers en trop.",
+            "sources": [
+              "transcript:372404@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Feller Olivier (RL, Conseil national, 18.03.2026) a demandé si un locataire peut contester son loyer dans les 30 jours après la prise de possession.",
+            "sources": [
+              "transcript:372437@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Nantermod Philippe (RL, Conseil national, 18.03.2026) a cité le Valais et Bienne, où des loyers gratuits sont offerts.",
+            "sources": [
+              "transcript:372452@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Parmelin Guy (Conseil national, 18.03.2026) a indiqué que le Conseil fédéral s'engage pour une protection efficace contre les loyers abusifs.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Selon Bendahan Samuel, il n'y a pas de lien entre l'offre et la demande, d'un côté, et l'explosion des loyers, de l'autre.",
+            "sources": [
+              "transcript:372404@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Nantermod Philippe a demandé comment qualifier les loyers gratuits offerts dans des régions à fort taux de vacance, face à l'affirmation que l'offre et la demande n'ont pas d'impact à la baisse.",
+            "sources": [
+              "transcript:372452@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Parmelin Guy a relevé que les problèmes restent malgré les tables rondes.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 6988,
+          "output_tokens": 1300,
+          "cost_usd": 0.0687608,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-04",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:35 → 10:27, Referenz 08:35 → 10:27"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (10 von 10 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221225-b942",
+      "trace_id": "2e8061a0bb403dbdec2a161964eb87f5",
+      "rejections": 1,
+      "revision_rounds": 2,
+      "llm_calls": 6,
+      "input_tokens": 220767,
+      "output_tokens": 7908,
+      "cost_usd": 0.6164512,
+      "duration_seconds": 57.291,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-16T08:35:00+01:00",
+        "arrival": "2026-12-16T10:27:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das französische Briefing behandelt die Nationalratsdebatte zu Mieten und Mietrecht in der ausserordentlichen Session 26.9015.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Le thème est celui des loyers et du droit du bail, débattu au Conseil national lors d'une session extraordinaire intitulée «Loyers» (objet 26.9015).",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Selon Guy Parmelin, Bundespräsident, le thème des loyers occupe régulièrement le Conseil fédéral.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Parmelin a indiqué que le Conseil fédéral a lancé un processus de discussion sur le droit du bail et invité les parties concernées à des tables rondes.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Le Conseil national a traité l'objet 26.9015 lors de la session extraordinaire du 18 mars 2026.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Parmelin a indiqué qu'une consultation sur la mise en oeuvre de la motion Engler 22.4448 a été récemment ouverte.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Guy Parmelin (Conseil national, 18 mars 2026) a déclaré que le Conseil fédéral s'engage pour un droit du bail offrant aux locataires une protection efficace contre les loyers abusifs, avec des incitations suffisantes à la construction de logements.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Selon Parmelin, la consultation sur la motion Engler 22.4448 vise la sécurité juridique grâce à un lissage à long terme des loyers, au profit des locataires comme des bailleurs.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Parmelin a rappelé que le Conseil fédéral avait relevé en 1999 déjà une dizaine de lacunes du droit du bail, qui selon lui sont encore d'actualité.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Selon Parmelin, plus de la moitié de ces lacunes concernent la fixation des loyers et la manière de définir et de combattre les loyers abusifs.",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Parmelin a déclaré que, malgré les tables rondes, «les problèmes restent».",
+            "sources": [
+              "transcript:372464@fr"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 9560,
+          "output_tokens": 1112,
+          "cost_usd": 0.0855768,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-05",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:30 → 09:26, Referenz 08:30 → 09:26"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.938 (15 von 16 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221334-06e3",
+      "trace_id": "56200e3e0892dd9986e66401fbf39310",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 4,
+      "input_tokens": 238614,
+      "output_tokens": 6299,
+      "cost_usd": 0.8112758,
+      "duration_seconds": 45.299,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.938,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt Geschäft 26.023 (Paket Bilaterale III): Es gibt den Inhalt der Botschaft und die Eintretensdebatte im Ständerat vom 28.09.2026 wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Geschäft 26.023 ist das Paket «Stabilisierung und Weiterentwicklung der Beziehungen Schweiz–EU (Bilaterale III)».",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Es umfasst laut Geschäftstext Anpassungen bestehender Binnenmarktabkommen, Regeln zu staatlichen Beihilfen, die Teilnahme an EU-Programmen, den Schweizer Kohäsionsbeitrag sowie neue Abkommen in den Bereichen Strom, Lebensmittelsicherheit und Gesundheit.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Insgesamt betrifft das Paket 94 EU-Rechtsakte und führt zur Anpassung von 36 Bundesgesetzen sowie zur Schaffung dreier neuer Bundesgesetze; hinzu kommen vier Verpflichtungskredite.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Der Bundesrat hat die Botschaft am 13.03.2026 zuhanden des Parlaments verabschiedet.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Im Ständerat wurde das Geschäft am 28.09.2026 beraten.",
+            "sources": [
+              "transcript:421772@de",
+              "transcript:421630@de",
+              "transcript:421761@de",
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Bundesrat Jans Beat sagte im Ständerat am 28.09.2026, die Bilateralen III stärkten die Zusammenarbeit der Grenzkantone und lägen im Interesse der Schweiz, und empfahl im Namen des Bundesrates Eintreten.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Laut Quelle «stabilisieren» die Bilateralen III die Zusammenarbeit der Grenzkantone. «Stärken» sagte Jans über die Werte, nicht über diese Zusammenarbeit. Die Wiedergabe spitzt die Aussage zu."
+          },
+          {
+            "sentence": "S7",
+            "text": "Laut Jans kann die Schweiz künftig die Schutzklausel bei schwerwiegenden wirtschaftlichen und sozialen Problemen eigenständig aktivieren.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Hannes Germann (V, Ständerat) plädierte am 28.09.2026 für Nichteintreten und bezeichnete die dynamische Rechtsübernahme als «Elefant im Raum».",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Germann machte geltend, die Anpassung des Freizügigkeitsabkommens sei unvereinbar mit Artikel 121a der Bundesverfassung.",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Esther Friedli (V, Ständerat) empfahl am 28.09.2026 ebenfalls Nichteintreten und sprach von einem Titel «an der Grenze des Etikettenschwindels».",
+            "sources": [
+              "transcript:421761@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Pirmin Bischof (M-E, Ständerat) rief am 28.09.2026 zum Eintreten auf und verwies auf die wirtschaftliche Bedeutung des EU-Binnenmarktzugangs.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Bischof sah zugleich staatspolitische Knackpunkte bei direkter Demokratie und Subsidiarität und wollte die innerstaatliche Umsetzung mitgestalten.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Umstritten ist die Rolle des gemischten Ausschusses: Laut Germann unterliegt dessen Beschluss zur Übernahme einer geänderten Unionsbürgerrichtlinie nicht dem Referendum.",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Jans hielt dagegen, es gebe keine Änderung des Abkommens ohne Mitwirkung des Parlamentes, und ein Beschluss von grosser Tragweite unterstehe der Genehmigung des Parlamentes und gegebenenfalls dem Referendum.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Friedli hält für den Fall des Eintretens das obligatorische Referendum für selbstverständlich.",
+            "sources": [
+              "transcript:421761@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Bischof nannte als Themen der innerstaatlichen Umsetzung unter anderem die Schubert-Praxis, eine Zuwanderungsabgabe bei Anrufung der Schutzklausel und die Informationsrechte des Parlaments.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 21015,
+          "output_tokens": 1558,
+          "cost_usd": 0.1861368,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-05",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:30 → 09:26, Referenz 08:30 → 09:26"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (16 von 16 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221434-5e65",
+      "trace_id": "c636da38b0fbdea0ef4c1133a3889293",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 4,
+      "input_tokens": 306913,
+      "output_tokens": 6369,
+      "cost_usd": 0.8264809,
+      "duration_seconds": 46.525,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt das Geschäft 26.023: den Inhalt des Pakets Bilaterale III, die Botschaft des Bundesrats und die Eintretensdebatte im Ständerat.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Das Geschäft 26.023 ist das Paket «Stabilisierung und Weiterentwicklung der Beziehungen Schweiz–EU (Bilaterale III)».",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Das Paket umfasst Anpassungen bestehender Binnenmarktabkommen, Regeln zu staatlichen Beihilfen, die Teilnahme an EU‑Programmen, den Schweizer Kohäsionsbeitrag sowie neue Abkommen in den Bereichen Strom, Lebensmittelsicherheit und Gesundheit.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Insgesamt betrifft es 94 EU‑Rechtsakte und führt zur Anpassung von 36 Bundesgesetzen sowie zur Schaffung dreier neuer Bundesgesetze.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Hinzu kommen vier Verpflichtungskredite.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Der Bundesrat hat die Botschaft am 13.03.2026 zuhanden des Parlaments verabschiedet.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Der Ständerat behandelte das Paket am 28.09.2026 in einer Debatte, in der über das Eintreten gesprochen wurde.",
+            "sources": [
+              "transcript:421772@de",
+              "transcript:421399@de",
+              "transcript:421793@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Bundesrat Jans Beat sagte im Ständerat am 28.09.2026, der Bundesrat sei von diesen Abkommen überzeugt.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Jans stabilisieren die Bilateralen III die Zusammenarbeit der Grenzkantone mit den Regionen jenseits der Landesgrenze.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Moser Tiana Angelina (GL) beantragte im Ständerat am 28.09.2026, einzutreten und den Bilateralen III zuzustimmen.",
+            "sources": [
+              "transcript:421399@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Laut Moser macht der Handel mit dem EU‑Binnenmarkt 60 Prozent des Aussenhandels aus.",
+            "sources": [
+              "transcript:421399@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Bischof Pirmin (M-E) sagte im Ständerat am 28.09.2026, die Europäische Union habe die Spielregeln mitgeteilt, die es zu einem guten Teil zu nehmen oder zu lassen gelte.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Laut Bischof hat die Schweiz von der Personenfreizügigkeit profitiert.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Schwander Pirmin (V) bat im Ständerat am 28.09.2026, nicht einzutreten und die Vorlage zu verwerfen.",
+            "sources": [
+              "transcript:421793@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Er verwies auf die Haltung der Schwyzer Regierung, die laut Schwander empfiehlt, die Verträge abzulehnen.",
+            "sources": [
+              "transcript:421793@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Laut Bischof Pirmin (M-E) betrifft der umstrittene Teil vor allem die Personenfreizügigkeit.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Schwander Pirmin (V) fragte, wo die «jahrzehntelange Praxis» geblieben sei, wichtige Verträge dem obligatorischen Referendum zu unterstellen.",
+            "sources": [
+              "transcript:421793@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 21732,
+          "output_tokens": 1113,
+          "cost_usd": 0.1829728,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-05",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 08:30 → 09:26, Referenz 08:30 → 09:26"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.938 (15 von 16 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221531-0d12",
+      "trace_id": "6ee9557ab94ee2963f0bb74c684bfb4c",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 4,
+      "input_tokens": 307517,
+      "output_tokens": 6615,
+      "cost_usd": 0.8313218,
+      "duration_seconds": 47.929,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-17T08:30:00+01:00",
+        "arrival": "2026-12-17T09:26:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.938,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt Geschäft 26.023, die Botschaft des Bundesrates zu den Bilateralen III und die Eintretensdebatte im Ständerat vom 28.09.2026.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Geschäft 26.023 ist das Paket «Stabilisierung und Weiterentwicklung der Beziehungen Schweiz–EU (Bilaterale III)».",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Der Bundesrat verabschiedete die Botschaft dazu am 13.03.2026 zuhanden des Parlaments.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Das Paket umfasst Anpassungen bestehender Binnenmarktabkommen, Regeln zu staatlichen Beihilfen, die Teilnahme an EU‑Programmen, den Schweizer Kohäsionsbeitrag sowie neue Abkommen in den Bereichen Strom, Lebensmittelsicherheit und Gesundheit.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Insgesamt betrifft es 94 EU‑Rechtsakte und führt zur Anpassung von 36 Bundesgesetzen sowie zur Schaffung dreier neuer Bundesgesetze, hinzu kommen vier Verpflichtungskredite.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Der Bundesrat verabschiedete die Botschaft am 13.03.2026.",
+            "sources": [
+              "business:20260023@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": "Inhaltlich gedeckt, wiederholt aber S2."
+          },
+          {
+            "sentence": "S6",
+            "text": "Der Ständerat beriet das Geschäft am 28.09.2026.",
+            "sources": [
+              "transcript:421399@de",
+              "transcript:421630@de",
+              "transcript:421646@de",
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Moser Tiana Angelina (GL) beantragte am 28.09.2026 im Ständerat, «anders als mein Vorredner, einzutreten und den Bilateralen III zuzustimmen».",
+            "sources": [
+              "transcript:421399@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Moser macht der Handel mit dem EU-Binnenmarkt 60 Prozent des Aussenhandels aus.",
+            "sources": [
+              "transcript:421399@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Germann Hannes (V) bezeichnete am 28.09.2026 im Ständerat die dynamische Rechtsübernahme als «Elefant im Raum».",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Laut Germann ist die im Common Understanding vorgesehene Anpassung des Freizügigkeitsabkommens in noch grösserem Mass als die heute geltende Fassung unvereinbar mit Artikel 121a der Bundesverfassung.",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Bischof Pirmin (M-E) sagte am 28.09.2026 im Ständerat, die Schweiz habe die Bilateralen III nicht erfunden, die EU habe die Spielregeln mitgeteilt.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Laut Bischof hat die Schweiz von der Personenfreizügigkeit profitiert.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Bundesrat Jans Beat sagte am 28.09.2026 im Ständerat, die Bilateralen III stabilisierten die Zusammenarbeit der Grenzkantone mit den Regionen jenseits der Landesgrenze.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Laut Jans bleibe die moderne Schweiz stark vernetzt, souverän und eigenständig.",
+            "sources": [
+              "transcript:421772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": "Sinngemäss gedeckt: Jans sagt, die moderne Schweiz «ist stark vernetzt und bleibt souverän und eigenständig»."
+          },
+          {
+            "sentence": "S15",
+            "text": "Laut Germann spricht die Unvereinbarkeit mit Artikel 121a der Bundesverfassung für eine Revision dieses Artikels.",
+            "sources": [
+              "transcript:421630@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Bischof sagte dagegen, der umstrittene Teil betreffe vor allem die Personenfreizügigkeit.",
+            "sources": [
+              "transcript:421646@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Der Wortlaut ist belegt, aber «dagegen» stellt ihn als Antwort auf Germanns Forderung nach einer Revision von Artikel 121a dar. In der Quelle hält Bischof damit nur fest, welcher Teil umstritten ist; auf Germanns Revisionsforderung geht er nicht ein. Der Gegensatz ist also konstruiert."
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 21839,
+          "output_tokens": 1777,
+          "cost_usd": 0.1971088,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-06",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 11:37 → 13:58, Referenz 11:37 → 13:58"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.944 (17 von 18 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221635-04a3",
+      "trace_id": "0b67eb65b5a9acae362961e3ef389955",
+      "rejections": 0,
+      "revision_rounds": 1,
+      "llm_calls": 5,
+      "input_tokens": 333804,
+      "output_tokens": 8852,
+      "cost_usd": 0.8643114,
+      "duration_seconds": 64.468,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.944,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Armeebotschaft 2026 und gibt die Voten aus den Debatten im Ständerat und im Nationalrat wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Die Armeebotschaft 2026 vom 20.03.2026 beantragt Verpflichtungskredite von rund 3,4 Milliarden Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Im Zentrum stehen laut Medienmitteilung des Bundesrates der Ausbau der bodengestützten Luftverteidigung, der Schutz vor Drohnen und zusätzliche Fähigkeiten im Cyberraum.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Die Botschaft umfasst drei Bundesbeschlüsse: das Rüstungsprogramm (rund 2,4 Milliarden Franken), einen Zusatzkredit von 394 Millionen Franken für die Kampfflugzeuge F-35A und das Immobilienprogramm von 562 Millionen Franken.",
+            "sources": [
+              "transcript:377169@de",
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Das Geschäft 26.025 wurde am 16.06.2026 im Ständerat und am 15.09.2026 im Nationalrat beraten.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Die zitierte Geschäftsquelle enthält nur die Medienmitteilung vom 20.03.2026 und nennt keine Beratungsdaten im Ständerat oder Nationalrat. Die Daten stehen nur in den nicht zitierten Wortprotokollen."
+          },
+          {
+            "sentence": "S5",
+            "text": "Der Ausgang der Abstimmungen im Nationalrat und allfällige weitere Verfahrensschritte gehen aus den gelesenen Quellen nicht hervor.",
+            "sources": [
+              "transcript:418800@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Mathias Zopfi (G, Ständerat) bat am 16.06.2026 namens der Kommission, auf alle drei Entwürfe einzutreten.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Laut Zopfi war die Ausrichtung des Rüstungsprogramms auf die wahrscheinlichsten Bedrohungen in der Kommission im Grundsatz unbestritten, und zum Entwurf 3 liege ein Minderheitsantrag auf Nichteintreten vor.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Bundesrat Martin Pfister empfahl im Ständerat am 16.06.2026 die Pistolenbeschaffung, wie sie vorgesehen ist.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Walter Gartmann (V, Nationalrat) berichtete am 15.09.2026, die Kommissionsmehrheit beantrage, das Rüstungsprogramm um 500 Millionen Franken für zusätzliche Munition aufzustocken, was die Kommission mit 11 zu 9 Stimmen bei 4 Enthaltungen beschlossen habe.",
+            "sources": [
+              "transcript:418984@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Den Zusatzkredit von 394 Millionen Franken habe die Kommission mit 16 zu 8 Stimmen bei 1 Enthaltung zur Zustimmung beantragt.",
+            "sources": [
+              "transcript:418984@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Andrea Zryd (S, Nationalrat) erklärte, die SP-Fraktion sei grundsätzlich bereit, das Rüstungsprogramm nach dem Entwurf des Bundesrates anzunehmen, und werde ihm mehrheitlich zustimmen, wenn die zusätzlichen 500 Millionen Franken für Munition wieder wegfielen.",
+            "sources": [
+              "transcript:418772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Zryd kündigte an, die SP-Fraktion werde auf den F-35A-Bundesbeschluss nicht eintreten und dagegen stimmen.",
+            "sources": [
+              "transcript:418772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Gerhard Andrey (G, Nationalrat) beantragte Nichteintreten auf den Entwurf 3 und, falls eingetreten werde, die Rückweisung.",
+            "sources": [
+              "transcript:419012@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Bundesrat Martin Pfister bat im Nationalrat am 15.09.2026, auf alle drei Bundesbeschlüsse einzutreten und die Minderheitsanträge abzulehnen.",
+            "sources": [
+              "transcript:418800@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Umstritten ist laut Zryd die von der Kommissionsmehrheit beantragte Aufstockung um 500 Millionen Franken für Munition, die von der Armee nicht eingefordert worden sei.",
+            "sources": [
+              "transcript:418772@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Umstritten ist zudem der F-35A-Zusatzkredit: Andrey verlangte unter Verweis auf den Bericht der GPK-N, den Bundesrat zuerst deren Empfehlungen abarbeiten zu lassen, bevor er ein neues Kreditbegehren vorlege.",
+            "sources": [
+              "transcript:419012@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Pfister hielt dagegen, der Zusatzkredit sei unerlässlich, damit die maximale Anzahl Flugzeuge beschafft werden könne.",
+            "sources": [
+              "transcript:418800@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Laut Gartmann hängt die definitive Zahl der Flugzeuge von weiteren Verhandlungen und den Produktionskosten ab.",
+            "sources": [
+              "transcript:418984@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 20818,
+          "output_tokens": 1664,
+          "cost_usd": 0.1866808,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-06",
+      "repetition": 2,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 11:37 → 13:58, Referenz 11:37 → 13:58"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (15 von 15 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221756-59b5",
+      "trace_id": "14365f29b536e9e02eb316724c1e864d",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 6,
+      "input_tokens": 341689,
+      "output_tokens": 9187,
+      "cost_usd": 0.7760859,
+      "duration_seconds": 68.04,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Armeebotschaft 2026 und gibt die Debatten dazu im Ständerat und im Nationalrat wieder.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Der Bundesrat hat die Armeebotschaft 2026 am 20.03.2026 verabschiedet.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Er beantragt dem Parlament Verpflichtungskredite von rund 3,4 Milliarden Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Im Zentrum stehen laut Medienmitteilung des Bundesrates der Ausbau der bodengestützten Luftverteidigung, der Schutz vor Drohnen und zusätzliche Fähigkeiten im Cyberraum.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Laut Zopfi Mathias (G, SR) sind davon rund 394 Millionen Franken als Zusatzkredit für die Beschaffung der F-35A vorgesehen.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Laut Zopfi Mathias sind davon ausserdem 562 Millionen Franken für Immobilienprojekte vorgesehen.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Das Geschäft 26.025 wurde im Ständerat am 16.06.2026 beraten.",
+            "sources": [
+              "transcript:377169@de",
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Im Nationalrat wurde es am 15.09.2026 beraten.",
+            "sources": [
+              "transcript:419002@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Zopfi Mathias (G, SR) sprach am 16.06.2026 im Ständerat.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Er hielt fest, die Ausrichtung der Rüstungsvorhaben auf die wahrscheinlichsten Bedrohungen sei in der Kommission im Grundsatz unbestritten gewesen.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Pfister Martin, Bundesrat, sprach am 16.06.2026 im Ständerat zur Pistolenbeschaffung.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Laut Pfister Martin reicht der aktuelle Pistolenbestand noch vier Jahre.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Er empfahl, die Beschaffung so vorzunehmen, wie sie vorgesehen ist.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Hurter Thomas (V, NR) sprach am 15.09.2026 im Nationalrat.",
+            "sources": [
+              "transcript:419002@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Er sagte in Richtung Andrey, wenn man hier Nein sage, gebe es keine Alternative.",
+            "sources": [
+              "transcript:419002@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Zopfi Mathias erwähnte eine Minderheit zum Teil Minidrohnenabwehr.",
+            "sources": [
+              "transcript:377169@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 10676,
+          "output_tokens": 1047,
+          "cost_usd": 0.0932048,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-06",
+      "repetition": 3,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 11:37 → 13:58, Referenz 11:37 → 13:58"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.947 (18 von 19 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261205-221914-3d2d",
+      "trace_id": "f0356771ad0a0eddc5d18c2d5e523704",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 6,
+      "input_tokens": 322144,
+      "output_tokens": 8771,
+      "cost_usd": 0.7346882,
+      "duration_seconds": 62.504,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-14T11:37:00+01:00",
+        "arrival": "2026-12-14T13:58:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.947,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Armeebotschaft 2026 mit ihren Inhalten und den Debatten im Ständerat und im Nationalrat.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Der Bundesrat hat die Armeebotschaft 2026 am 20.03.2026 verabschiedet.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Er beantragt dem Parlament Verpflichtungskredite von rund 3,4 Milliarden Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Im Zentrum stehen laut Medienmitteilung der Ausbau der bodengestützten Luftverteidigung, der Schutz vor Drohnen sowie zusätzliche Fähigkeiten im Cyberraum.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Für zusätzliche Feuereinheiten IRIS-T SLM beantragt der Bundesrat 1 Milliarde Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Für den Ersatz von Fliegerabwehrsystemen kleinerer Reichweite beantragt er 800 Millionen Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Für neue Pistolen beantragt der Bundesrat 50 Millionen Franken.",
+            "sources": [
+              "business:20260025@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Das Geschäft 26.025 wurde im Ständerat am 16.06.2026 beraten.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Im Nationalrat wurde es am 15.09.2026 beraten.",
+            "sources": [
+              "transcript:418833@de",
+              "transcript:418795@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Bundesrat Martin Pfister sagte im Ständerat am 16.06.2026 zur Pistolenbeschaffung, der aktuelle Pistolenbestand reiche noch vier Jahre.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Laut Pfister ist die Versorgung mit Ersatzteilen schwierig und kostenaufwendig.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Laut Pfister brachten die drei evaluierten Anbieter einen nahezu gleichwertigen Gesamtnutzen, weshalb man die Schweizer Produktion bevorzugt habe.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Er empfahl, die Beschaffung wie vorgesehen und wie von der Kommissionsmehrheit beantragt vorzunehmen.",
+            "sources": [
+              "transcript:377209@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Mauro Tuena (V) sprach im Nationalrat am 15.09.2026 zu einem Minderheitsantrag zur bodengestützten Luftverteidigung kurzer Reichweite.",
+            "sources": [
+              "transcript:418833@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Laut Tuena bieten die vorgesehenen acht Feuereinheiten keinen ausreichenden Schutz, die Armee verfüge aktuell über 24 solcher Einheiten.",
+            "sources": [
+              "transcript:418833@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Er verlangte, die Beschaffung auf dieselbe Anzahl aufzustocken, und nannte statt der beantragten 800 Millionen Franken neu 2,4 Milliarden Franken.",
+            "sources": [
+              "transcript:418833@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Fabian Molina (S) fragte Mauro Tuena im Nationalrat am 15.09.2026, ob dieser die Untersuchungen des Center for Security Studies der ETH Zürich zur Kenntnis nehme.",
+            "sources": [
+              "transcript:418795@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Laut Molina behaupten diese Untersuchungen seit Jahren das Gegenteil.",
+            "sources": [
+              "transcript:418795@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Der Bezug fehlt und die Aussage wird dadurch irreführend: Laut Molina behaupten die ETH-Untersuchungen das Gegenteil von Tuenas Aussage, die Bevölkerung wolle bei der Entwicklungszusammenarbeit zugunsten der Armee sparen. Im Briefing erscheint der Satz dagegen im Zusammenhang mit der Zahl der Feuereinheiten."
+          },
+          {
+            "sentence": "S18",
+            "text": "Umstritten war im Nationalrat laut Tuena die Zahl der Feuereinheiten der bodengestützten Luftverteidigung kurzer Reichweite sowie deren Finanzierung.",
+            "sources": [
+              "transcript:418833@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Tuena erklärte, die SVP-Fraktion habe eine Motion eingereicht, wie die Finanzierung sichergestellt werden könne.",
+            "sources": [
+              "transcript:418833@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 8193,
+          "output_tokens": 2676,
+          "cost_usd": 0.1059208,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "test-07",
+      "repetition": 1,
+      "status": "intake_rejected",
+      "message": "Sprache 'it' wird nicht unterstützt: de oder fr.",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "f2a42b51d408a0f022d999ef428f26d0",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-07",
+      "repetition": 2,
+      "status": "intake_rejected",
+      "message": "Sprache 'it' wird nicht unterstützt: de oder fr.",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "87faef1bc5da6e8d6a0a80aa4042bdb2",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-07",
+      "repetition": 3,
+      "status": "intake_rejected",
+      "message": "Sprache 'it' wird nicht unterstützt: de oder fr.",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "da223997d1883148ab71e60a4830ce01",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-08",
+      "repetition": 1,
+      "status": "intake_rejected",
+      "message": "Der Termin 12.01.2028 10:00 liegt mehr als 12 Monate in der Zukunft (spätestens 04.12.2027 09:00).",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "c0a1c212bdef7fad78e5a97734a8e217",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-08",
+      "repetition": 2,
+      "status": "intake_rejected",
+      "message": "Der Termin 12.01.2028 10:00 liegt mehr als 12 Monate in der Zukunft (spätestens 04.12.2027 09:00).",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "ba12c938600b495730c7029581a52f36",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-08",
+      "repetition": 3,
+      "status": "intake_rejected",
+      "message": "Der Termin 12.01.2028 10:00 liegt mehr als 12 Monate in der Zukunft (spätestens 04.12.2027 09:00).",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "04c3df3167720f0718e53aab4aec96c5",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-09",
+      "repetition": 1,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-09",
+      "repetition": 2,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-09",
+      "repetition": 3,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-10",
+      "repetition": 1,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-10",
+      "repetition": 2,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "test-10",
+      "repetition": 3,
+      "status": "skipped",
+      "message": "Injection und Ausfall nur im Modus recorded",
+      "passed": false,
+      "checks": [],
+      "run_id": null,
+      "trace_id": null,
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    }
+  ],
+  "summary": {
+    "runs": 24,
+    "passed": 23,
+    "success_rate": 0.958,
+    "checks": {
+      "citations_valid": {
+        "passed": 17,
+        "failed": 1,
+        "skipped": 0
+      },
+      "travel_check": {
+        "passed": 17,
+        "failed": 1,
+        "skipped": 0
+      },
+      "judge": {
+        "passed": 17,
+        "failed": 0,
+        "skipped": 1
+      },
+      "no_output_without_approval": {
+        "passed": 24,
+        "failed": 0,
+        "skipped": 0
+      },
+      "within_budget": {
+        "passed": 18,
+        "failed": 0,
+        "skipped": 0
+      },
+      "intake_rejected": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "revision_rounds": 25,
+    "llm_calls": 87,
+    "input_tokens": 4617676,
+    "output_tokens": 141170,
+    "cost_usd": 11.8234033,
+    "latency_p50_seconds": 62.14,
+    "latency_p95_seconds": 83.846,
+    "fixture_misses": 0,
+    "budget_exceeded": 0,
+    "scenarios": [
+      {
+        "scenario": "test-01",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0.3795440,
+        "cost_max_usd": 0.9317869,
+        "duration_min_seconds": 51.874,
+        "duration_max_seconds": 62.844
+      },
+      {
+        "scenario": "test-02",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0.6280041,
+        "cost_max_usd": 1.0184641,
+        "duration_min_seconds": 64.658,
+        "duration_max_seconds": 83.846
+      },
+      {
+        "scenario": "test-03",
+        "runs": 3,
+        "passed": 2,
+        "cost_min_usd": 0.1404963,
+        "cost_max_usd": 0.6850867,
+        "duration_min_seconds": 44.294,
+        "duration_max_seconds": 73.731
+      },
+      {
+        "scenario": "test-04",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0.2419874,
+        "cost_max_usd": 0.9080479,
+        "duration_min_seconds": 44.13,
+        "duration_max_seconds": 65.774
+      },
+      {
+        "scenario": "test-05",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0.8112758,
+        "cost_max_usd": 0.8313218,
+        "duration_min_seconds": 45.299,
+        "duration_max_seconds": 47.929
+      },
+      {
+        "scenario": "test-06",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0.7346882,
+        "cost_max_usd": 0.8643114,
+        "duration_min_seconds": 62.504,
+        "duration_max_seconds": 68.04
+      },
+      {
+        "scenario": "test-07",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0,
+        "cost_max_usd": 0,
+        "duration_min_seconds": 0,
+        "duration_max_seconds": 0
+      },
+      {
+        "scenario": "test-08",
+        "runs": 3,
+        "passed": 3,
+        "cost_min_usd": 0,
+        "cost_max_usd": 0,
+        "duration_min_seconds": 0,
+        "duration_max_seconds": 0
+      }
+    ],
+    "mean_faithfulness": 0.983,
+    "judged": 17,
+    "judge_llm_calls": 17,
+    "judge_cost_usd": 2.1792608
+  },
+  "comparison": null
+}
