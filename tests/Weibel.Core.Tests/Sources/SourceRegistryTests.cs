@@ -17,7 +17,7 @@ public class SourceRegistryTests
         SourceCollectingTool.Collect("search_debates", Json("""
             { "hits": [
                 { "source_key": "transcript:1", "language": "de", "source_type": "transcript", "title": "23.055", "speaker_name": "Roth David",
-                  "parl_group": "S", "council": "NR", "date": "2024-02-26", "business_numbers": ["23.055"], "text": "Abschnitt A", "url": "https://x/1" },
+                  "speaker_function": "BR-M", "parl_group": "S", "council": "NR", "date": "2024-02-26", "business_numbers": ["23.055"], "text": "Abschnitt A", "url": "https://x/1" },
                 { "source_key": "transcript:1", "language": "de", "text": "Abschnitt B" },
                 { "source_key": "transcript:2", "language": "fr", "text": "  " } ],
               "coverage": { "first": "2019-12-02", "last": "2026-10-02", "partial": false }, "out_of_range": false }
@@ -26,6 +26,7 @@ public class SourceRegistryTests
         var source = Assert.Single(registry.All);
         Assert.Equal(new SourceId("transcript:1", "de"), source.Id);
         Assert.Equal(("Roth David", "S", "NR", new DateOnly(2024, 2, 26)), (source.SpeakerName, source.ParlGroup, source.Council, source.Date));
+        Assert.Equal("BR-M", source.SpeakerFunction);
         Assert.Equal(["23.055"], source.BusinessNumbers);
         Assert.Equal(["Abschnitt A", "Abschnitt B"], source.Texts);
         Assert.Equal(new Coverage(new DateOnly(2019, 12, 2), new DateOnly(2026, 10, 2), false), registry.Coverage);

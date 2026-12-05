@@ -76,7 +76,8 @@ public sealed class SourceCollectingTool(AIFunction inner, SourceRegistry regist
                 ? [.. numbers.EnumerateArray().Select(number => number.GetString()).OfType<string>()]
                 : String(item, "business_number") is { } single ? [single] : [],
             String(item, "url"),
-            [text]));
+            [text],
+            String(item, "speaker_function")));
     }
 
     /// <summary>The structured content of an MCP result as WeibelMcpTool returns it (the serialized CallToolResult).</summary>

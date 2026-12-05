@@ -36,6 +36,25 @@ public static partial class DataBlocks
             sources.TryGet(id, out var source) ? Describe(source, maxCharacters) : $"## {id.Value}\n(Text nicht verfügbar)")));
     }
 
+    /// <summary>
+    /// The function of a speaker in plain words: Parlament-RAG gives a code with the gender as suffix («BR-M» is a
+    /// male member of the Federal Council, not the party «M»). Members («Mit-…») get none; unknown codes stay as given.
+    /// </summary>
+    public static string? Function(string? code) => code switch
+    {
+        null or "" => null,
+        _ when code.StartsWith("Mit-", StringComparison.Ordinal) => null,
+        "BR-M" => "Bundesrat",
+        "BR-F" => "Bundesrätin",
+        "BPR-M" => "Bundespräsident",
+        "BPR-F" => "Bundespräsidentin",
+        "VPBR-M" => "Vizepräsident des Bundesrates",
+        "VPBR-F" => "Vizepräsidentin des Bundesrates",
+        "1VP-M" => "erster Vizepräsident des Rates",
+        "1VP-F" => "erste Vizepräsidentin des Rates",
+        _ => $"Funktion {code}",
+    };
+
     /// <summary>Id, facts (type, speaker, council, date, business, title) and text, at most <paramref name="maxCharacters"/>.</summary>
     public static string Describe(RetrievedSource source, int maxCharacters = MaxSourceCharacters)
     {
@@ -43,7 +62,8 @@ public static partial class DataBlocks
         var facts = new List<string> { $"Typ: {source.SourceType}" };
         if (source.SpeakerName is not null)
         {
-            facts.Add($"Redner/in: {source.SpeakerName}{(source.ParlGroup is null ? "" : $" ({source.ParlGroup})")}");
+            facts.Add($"Redner/in: {source.SpeakerName}{(source.ParlGroup is null ? "" : $" ({source.ParlGroup})")}"
+                + (Function(source.SpeakerFunction) is { } function ? $", {function}" : ""));
         }
 
         if (source.Council is not null)

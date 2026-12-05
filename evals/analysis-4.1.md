@@ -1,6 +1,6 @@
 # Auswertung Task 4.1: Vergleich der Varianten auf `dev`
 
-Suite `full` (20 Szenarien aus `dev.jsonl`), Modus `recorded`, 3 Wiederholungen, Backend `claude-code` (Claude-Abo), 04.12.2026. Rollen und Single-Agent mit Sonnet 5.5, Judge mit Opus 5.5. Zahlen aus [`results/report-full-recorded.md`](results/report-full-recorded.md); dort auch die Tabellen pro Szenario und pro Merkmal.
+Suite `full` (20 Szenarien aus `dev.jsonl`), Modus `recorded`, 3 Wiederholungen, Backend `claude-code` (Claude-Abo), 04.12.2026. Rollen und Single-Agent mit Sonnet 5.5, Judge mit Opus 5.5. Zahlen aus [`results/report-full-recorded-4.1.md`](results/report-full-recorded-4.1.md); dort auch die Tabellen pro Szenario und pro Merkmal.
 
 | Variante | Ergebnisse |
 |---|---|

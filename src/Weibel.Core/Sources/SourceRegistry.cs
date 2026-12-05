@@ -46,7 +46,8 @@ public sealed record RetrievedSource(
     DateOnly? Date,
     IReadOnlyList<string> BusinessNumbers,
     string? Url,
-    IReadOnlyList<string> Texts);
+    IReadOnlyList<string> Texts,
+    string? SpeakerFunction = null);
 
 /// <summary>The sources of a run and their coverage, for a checkpoint (AK-6.3).</summary>
 public sealed record SourceSnapshot(IReadOnlyList<RetrievedSource> Sources, Coverage? Coverage);
