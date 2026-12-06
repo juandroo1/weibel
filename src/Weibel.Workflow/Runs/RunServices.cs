@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Microsoft.Extensions.AI;
 
 using Weibel.Core.Budget;
@@ -48,4 +50,50 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
     /// is written; the output after approval stays as it is.
     /// </summary>
     public Action<RunState>? OnApprovalRequested { get; init; }
+
+    /// <summary>Where this process works on the run: origin of a new run, and where its decisions are made (spec 002, AK-6.2).</summary>
+    public RunSurface Surface { get; init; } = RunSurface.Cli;
+
+    /// <summary>
+    /// For a surface that shows the progress (spec 002, AK-2.1, AK-2.2): every step and every booked LLM call. An
+    /// exception of the observer never stops the run.
+    /// </summary>
+    public Action<RunProgress>? OnProgress
+    {
+        get => onProgress;
+        init
+        {
+            onProgress = value;
+            if (value is not null)
+            {
+                Budget.OnRecorded = usage => Notify(new RunProgress(RunStep.LlmCall, StepState.Completed, 0, 0, usage, Clock.GetUtcNow()));
+            }
+        }
+    }
+
+    private readonly Action<RunProgress>? onProgress;
+
+    /// <summary>Reports a step to <see cref="OnProgress"/>, with the usage so far.</summary>
+    public void Report(RunStep step, StepState state, int version = 0, int round = 0)
+    {
+        if (onProgress is not null)
+        {
+            Notify(new RunProgress(step, state, version, round, Budget.Usage, Clock.GetUtcNow()));
+        }
+    }
+
+    private void Notify(RunProgress progress)
+    {
+        try
+        {
+            onProgress?.Invoke(progress);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Activity.Current?.AddEvent(new ActivityEvent("progress_observer_failed", tags: new ActivityTagsCollection
+            {
+                ["exception.type"] = exception.GetType().FullName,
+            }));
+        }
+    }
 }

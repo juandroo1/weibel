@@ -29,6 +29,9 @@ public sealed class RunBudget(BudgetOptions limits)
 
     public BudgetOptions Limits { get; } = limits ?? throw new ArgumentNullException(nameof(limits));
 
+    /// <summary>Called after every booked call with the usage so far (progress of a run); outside the lock.</summary>
+    public Action<BudgetUsage>? OnRecorded { get; set; }
+
     public BudgetUsage Usage
     {
         get
@@ -108,6 +111,12 @@ public sealed class RunBudget(BudgetOptions limits)
 
     /// <summary>Books the usage of a finished call of <paramref name="agent"/> (null: outside an agent).</summary>
     public void Record(long input, long output, decimal callCost, bool costEstimated, string? agent, TimeSpan duration)
+    {
+        Book(input, output, callCost, costEstimated, agent, duration);
+        OnRecorded?.Invoke(Usage);
+    }
+
+    private void Book(long input, long output, decimal callCost, bool costEstimated, string? agent, TimeSpan duration)
     {
         lock (gate)
         {

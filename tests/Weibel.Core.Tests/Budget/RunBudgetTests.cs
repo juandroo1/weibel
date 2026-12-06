@@ -20,6 +20,21 @@ public class RunBudgetTests
     }
 
     [Fact]
+    public void Every_booked_call_is_reported_with_the_usage_so_far()
+    {
+        var budget = new RunBudget(new BudgetOptions());
+        var reported = new List<BudgetUsage>();
+        budget.OnRecorded = reported.Add;
+
+        budget.BeginCall();
+        budget.Record(100, 10, 0.01m, false, "research", TimeSpan.FromSeconds(2));
+        budget.BeginCall();
+        budget.Record(50, 5, 0.02m, true, "author", TimeSpan.FromSeconds(3));
+
+        Assert.Equal([new BudgetUsage(1, 100, 10, 0.01m, false), new BudgetUsage(2, 150, 15, 0.03m, true)], reported);
+    }
+
+    [Fact]
     public void Restore_is_only_for_a_fresh_budget()
     {
         var budget = new RunBudget(new BudgetOptions());

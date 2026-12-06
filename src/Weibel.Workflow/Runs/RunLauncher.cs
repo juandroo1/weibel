@@ -18,15 +18,20 @@ public sealed record ServerOutage(McpServerDefinition Server, string Reason);
 /// </summary>
 /// <param name="mcpHttp">HTTP client per MCP server; null or a null result uses the default (tests pass the mocks).</param>
 /// <param name="backends">LLM backends per role; null uses the configured backend (tests pass fake models).</param>
+/// <param name="surface">Where this process works on runs: origin of new runs and of decisions (spec 002, AK-6.2).</param>
 public sealed class RunLauncher(
     WeibelConfiguration configuration,
     TimeProvider clock,
     AgentBackends? backends = null,
-    Func<McpServerDefinition, HttpClient?>? mcpHttp = null)
+    Func<McpServerDefinition, HttpClient?>? mcpHttp = null,
+    RunSurface surface = RunSurface.Cli)
 {
     public WeibelConfiguration Configuration { get; } = configuration ?? throw new ArgumentNullException(nameof(configuration));
 
     public RunStore Store { get; } = new(configuration.Data.DataDirectory);
+
+    /// <summary>The surface as written in run.json, run-report.json and the spans: <c>cli</c>, <c>web</c> or <c>eval</c>.</summary>
+    public string Surface => surface.ToString().ToLowerInvariant();
 
     /// <summary>Checks a request with the clock of the launcher (AK-1.2), before any connection or LLM call.</summary>
     public IntakeResult Validate(BriefingInput input) => new Intake.Intake(clock, Configuration.Workflow).Validate(input);
@@ -43,6 +48,7 @@ public sealed class RunLauncher(
         var previous = Activity.Current;
         var activity = WeibelTelemetry.Source.StartActivity(activityName);
         activity?.SetTag("weibel.run_id", runId.Value);
+        activity?.SetTag("weibel.surface", Surface);
         try
         {
             var settings = Configuration.McpSettings;
@@ -75,12 +81,15 @@ public sealed class RunLauncher(
 
     /// <summary>Continues a run that waits for approval (AK-6.3); needs no MCP server.</summary>
     /// <param name="activityName">Name of the root span, e.g. <c>weibel.resume</c>.</param>
-    public async Task<RunResult> ResumeAsync(RunId runId, IApprovalPrompt prompt, string activityName, CancellationToken cancellationToken)
+    /// <param name="onProgress">Progress of the continued run (spec 002, AK-3.5); null for none.</param>
+    public async Task<RunResult> ResumeAsync(
+        RunId runId, IApprovalPrompt prompt, string activityName, CancellationToken cancellationToken, Action<RunProgress>? onProgress = null)
     {
         ArgumentNullException.ThrowIfNull(runId);
         using var activity = WeibelTelemetry.Source.StartActivity(activityName);
         activity?.SetTag("weibel.run_id", runId.Value);
-        var services = Services(null, null, null, null);
+        activity?.SetTag("weibel.surface", Surface);
+        var services = Services(null, null, null, null, onProgress);
         var result = await Runner().ResumeAsync(runId, services, prompt, activity?.TraceId.ToString(), cancellationToken);
         SetStatus(activity, result);
         return result;
@@ -88,7 +97,7 @@ public sealed class RunLauncher(
 
     internal BriefingRunner Runner() => new(Store, clock);
 
-    internal RunServices Services(McpToolSource? parlament, McpToolSource? perron, string? parlamentError, string? perronError) =>
+    internal RunServices Services(McpToolSource? parlament, McpToolSource? perron, string? parlamentError, string? perronError, Action<RunProgress>? onProgress) =>
         new(Configuration, new RunBudget(Configuration.Budget), backends)
         {
             ParlamentTools = parlament?.Select(McpSettings.ParlamentTools),
@@ -96,12 +105,15 @@ public sealed class RunLauncher(
             ParlamentError = parlamentError,
             PerronError = perronError,
             Clock = clock,
+            Surface = surface,
+            OnProgress = onProgress,
         };
 
     internal static void SetStatus(Activity? activity, RunResult result)
     {
         activity?.SetTag("weibel.run.status", result.Status.ToString());
-        activity?.SetStatus(result.Status is RunStatus.Failed or RunStatus.BudgetExceeded ? ActivityStatusCode.Error : ActivityStatusCode.Ok, result.Message);
+        activity?.SetStatus(
+            result.Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled ? ActivityStatusCode.Error : ActivityStatusCode.Ok, result.Message);
     }
 
     /// <summary>The server's tools, or the reason it could not be connected.</summary>
@@ -154,8 +166,9 @@ public sealed class PreparedRun : IAsyncDisposable
     public bool CanRun => parlament is not null || perron is not null;
 
     /// <summary>Runs the workflow to its output, an error or the approval, where the prompt decides.</summary>
+    /// <param name="onProgress">Progress of the run (spec 002, AK-2.1, AK-2.2); null for none.</param>
     /// <exception cref="InvalidOperationException">Without both servers, or when the run was already started.</exception>
-    public async Task<RunResult> RunAsync(IApprovalPrompt prompt, CancellationToken cancellationToken)
+    public async Task<RunResult> RunAsync(IApprovalPrompt prompt, CancellationToken cancellationToken, Action<RunProgress>? onProgress = null)
     {
         if (!CanRun)
         {
@@ -172,7 +185,7 @@ public sealed class PreparedRun : IAsyncDisposable
         Activity.Current = activity ?? previous;
         try
         {
-            var services = launcher.Services(parlament, perron, Error(launcher.Configuration.McpSettings.Parlament), Error(launcher.Configuration.McpSettings.Perron));
+            var services = launcher.Services(parlament, perron, Error(launcher.Configuration.McpSettings.Parlament), Error(launcher.Configuration.McpSettings.Perron), onProgress);
             var result = await launcher.Runner().StartAsync(RunId, Request, services, prompt, activity?.TraceId.ToString(), cancellationToken);
             RunLauncher.SetStatus(activity, result);
             return result;

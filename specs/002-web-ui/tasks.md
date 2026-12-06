@@ -5,7 +5,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 ## Phase 0 – Grundlagen
 
 - [x] 0.1 `RunLauncher` in Weibel.Workflow: Zusammensetzung von `brief` und `resume` aus `Weibel.Cli/RunCommands.cs` herauslösen (Konfiguration, Intake, `run-id`, MCP-Verbindung mit den Folgen von AK-8.3 aus Spec 001, `RunServices`, Budget, Wurzel-Span). Das CLI nutzt ihn; Verhalten und alle bestehenden Tests unverändert. Zuordnung der Intake-Fehler zu Feldern (plan.md, Abschnitt 3.1 und 4)
-- [ ] 0.2 Erweiterungen im Workflow (plan.md, Abschnitt 3.2 bis 3.6): Fortschrittsmeldungen `OnProgress`, `approval.json` beim Warten, Status «abgebrochen» mit Abbruch über das Token, Sperre pro Lauf (`run.lock`) in CLI und Runner, `origin` und `approvals[].via` in `run.json` und `run-report.json`. `weibel runs` zeigt «abgebrochen». Neue Spans erscheinen im Aspire Dashboard (AK-2.4, AK-3.6, AK-6.2)
+- [x] 0.2 Erweiterungen im Workflow (plan.md, Abschnitt 3.2 bis 3.6): Fortschrittsmeldungen `OnProgress`, `approval.json` beim Warten, Status «abgebrochen» mit Abbruch über das Token, Sperre pro Lauf (`run.lock`) in CLI und Runner, `origin` und `approvals[].via` in `run.json` und `run-report.json`. `weibel runs` zeigt «abgebrochen». Neue Spans erscheinen im Aspire Dashboard (AK-2.4, AK-3.6, AK-6.2)
 - [ ] 0.3 Projekt `src/Weibel.Web` (Blazor Web App, Interactive Server) und `tests/Weibel.Web.Tests`: Layout mit Navigation, Tailwind CSS v4 über die Standalone-CLI mit MSBuild-Target, Version und Prüfsumme fixiert (plan.md, Abschnitt 2), Konfiguration mit Validierung (`WEIBEL_WEB_URLS`, `WEIBEL_WEB_MAX_ACTIVE_RUNS`, `WEIBEL_TRACE_UI_URL`), Loopback-Schutz, Antiforgery, CSP, `/health`, OpenTelemetry. Dockerfile-Ziel `web`, Service `weibel-web` (Profil `web`), `.env.example`, CI (Build, Smoke-Test `/health` gegen die Mocks). `CLAUDE.md` (Projektstruktur, Docker, Befehle) und README-Abschnitt «Entwicklung» nachführen (AK-5.1, AK-5.2, AK-5.4, AK-5.5)
 
 ## Phase 1 – Funktionen
@@ -22,4 +22,4 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 3 – Portfolio
 
-- [ ] 3.1 README: Abschnitt Web-UI mit Screenshots (Formular, Fortschritt, Freigabe mit markiertem Mangel), Start lokal und im Container, Hinweis auf Spec 002; kurzes GIF eines Laufs im Browser mit Ablehnung und Freigabe
+- [ ] 3.1 Smoke-Eval `evals --suite smoke --mode recorded` als Gesamtprüfung der Änderungen von Spec 002 am Workflow (Kosten vorher mit `--dry-run` schätzen und bestätigen lassen, Ergebnis im PR). README: Abschnitt Web-UI mit Screenshots (Formular, Fortschritt, Freigabe mit markiertem Mangel), Start lokal und im Container, Hinweis auf Spec 002; kurzes GIF eines Laufs im Browser mit Ablehnung und Freigabe

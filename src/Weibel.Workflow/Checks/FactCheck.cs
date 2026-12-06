@@ -19,7 +19,8 @@ namespace Weibel.Workflow.Checks;
 /// </summary>
 /// <param name="author">Writes and revises: the author, or the single agent in <c>single-agent</c>.</param>
 /// <param name="reviewer">Only in the variant <c>workflow</c>.</param>
-public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, SourceRegistry sources)
+/// <param name="progress">Told when a stage starts or ends, with the revision round (spec 002, AK-2.1).</param>
+public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, SourceRegistry sources, Action<FactCheckStage, int>? progress = null)
 {
     /// <summary>Revision rounds per version (AK-5.3); the count starts again after a rejection.</summary>
     public const int MaxRevisionRounds = 2;
@@ -44,7 +45,8 @@ public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, S
         activity?.SetTag("weibel.factcheck.after_rejection", start is not null);
 
         var rounds = new List<FactCheckRound>();
-        var briefing = draft ?? await author.WriteAsync(request, research, start, cancellationToken);
+        progress?.Invoke(FactCheckStage.Started, 0);
+        var briefing = draft ?? await WriteAsync(request, research, start, 0, cancellationToken);
         Review? review;
         for (var round = 0; ; round++)
         {
@@ -58,7 +60,9 @@ public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, S
 
                 if (briefing.Issues.Count == 0 && reviewer is not null && briefing.Sentences.Any())
                 {
+                    progress?.Invoke(FactCheckStage.ReviewerStarted, round);
                     review = await reviewer.ReviewAsync(request, briefing, cancellationToken);
+                    progress?.Invoke(FactCheckStage.ReviewerCompleted, round);
                 }
 
                 var (references, valid) = References(briefing);
@@ -74,9 +78,10 @@ public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, S
                 break;
             }
 
-            briefing = await author.WriteAsync(request, research, new AuthorRevision(briefing, issues, start?.Comment), cancellationToken);
+            briefing = await WriteAsync(request, research, new AuthorRevision(briefing, issues, start?.Comment), round + 1, cancellationToken);
         }
 
+        progress?.Invoke(FactCheckStage.CleanupStarted, rounds.Count - 1);
         using var cleanup = WeibelTelemetry.Source.StartActivity("factcheck.cleanup");
         var result = Cleanup(briefing, review, research, travel, rounds, reviewer is not null);
         cleanup?.SetTag("weibel.factcheck.removed_sentences", result.Note.RemovedSentences.Count);
@@ -85,7 +90,17 @@ public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, S
         activity?.SetTag("weibel.factcheck.revision_rounds", result.Note.RevisionRounds);
         activity?.SetTag("weibel.factcheck.citation_validity_before", result.CitationValidityBeforeCleanup);
         activity?.SetTag("weibel.factcheck.passed", result.Note.Passed);
+        progress?.Invoke(FactCheckStage.CleanupCompleted, rounds.Count - 1);
+        progress?.Invoke(FactCheckStage.Completed, rounds.Count - 1);
         return result;
+    }
+
+    private async Task<Briefing> WriteAsync(BriefingRequest request, ResearchFindings research, AuthorRevision? revision, int round, CancellationToken cancellationToken)
+    {
+        progress?.Invoke(FactCheckStage.AuthorStarted, round);
+        var briefing = await author.WriteAsync(request, research, revision, cancellationToken);
+        progress?.Invoke(FactCheckStage.AuthorCompleted, round);
+        return briefing;
     }
 
     /// <summary>
@@ -165,4 +180,17 @@ public sealed class FactCheck(IBriefingWriter author, ReviewerAgent? reviewer, S
 
         return (references, valid);
     }
+}
+
+/// <summary>Stages of a fact check, for the progress of a run (spec 002, AK-2.1).</summary>
+public enum FactCheckStage
+{
+    Started,
+    AuthorStarted,
+    AuthorCompleted,
+    ReviewerStarted,
+    ReviewerCompleted,
+    CleanupStarted,
+    CleanupCompleted,
+    Completed,
 }

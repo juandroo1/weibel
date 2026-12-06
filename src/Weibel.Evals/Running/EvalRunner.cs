@@ -115,6 +115,7 @@ public sealed class EvalRunner(WeibelConfiguration configuration, EvalSettings s
                 PerronError = perronError,
                 Variant = options.Variant,
                 OnApprovalRequested = current => state = current,
+                Surface = RunSurface.Eval,
             };
             var runId = RunId.New(TimeProvider.System);
             var result = await new BriefingRunner(Store, TimeProvider.System).StartAsync(runId, request, run, prompt, traceId, cancellationToken);

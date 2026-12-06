@@ -169,6 +169,9 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
             case RunStatus.BudgetExceeded:
                 await error.WriteLineAsync($"Lauf {id} abgebrochen: {result.Message} Der Checkpoint bleibt zur Analyse erhalten.");
                 break;
+            case RunStatus.Cancelled:
+                await error.WriteLineAsync($"Lauf {id} abgebrochen. Der Checkpoint bleibt zur Analyse erhalten.");
+                break;
             default:
                 await error.WriteLineAsync($"Lauf {id}: Fehler: {result.Message}");
                 break;

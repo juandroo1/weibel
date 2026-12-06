@@ -31,11 +31,17 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         ArgumentNullException.ThrowIfNull(runId);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(services);
+        using var runLock = store.TryLock(runId);
+        if (runLock is null)
+        {
+            return Busy(runId);
+        }
+
         var active = clock.GetTimestamp();
         var now = clock.GetUtcNow();
         var record = new RunRecord(
             runId.Value, RunStatus.Running, request.Subject, request.Appointment, request.Language.ToString().ToLowerInvariant(), now, now,
-            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null, Variant: services.Variant);
+            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null, Variant: services.Variant, Origin: services.Surface);
         await store.SaveAsync(record, CancellationToken.None);
 
         var (manager, checkpoints) = store.Checkpoints(runId);
@@ -47,7 +53,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception), active);
+            return await EndAsync(record, services, Failure(exception, cancellationToken), active);
         }
 
         await using (run)
@@ -71,11 +77,22 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
             return new RunResult(runId, RunStatus.Failed, $"Lauf {runId} nicht gefunden.");
         }
 
+        // AK-3.6 of spec 002: a run is never continued from two places at once.
+        using var runLock = store.TryLock(runId);
+        if (runLock is null)
+        {
+            return Busy(runId);
+        }
+
+        record = await store.LoadAsync(runId, cancellationToken) ?? record;
         if (record.Status != RunStatus.AwaitingApproval)
         {
-            var reason = record.Status == RunStatus.BudgetExceeded
-                ? "wurde wegen des Budgets abgebrochen; ein Fortsetzen ist nicht vorgesehen"
-                : $"wartet nicht auf Freigabe (Status: {RunStatusText.German(record.Status)})";
+            var reason = record.Status switch
+            {
+                RunStatus.BudgetExceeded => "wurde wegen des Budgets abgebrochen; ein Fortsetzen ist nicht vorgesehen",
+                RunStatus.Cancelled => "wurde abgebrochen; ein Fortsetzen ist nicht vorgesehen",
+                _ => $"wartet nicht auf Freigabe (Status: {RunStatusText.German(record.Status)})",
+            };
             return new RunResult(runId, RunStatus.Failed, $"Lauf {runId} {reason}.");
         }
 
@@ -95,7 +112,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception), active);
+            return await EndAsync(record, services, Failure(exception, cancellationToken), active);
         }
 
         await using (run)
@@ -139,9 +156,15 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
                 failure ??= exception;
             }
 
-            if (failure is not null || (cancellationToken.IsCancellationRequested && outcome is null && pending is null))
+            if (cancellationToken.IsCancellationRequested && outcome is null && (pending is null || failure is not null))
             {
-                return await EndAsync(record, services, Failure(failure ?? new OperationCanceledException(cancellationToken)), active);
+                // Spec 002, AK-2.4: cancelled by the surface (or Ctrl+C during the run); the checkpoint stays.
+                return await EndAsync(record, services, (RunStatus.Cancelled, Cancelled), active);
+            }
+
+            if (failure is not null)
+            {
+                return await EndAsync(record, services, Failure(failure, cancellationToken), active);
             }
 
             if (outcome is not null)
@@ -163,6 +186,10 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
                 ActiveSeconds = record.ActiveSeconds + clock.GetElapsedTime(active).TotalSeconds,
             };
             await store.SaveAsync(record, CancellationToken.None);
+            await store.SaveApprovalAsync(
+                Id(record),
+                new ApprovalView(request.Markdown, request.Passed, request.Rejections, request.MaxRejections, request.OpenReviewIssues ?? [], request.RemovedSentences, clock.GetUtcNow()),
+                CancellationToken.None);
 
             var choice = await prompt.AskAsync(record.RunId, request, cancellationToken);
             if (choice.Decision is null)
@@ -170,6 +197,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
                 return new RunResult(Id(record), RunStatus.AwaitingApproval, null);
             }
 
+            store.DeleteApproval(Id(record));
             record = record with { Status = RunStatus.Running, UpdatedAt = clock.GetUtcNow() };
             await store.SaveAsync(record, CancellationToken.None);
             active = clock.GetTimestamp();
@@ -184,6 +212,11 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
     /// <summary>Message of a run without research that was rejected: the author has nothing to revise (AK-8.3).</summary>
     public const string WithoutResearchRejected = "Ohne Recherche gibt es nichts zu überarbeiten.";
 
+    /// <summary>Message of a cancelled run (spec 002, AK-2.4).</summary>
+    public const string Cancelled = "Abgebrochen.";
+
+    private static RunResult Busy(RunId runId) => new(runId, RunStatus.Failed, $"Lauf {runId} wird gerade an anderer Stelle ausgeführt.");
+
     private async Task<RunResult> FinishAsync(RunRecord record, RunServices services, RunOutcome outcome, long active)
     {
         if (outcome.Status != RunStatus.Approved)
@@ -193,14 +226,17 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
 
         var final = Final(record, services, (RunStatus.Approved, null), active);
+        services.Report(RunStep.Output, StepState.Started, outcome.Rejections);
         try
         {
             var outputs = await RunOutput.WriteAsync(store.RunDirectory(Id(record)), final, outcome, services.Configuration, CancellationToken.None);
             await store.SaveAsync(final, CancellationToken.None);
+            services.Report(RunStep.Output, StepState.Completed, outcome.Rejections);
             return new RunResult(Id(record), RunStatus.Approved, null, outputs);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            services.Report(RunStep.Output, StepState.Failed, outcome.Rejections);
             return await EndAsync(record, services, (RunStatus.Failed, $"Ausgabe nicht geschrieben: {exception.Message}"), active);
         }
     }
@@ -223,7 +259,8 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
     private static RunId Id(RunRecord record) => RunId.TryParse(record.RunId, out var id) ? id : throw new InvalidOperationException(record.RunId);
 
     /// <summary>The budget ends a run with its own status (AK-8.2); anything else is an error.</summary>
-    private static (RunStatus, string) Failure(Exception exception)
+    /// <param name="cancellationToken">Only a cancellation of this token is «abgebrochen»; any other cancellation (e.g. an HTTP timeout) is an error.</param>
+    private static (RunStatus, string) Failure(Exception exception, CancellationToken cancellationToken)
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
@@ -232,13 +269,15 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
                 return (RunStatus.BudgetExceeded, budget.Message);
             }
 
-            if (current is AggregateException aggregate && aggregate.InnerExceptions.Select(inner => Failure(inner)).FirstOrDefault(found => found.Item1 == RunStatus.BudgetExceeded) is { Item2: not null } found)
+            if (current is AggregateException aggregate && aggregate.InnerExceptions.Select(inner => Failure(inner, cancellationToken)).FirstOrDefault(found => found.Item1 == RunStatus.BudgetExceeded) is { Item2: not null } found)
             {
                 return found;
             }
         }
 
-        return exception is OperationCanceledException ? (RunStatus.Failed, "Abgebrochen.") : (RunStatus.Failed, exception.Message);
+        return exception is OperationCanceledException && cancellationToken.IsCancellationRequested
+            ? (RunStatus.Cancelled, Cancelled)
+            : (RunStatus.Failed, exception.Message);
     }
 }
 
@@ -252,6 +291,7 @@ public static class RunStatusText
         RunStatus.Approved => "freigegeben",
         RunStatus.Rejected => "abgelehnt",
         RunStatus.BudgetExceeded => "abgebrochen (Budget)",
+        RunStatus.Cancelled => "abgebrochen",
         _ => "Fehler",
     };
 }
