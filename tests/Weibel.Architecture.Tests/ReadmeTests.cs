@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Weibel.Architecture.Tests;
 
-/// <summary>README as the portfolio page of Task 5.1: required sections, diagrams and working links.</summary>
+/// <summary>README as the portfolio page of Tasks 5.1 and 5.2: required sections, diagrams, demo and working links.</summary>
 public partial class ReadmeTests
 {
     private static readonly string[] Documents = ["README.md", "docs/beispiel-briefing.md"];
@@ -74,6 +74,24 @@ public partial class ReadmeTests
         Assert.Contains("https://github.com/juandroo1/Parlament-RAG", text, StringComparison.Ordinal);
         Assert.Contains("https://github.com/juandroo1/perron", text, StringComparison.Ordinal);
         Assert.Contains("](specs/001-weibel/spec.md)", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Readme_shows_the_demo_of_task_5_2()
+    {
+        const string Gif = "docs/images/weibel-demo.gif";
+        var text = Repository.ReadText("README.md");
+
+        Assert.Contains($"]({Gif})", text, StringComparison.Ordinal);
+        Assert.Contains("](docs/demo.tape)", text, StringComparison.Ordinal);
+        Assert.Contains($"Output {Gif}", Repository.ReadText("docs/demo.tape"), StringComparison.Ordinal);
+
+        var gif = new FileInfo(Repository.PathOf(Gif));
+        Assert.True(gif.Length <= 10 * 1024 * 1024, $"{Gif} ist {gif.Length} Bytes gross, erlaubt sind höchstens 10 MB.");
+        using var stream = gif.OpenRead();
+        var header = new byte[6];
+        stream.ReadExactly(header);
+        Assert.Equal("GIF89a"u8.ToArray(), header);
     }
 
     [Fact]
