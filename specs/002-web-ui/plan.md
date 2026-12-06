@@ -35,14 +35,23 @@ Grundsätze:
 | Bereich | Wahl | Begründung |
 |---|---|---|
 | Web | ASP.NET Core Blazor Web App (.NET 10), Render-Modus Interactive Server, neues Projekt `src/Weibel.Web` | Gleicher Stack wie der Rest, direkter Aufruf der Workflow-Klassen, Live-Aktualisierung ohne eigene API |
-| Gestaltung | Eigenes, kleines CSS (Variablen für Farben, Abstände, Schrift), keine Komponentenbibliothek | Wenige Abhängigkeiten, volle Kontrolle über Barrierefreiheit; das Template-Bootstrap wird entfernt |
+| Gestaltung | Tailwind CSS v4 (Utility-Klassen direkt in den Razor-Komponenten), keine Komponentenbibliothek; das Template-Bootstrap wird entfernt | Entscheid Sandro. Einheitliche Abstände, Farben und Breakpoints ohne eigenes CSS-Gerüst; responsive Layouts (AK-7.3) mit den Breakpoints von Tailwind |
+| CSS-Build | Standalone-CLI von Tailwind (ohne Node und npm), Version und SHA-256 pro Plattform in `src/Weibel.Web/tailwind.json` fixiert; ein MSBuild-Target vor dem Build lädt die Binärdatei bei Bedarf nach `.tools/tailwind/`, prüft die Prüfsumme und erzeugt `wwwroot/css/app.css` aus `Styles/app.css` | Kein zweiter Stack im Build; keine Wrapper-Pakete Dritter für den Download (Lieferkette); dieselbe Erzeugung lokal, in der CI und im Docker-Build |
 | Markdown | Markdig mit `DisableHtml()`, Links nur `http`/`https` | Briefing ist Markdown (`BriefingMarkdown`); HTML im Inhalt wird nie ausgeführt (AK-3.7) |
 | Komponententests | bUnit | Blazor-Komponenten ohne Browser |
 | Integrationstests | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) | Endpunkte, Health, Loopback-Schutz, Antiforgery |
 | End-to-End und Barrierefreiheit | Playwright für .NET mit Chromium, `Deque.AxeCore.Playwright` | AK-7.2 automatisch prüfbar; Lauf gegen Mock-MCP-Server und Fake-Chat-Client, ohne Kosten |
 | Observability | Bestehendes `WeibelTelemetry`, zusätzlich ASP.NET-Core-Instrumentierung von OpenTelemetry | Spans der Web-Aktionen im Aspire Dashboard |
 
-Versionen werden im jeweiligen Task in `Directory.Packages.props` fixiert. Vor dem Einsatz die aktuelle Doku prüfen (Blazor in .NET 10: Render-Modi, Antiforgery, `PersistentComponentState`; bUnit; Playwright für .NET; axe), nicht aus dem Gedächtnis.
+Versionen werden im jeweiligen Task in `Directory.Packages.props` (Tailwind in `tailwind.json`) fixiert. Vor dem Einsatz die aktuelle Doku prüfen (Blazor in .NET 10: Render-Modi, Antiforgery, `PersistentComponentState`; Tailwind v4: Standalone-CLI, `@import "tailwindcss"`, `@source` für Razor-Dateien, `@theme`; bUnit; Playwright für .NET; axe), nicht aus dem Gedächtnis.
+
+Tailwind im Detail:
+
+- Eingabe `src/Weibel.Web/Styles/app.css`: `@import "tailwindcss";`, `@source` auf `Components/` (v4 findet Klassen in `.razor`-Dateien nur über `@source`), Farben und Schrift als Variablen in `@theme`, wenige eigene Komponentenklassen mit `@apply` nur dort, wo sich ein Muster oft wiederholt (Schaltflächen, Statusabzeichen).
+- Ausgabe `wwwroot/css/app.css`, minifiziert, nicht eingecheckt (`.gitignore`); `.tools/` ebenfalls nicht.
+- Klassen werden nie aus Teilen zusammengesetzt (`bg-{farbe}-600`), sonst findet Tailwind sie nicht. Zustände (Status eines Schritts, eines Laufs) über eine feste Zuordnung Status → vollständige Klassen.
+- Farben mit ausreichendem Kontrast (WCAG AA), geprüft über axe (AK-7.2); Fokusrahmen sichtbar (`focus-visible:`).
+- Plugin `@tailwindcss/typography` (`prose`) für das gerenderte Briefing, falls es in der Standalone-CLI enthalten ist (im Task prüfen); sonst eigene Regeln für Überschriften, Listen und Links im Briefing in `Styles/app.css`.
 
 ## 3. Änderungen am bestehenden Code
 
@@ -121,7 +130,7 @@ WEIBEL_TRACE_UI_URL=http://127.0.0.1:18888
 
 ## 6. Docker und CI
 
-- `Dockerfile`: neues Ziel `web` (Build mit dem SDK aus `global.json`, Laufzeit `aspnet:10.0`, Non-Root `$APP_UID`).
+- `Dockerfile`: neues Ziel `web` (Build mit dem SDK aus `global.json`, Laufzeit `aspnet:10.0`, Non-Root `$APP_UID`). Die Build-Stufe erzeugt das CSS mit demselben MSBuild-Target (Standalone-CLI für Linux, Prüfsumme). `.tools/` und das erzeugte CSS stehen in `.dockerignore`.
 - `docker-compose.yml`: Service `weibel-web` im Profil `web`, Port `127.0.0.1:18080:8080`, Volume `weibel-data` gemeinsam mit `weibel`, `env_file: .env`, `extra_hosts` wie `weibel`, Healthcheck auf `/health`. Kein Start mit dem Abo-Backend im Container (die Claude-Code-CLI ist dort nicht angemeldet); die Web-UI im Container ist für die Mocks und für Demos mit `api`.
 - `.env.example` und `.dockerignore` nachführen.
 - CI, Job `build-test`: neue Tests einschliesslich Playwright (Chromium wird im Job installiert). Job `docker`: `--profile web` mitbauen, Smoke-Test `weibel-web` gegen die Mocks starten und `/health` sowie `/` abfragen. Keine Secrets.
@@ -161,6 +170,8 @@ Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
 | Verwaiste Läufe mit Status «läuft» nach Absturz | Erkennung über die freie Sperre, Anzeige «unterbrochen» |
 | Kosten durch versehentlich mehrere Läufe | Höchstzahl aktiver Läufe, Budget pro Lauf unverändert, Anzeige von Budget und Backend vor dem Start |
 | Umbau des CLI bricht bestehendes Verhalten | `RunLauncher` zuerst als eigener Task, alle bestehenden CLI-Tests unverändert grün |
+| Download der Tailwind-CLI schlägt fehl oder ist manipuliert | Version und SHA-256 fixiert, Abbruch des Builds bei falscher Prüfsumme, Zwischenspeicher in `.tools/` (lokal) bzw. in der Build-Stufe (Docker) |
+| Tailwind findet Klassen nicht (fehlendes CSS) | `@source` auf `Components/`, keine zusammengesetzten Klassennamen; Test, dass das erzeugte CSS die Klassen der Statusabzeichen enthält |
 | Playwright in der CI langsam oder instabil | Ein einziger Durchgang plus axe, feste Wartebedingungen statt Pausen, Fake-Chat-Client ohne Latenz |
 | Zu viel Umfang | Nicht-Ziele in spec.md, Ideen unter «Offene Fragen» |
 
@@ -173,4 +184,5 @@ Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
 | 2026-12-06 | Umfang der ersten Version: Lauf starten mit Fortschritt, Freigabe im Browser, Läufe-Liste mit Downloads; ohne Eval-Ergebnisse (Entscheid Sandro) | Deckt den Weg der Persona von der Anfrage bis zur Kalenderdatei ab |
 | 2026-12-06 | LLM in der Entwicklung über das Abo mit `dotnet run`; Backend `api` nur im Container für Demos (Entscheid Sandro) | Gleiche Regel wie in `CLAUDE.md`; `api` wird für ein späteres Hosting nötig |
 | 2026-12-06 | Freigabe im Browser über `ResumeAsync` mit `GivenApproval`, Ansicht aus `approval.json` | Derselbe Weg wie `resume --approve`/`--reject`, übersteht Neustarts, CLI und Web-UI wechselweise |
-| 2026-12-06 | Eigenes CSS statt Komponentenbibliothek | Wenige Abhängigkeiten, Barrierefreiheit selbst in der Hand |
+| 2026-12-06 | Tailwind CSS v4 statt eigenem CSS (Entscheid Sandro, ersetzt den Vorschlag «eigenes CSS»); keine Komponentenbibliothek | Einheitliche Gestaltung und responsive Layouts ohne eigenes CSS-Gerüst |
+| 2026-12-06 | Tailwind über die Standalone-CLI mit eigenem MSBuild-Target statt npm oder NuGet-Wrapper | Kein Node im Build und im Docker-Image; Version und Prüfsumme selbst fixiert statt über ein Paket Dritter |
