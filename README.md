@@ -248,7 +248,7 @@ Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem P
 
 ## Ergebnisse (Zwischenstand)
 
-Vergleich auf `dev` (20 Szenarien, Modus `recorded`, 3 Wiederholungen), vor (Task 4.1, 04.12.2026) und nach der Optimierung der Instruktionen (Task 4.2, 05.12.2026). Noch ohne das zurückgehaltene Test-Set (Task 4.3).
+Vergleich auf `dev` (20 Szenarien, Modus `recorded`, 3 Wiederholungen), vor (Task 4.1, 04.12.2026) und nach der Optimierung der Instruktionen (Task 4.2, 05.12.2026):
 
 | | `single-agent` | `workflow-no-reviewer` | `workflow` |
 |---|---|---|---|
@@ -259,12 +259,26 @@ Vergleich auf `dev` (20 Szenarien, Modus `recorded`, 3 Wiederholungen), vor (Tas
 | Latenz p50 | 34 → 26 s | 49 → 46 s | 84 → 83 s |
 | Timeout von Parlament-RAG (dev-19) | 1/3 → 0/3 | 3/3 | 3/3 |
 
-Kurz: Die Instruktionen bewegen mehr als die Architektur. Zwei Iterationen haben jede Variante stärker verbessert, als sich die Varianten vorher unterschieden. Der Prüf-Agent senkt den Anteil nicht gestützter Sätze weiterhin (2.6 % → 1.5 %). Der Single-Agent ist ähnlich faktentreu, günstiger und schneller, schreibt aber kürzere Briefings und scheitert, wenn ein Server ausfällt. Ob die Regeln über `dev` hinaus wirken, zeigt Task 4.3. Drei Wiederholungen reichen nicht für Signifikanzaussagen. Report: [`evals/results/report-full-recorded.md`](evals/results/report-full-recorded.md), Auswertungen: [`evals/analysis-4.1.md`](evals/analysis-4.1.md) (Fehlerklassen) und [`evals/analysis-4.2.md`](evals/analysis-4.2.md) (Iterationen).
+Kurz: Die Instruktionen bewegen mehr als die Architektur. Zwei Iterationen haben jede Variante stärker verbessert, als sich die Varianten vorher unterschieden. Der Prüf-Agent senkt den Anteil nicht gestützter Sätze weiterhin (2.6 % → 1.5 %). Der Single-Agent ist ähnlich faktentreu, günstiger und schneller, schreibt aber kürzere Briefings und scheitert, wenn ein Server ausfällt. Report: [`evals/results/report-full-recorded.md`](evals/results/report-full-recorded.md), Auswertungen: [`evals/analysis-4.1.md`](evals/analysis-4.1.md) (Fehlerklassen) und [`evals/analysis-4.2.md`](evals/analysis-4.2.md) (Iterationen).
+
+Schlussvergleich auf dem zurückgehaltenen Test-Set `test` (Task 4.3, 05./06.12.2026), 3 Wiederholungen. Modus `recorded` mit 10 Szenarien gegen die Mocks, Modus `live` mit 8 Szenarien gegen Parlament-RAG und Perron; Injection und Ausfall laufen nur in `recorded`. Danach wird auf `test` nicht mehr optimiert.
+
+| | `single-agent` | `workflow-no-reviewer` | `workflow` |
+|---|---|---|---|
+| Erfolg (`recorded` / `live`) | 97 % / 96 % | 90 % / 92 % | 90 % / 100 % |
+| Nicht gestützte Sätze (`recorded` / `live`) | 1.6 % / 1.7 % | 4.5 % / 3.2 % | 3.5 % / 0.5 % |
+| Nicht neutrale Sätze (`recorded` / `live`) | 1 / 0 | 0 / 0 | 1 / 0 |
+| Kosten pro Lauf mit LLM (`recorded` / `live`) | 0.48 / 0.66 USD | 0.77 / 0.72 USD | 0.81 / 0.90 USD |
+| Latenz p50 (`recorded` / `live`) | 57 / 62 s | 63 / 58 s | 82 / 85 s |
+| Budgetabbrüche (`recorded` / `live`) | 0 / 0 | 3 / 0 | 2 / 0 |
+
+Kurz: Die Neutralitätsregeln tragen auch auf neuen Themen. Bei der Faktentreue ist `test` etwas schwächer als `dev`; ein Teil davon sind Beratungsdaten, die im Tool-Ergebnis stehen, die der Judge aber nicht sieht. Eine Rangfolge der Varianten lässt sich nicht festlegen: In `recorded` liegt der Single-Agent vorn, in `live` `workflow`. Der Unterschied zwischen den Modi ist so gross wie der zwischen den Varianten. Stabil ist nur, dass der Prüf-Agent die nicht gestützten Sätze gegenüber dem Workflow ohne Prüfer senkt. Die Workflow-Varianten kosten auf `test` deutlich mehr als auf `dev` und brechen beim grossen Geschäft 26.023 (Bilaterale III) teils am Budget von 1.50 USD ab. Drei Wiederholungen reichen nicht für Signifikanzaussagen. Reports: [`evals/results/report-test-recorded.md`](evals/results/report-test-recorded.md), [`evals/results/report-test-live.md`](evals/results/report-test-live.md), Auswertung: [`evals/analysis-4.3.md`](evals/analysis-4.3.md).
 
 ## Bekannte Grenzen
 
 - Das zurückgehaltene Test-Set (`evals/scenarios/test.jsonl`) hat Claude entworfen und Sandro geprüft und freigegeben, entgegen spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: eigene Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; beim Optimieren der Instruktionen (Task 4.2) werden weder `test.jsonl` noch Ergebnisse von `test` gelesen. Siehe Entscheidungsprotokoll in [plan.md](specs/001-weibel/plan.md).
-- Die zweite Stichprobe zur Prüfung des Judge (Task 4.1) hat Claude geprüft, nicht ein Mensch, entgegen spec.md, Abschnitt 5 (Faktentreue «stichprobenweise von Hand geprüft»). Von Hand geprüft ist nur Stichprobe 1 (Task 3.4). Siehe [`evals/judge-review.md`](evals/judge-review.md).
+- Die zweite Stichprobe zur Prüfung des Judge (Task 4.1) hat Claude geprüft, nicht ein Mensch, entgegen spec.md, Abschnitt 5 (Faktentreue «stichprobenweise von Hand geprüft»). Dasselbe gilt für die dritte Stichprobe (Task 4.3). Von Hand geprüft ist nur Stichprobe 1 (Task 3.4). Siehe [`evals/judge-review.md`](evals/judge-review.md).
+- Ein Briefing ohne inhaltliche Aussagen besteht die Evals, wenn es das offen sagt: Keine Prüfung verlangt Inhalt. Auf `test` kam das einmal vor, als das Backend dem Recherche-Agenten keine Tools gab (`evals/analysis-4.3.md`, Abschnitt 5).
 
 ## Arbeitsweise
 

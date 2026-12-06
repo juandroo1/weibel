@@ -114,3 +114,4 @@ Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. 
 - Deployment als Foundry Hosted Agent für einen Azure-Bezug im Lebenslauf?
 - `--scenario <id>` für den Eval-Runner, um beim Debuggen ein einzelnes Szenario zu wiederholen?
 - `--variant` im CLI (`weibel brief`), um eine Variante ausserhalb der Evals auszuprobieren?
+- Beratungsdaten eines Geschäfts (`debate_dates`, `debate_councils`) in den Datenblöcken für Prüf-Agent und Judge zeigen? Auf `test` beurteilt der Judge Sätze wie «Der Ständerat beriet die Vorlage am 16.06.2026» als nicht gestützt, obwohl das Datum im Tool-Ergebnis stand (Task 4.3). Erst auf `dev` prüfen, nicht auf `test`.

@@ -39,7 +39,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [x] 4.1 Vergleich auf `dev` im Modus `recorded`: `single-agent`, `workflow-no-reviewer`, `workflow`, 3 Wiederholungen. Kosten vorher mit `--dry-run` schätzen und bestätigen lassen
 - [x] 4.2 Fehler anhand der Traces analysieren und Instruktionen gezielt verbessern, höchstens 3 Iterationen pro Variante, dokumentiert
-- [ ] 4.3 Schlussvergleich auf `test`, Modus `live` und `recorded`, 3 Wiederholungen. Danach keine Optimierung mehr auf `test`
+- [x] 4.3 Schlussvergleich auf `test`, Modus `live` und `recorded`, 3 Wiederholungen. Danach keine Optimierung mehr auf `test`
 
 ## Phase 5 – Portfolio
 
