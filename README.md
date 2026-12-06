@@ -10,7 +10,11 @@ Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet.
 
 Gebaut mit dem [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) und Claude. Die Daten kommen über MCP aus zwei eigenen Projekten: [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG) und [Perron](https://github.com/juandroo1/perron).
 
-> **Status:** Umsetzung und Auswertung abgeschlossen (Phasen 0 bis 4, [`tasks.md`](specs/001-weibel/tasks.md)). Offen ist ein kurzes Video eines Laufs (Task 5.2).
+> **Status:** abgeschlossen (alle Tasks in [`tasks.md`](specs/001-weibel/tasks.md)).
+
+![Ein Lauf von Weibel im Terminal: brief, Freigabe später, runs, resume mit Freigabe, danach Briefing und Kalender](docs/images/weibel-demo.gif)
+
+Ein echter Lauf gegen Parlament-RAG und Perron, aufgenommen mit [VHS](https://github.com/charmbracelet/vhs) ([`docs/demo.tape`](docs/demo.tape)). Die Wartezeit von knapp zwei Minuten für Recherche, Reise, Autor und Faktencheck ist herausgeschnitten. Der Lauf hält bei der Freigabe an, wird mit «später» [s] zurückgestellt und mit `weibel resume` freigegeben [f]. Der Prüf-Agent hat einen Mangel offen gelassen (eine Funktion, die in der Quelle nicht steht). Das Briefing zeigt ihn im Prüfvermerk, entscheiden tut der Mensch.
 
 ## Leitfrage und Antwort
 
