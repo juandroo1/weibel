@@ -1,0 +1,188 @@
+# Plan 002 – Weibel Web-UI
+
+Bezieht sich auf: `spec.md` Version 0.1 (dieser Ordner) und Spec 001 Version 0.2 (`specs/001-weibel/`).
+
+## 1. Architektur
+
+```
+Browser (Blazor, Interactive Server über SignalR)
+          │
+          ▼
+Weibel.Web  (ASP.NET Core, Blazor Web App)
+   Seiten: Neuer Lauf · Lauf (Fortschritt, Freigabe, Ergebnis) · Läufe
+   Endpunkte: /health · /runs/{id}/files/{name}
+   RunCoordinator (Singleton): Läufe im Hintergrund, Fortschritt, Begrenzung, Abbruch
+          │
+          ▼
+RunLauncher (Weibel.Workflow, neu, gemeinsam mit Weibel.Cli)
+   Konfiguration · MCP-Verbindung · RunServices · Telemetrie
+          │
+          ▼
+BriefingRunner · BriefingWorkflow · RunStore   (unverändert aus Spec 001, kleine Erweiterungen)
+          │
+          ▼
+Datenordner WEIBEL_DATA_DIR/runs/<run-id>/   gemeinsam mit dem CLI
+```
+
+Grundsätze:
+
+- Die Web-UI ruft dieselben Klassen auf wie das CLI. Es gibt keine HTTP-API zwischen Oberfläche und Workflow. Die Blazor-Komponenten greifen nicht selbst auf Dateien oder MCP-Server zu, sondern über `RunCoordinator`, `RunLauncher` und `RunStore`.
+- Ein Lauf gehört nicht zu einer Browser-Sitzung. Der `RunCoordinator` führt ihn im Hintergrund aus. Die Seite meldet sich nur für seine Fortschrittsmeldungen an und wieder ab (AK-2.3).
+- Die Freigabe nutzt denselben Weg wie `weibel resume --approve` bzw. `--reject`: Der Lauf hält an der Freigabe an (Checkpoint, Status «wartet auf Freigabe»). Der Entscheid im Browser setzt ihn mit `BriefingRunner.ResumeAsync` und `GivenApproval` fort. Damit gilt AK-3.6 (CLI und Browser wechselweise) ohne Sonderweg, und ein Neustart der Web-UI verliert nichts.
+
+## 2. Tech-Stack
+
+| Bereich | Wahl | Begründung |
+|---|---|---|
+| Web | ASP.NET Core Blazor Web App (.NET 10), Render-Modus Interactive Server, neues Projekt `src/Weibel.Web` | Gleicher Stack wie der Rest, direkter Aufruf der Workflow-Klassen, Live-Aktualisierung ohne eigene API |
+| Gestaltung | Tailwind CSS v4 (Utility-Klassen direkt in den Razor-Komponenten), keine Komponentenbibliothek; das Template-Bootstrap wird entfernt | Entscheid Sandro. Einheitliche Abstände, Farben und Breakpoints ohne eigenes CSS-Gerüst; responsive Layouts (AK-7.3) mit den Breakpoints von Tailwind |
+| CSS-Build | Standalone-CLI von Tailwind (ohne Node und npm), Version und SHA-256 pro Plattform in `src/Weibel.Web/tailwind.json` fixiert; ein MSBuild-Target vor dem Build lädt die Binärdatei bei Bedarf nach `.tools/tailwind/`, prüft die Prüfsumme und erzeugt `wwwroot/css/app.css` aus `Styles/app.css` | Kein zweiter Stack im Build; keine Wrapper-Pakete Dritter für den Download (Lieferkette); dieselbe Erzeugung lokal, in der CI und im Docker-Build |
+| Markdown | Markdig mit `DisableHtml()`, Links nur `http`/`https` | Briefing ist Markdown (`BriefingMarkdown`); HTML im Inhalt wird nie ausgeführt (AK-3.7) |
+| Komponententests | bUnit | Blazor-Komponenten ohne Browser |
+| Integrationstests | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory`) | Endpunkte, Health, Loopback-Schutz, Antiforgery |
+| End-to-End und Barrierefreiheit | Playwright für .NET mit Chromium, `Deque.AxeCore.Playwright` | AK-7.2 automatisch prüfbar; Lauf gegen Mock-MCP-Server und Fake-Chat-Client, ohne Kosten |
+| Observability | Bestehendes `WeibelTelemetry`, zusätzlich ASP.NET-Core-Instrumentierung von OpenTelemetry | Spans der Web-Aktionen im Aspire Dashboard |
+
+Versionen werden im jeweiligen Task in `Directory.Packages.props` (Tailwind in `tailwind.json`) fixiert. Vor dem Einsatz die aktuelle Doku prüfen (Blazor in .NET 10: Render-Modi, Antiforgery, `PersistentComponentState`; Tailwind v4: Standalone-CLI, `@import "tailwindcss"`, `@source` für Razor-Dateien, `@theme`; bUnit; Playwright für .NET; axe), nicht aus dem Gedächtnis.
+
+Tailwind im Detail:
+
+- Eingabe `src/Weibel.Web/Styles/app.css`: `@import "tailwindcss";`, `@source` auf `Components/` (v4 findet Klassen in `.razor`-Dateien nur über `@source`), Farben und Schrift als Variablen in `@theme`, wenige eigene Komponentenklassen mit `@apply` nur dort, wo sich ein Muster oft wiederholt (Schaltflächen, Statusabzeichen).
+- Ausgabe `wwwroot/css/app.css`, minifiziert, nicht eingecheckt (`.gitignore`); `.tools/` ebenfalls nicht.
+- Klassen werden nie aus Teilen zusammengesetzt (`bg-{farbe}-600`), sonst findet Tailwind sie nicht. Zustände (Status eines Schritts, eines Laufs) über eine feste Zuordnung Status → vollständige Klassen.
+- Farben mit ausreichendem Kontrast (WCAG AA), geprüft über axe (AK-7.2); Fokusrahmen sichtbar (`focus-visible:`).
+- Plugin `@tailwindcss/typography` (`prose`) für das gerenderte Briefing, falls es in der Standalone-CLI enthalten ist (im Task prüfen); sonst eigene Regeln für Überschriften, Listen und Links im Briefing in `Styles/app.css`.
+
+## 3. Änderungen am bestehenden Code
+
+Nötig, damit CLI und Web-UI dieselben Läufe teilen. Das Verhalten des CLI bleibt gleich, die bestehenden Tests bleiben grün.
+
+1. **`RunLauncher`** (Weibel.Workflow, neu): Was `weibel brief` und `weibel resume` heute in `Weibel.Cli/RunCommands.cs` zusammensetzen (Konfiguration laden, Intake, `run-id`, MCP-Server einzeln verbinden mit den Folgen von AK-8.3, `RunServices`, Budget, Wurzel-Span), kommt in eine Klasse für beide Oberflächen. Das CLI ruft sie auf. Ausgaben an den Menschen (Terminal, Seite) bleiben in der Oberfläche.
+2. **Fortschritt**: `RunServices.OnProgress` (optional, `Action<RunProgress>`), wie `OnApprovalRequested`. Meldungen: Schritt (`research`, `travel`, `author`, `factcheck`, `reviewer`, `cleanup`, `approval`, `output`), Zustand (`started`, `completed`, `skipped`, `failed`), Fassung und Runde, dazu der Verbrauch aus dem `RunBudget` nach jedem LLM-Aufruf. Gemeldet von den Executors, `FactCheck` und `BudgetChatClient`. Ohne Beobachter ändert sich nichts.
+3. **Ansicht der Freigabe auf Platte**: Wartet ein Lauf, schreibt der `BriefingRunner` `runs/<run-id>/approval.json`: Markdown der Ansicht, Faktencheck bestanden, Ablehnungen, Höchstzahl, offene Mängel des Prüf-Agents (Satz, Problem, Schwere) und Zahl der entfernten Sätze, alles aus dem `RunState` der gezeigten Fassung. Gilt für CLI und Web-UI, damit auch CLI-Läufe im Browser freigegeben werden können, ohne den Workflow für die Anzeige fortzusetzen. Die Datei ist Zustand, keine Ausgabe im Sinn von AK-7.1; sie wird beim Fortsetzen ersetzt.
+4. **Status «abgebrochen»**: `RunStatus.Cancelled` («abgebrochen»), Exit-Code im CLI 1 mit Meldung. Abbruch über das `CancellationToken` des Laufs; der Runner speichert Status, Meldung und Verbrauch, der Checkpoint bleibt. `resume` setzt einen abgebrochenen Lauf nicht fort (wie nach Budgetabbruch).
+5. **Sperre pro Lauf**: `RunStore.TryLock(runId)` öffnet `runs/<run-id>/run.lock` exklusiv (`FileShare.None`), solange ein Prozess den Lauf ausführt. CLI und Web-UI nehmen die Sperre bei Start und Fortsetzen; ist sie belegt, Meldung «Lauf wird gerade an anderer Stelle ausgeführt» (AK-3.6). Das Betriebssystem gibt die Sperre frei, wenn der Prozess endet; daran erkennt die Web-UI verwaiste Läufe (Status «läuft», Sperre frei) und zeigt sie als «unterbrochen» an, ohne `run.json` zu ändern.
+6. **Herkunft im Report** (AK-6.2): `run.json` und `run-report.json` erhalten `origin` (`cli` | `web`), jede Freigabe in `approvals` das Feld `via` (`cli` | `web`).
+
+## 4. Web-UI
+
+### Seiten
+
+| Pfad | Inhalt |
+|---|---|
+| `/` | Neuer Lauf: Formular (AK-1.1 bis AK-1.5), darunter die letzten fünf Läufe |
+| `/runs` | Läufe: Tabelle mit Filter nach Status (AK-4.1) |
+| `/runs/{run-id}` | Lauf: je nach Status Fortschritt (AK-2), Freigabe (AK-3), Ergebnis mit Downloads (AK-4.2) oder Meldung (AK-2.5); immer Kopf mit Thema, Termin, Status, Kosten, Trace-Links |
+
+Navigation oben: «Neuer Lauf», «Läufe». Ein Zähler bei «Läufe» zeigt, wie viele auf Freigabe warten.
+
+### Formular «Neuer Lauf»
+
+- Felder mit `EditForm` und eigener Validierung, die `Intake.Validate` aufruft und die Fehler dem Feld zuordnet (Zuordnung Fehler → Feld in Weibel.Workflow, damit sie für das CLI und die Web-UI gleich ist). Geprüft wird beim Verlassen eines Feldes und beim Absenden, mit der Systemuhr.
+- Thema und Geschäftsnummer als zwei Felder mit dem Hinweis «eines von beiden; die Geschäftsnummer hat Vorrang».
+- Vor dem Absenden, ohne LLM: Status beider MCP-Server (wie `weibel check --no-model`, zwischengespeichert für 30 Sekunden), Budget und Backend (AK-1.3, AK-1.4).
+- Nach dem Absenden: `RunCoordinator.Start`, Weiterleitung auf `/runs/{run-id}`.
+
+### Seite «Lauf»
+
+- Fortschritt: Liste der Schritte mit Symbol und Text für den Zustand (nicht nur Farbe), Recherche und Reise nebeneinander. Laufende Werte: Kosten, LLM-Aufrufe «12 von 40», Zeit. Region mit `aria-live="polite"` für Statusänderungen. «Abbrechen» mit Bestätigungsdialog.
+- Für Läufe, die nicht in diesem Prozess laufen (CLI), gibt es keinen Schritt-Fortschritt; die Seite liest `run.json` alle 5 Sekunden neu und zeigt «läuft im CLI».
+- Freigabe: Hinweisbox mit offenen Mängeln und entfernten Sätzen (AK-3.2), darunter das Briefing. Darstellung:
+  - Markdown aus `approval.json` mit Markdig, `DisableHtml()`, eigener Link-Renderer (nur `http`/`https`, `target="_blank"`, `rel="noopener noreferrer"`), [n] als Anker auf die Quellenliste.
+  - Markierung offener Mängel: Vor dem Rendern werden die betroffenen Sätze im Markdown mit Platzhaltern umschlossen, die aus dem Inhalt vorher entfernt wurden. Nach dem Rendern ersetzt sie die Web-UI durch `<mark>` mit dem Mangel als Text daneben. Wird ein Satz nicht gefunden, steht der Mangel nur in der Hinweisbox.
+- Aktionen als Leiste unter dem Briefing, auf kleinen Bildschirmen am unteren Rand fixiert: «Freigeben» (Bestätigung bei offenen Mängeln, AK-3.4), «Ablehnen mit Kommentar» (Textfeld, Pflicht, höchstens 2000 Zeichen), «Später entscheiden» (zurück zur Liste, Lauf wartet weiter).
+- Ergebnis: Briefing wie oben, ohne Hinweisbox zu Entscheidungen, mit den Downloads und der Zusammenfassung aus `run-report.json` (Dauer, Kosten, Revisionsrunden, Ablehnungen).
+
+### `RunCoordinator`
+
+- Singleton mit `IHostedService` für das Herunterfahren. Hält pro aktivem Lauf: `CancellationTokenSource`, letzten Fortschritt, Abonnenten.
+- `Start(BriefingInput)`: prüft die Höchstzahl aktiver Läufe (`WEIBEL_WEB_MAX_ACTIVE_RUNS`, Standard 1, AK-1.5), ruft `RunLauncher`, startet den Lauf als Hintergrund-Task mit einem Prompt, der die Freigabe immer auf «später» setzt (`NoApprovalPrompt`), und gibt die `run-id` zurück.
+- `Decide(runId, ApprovalDecision)`: setzt mit `RunLauncher`/`ResumeAsync` und `GivenApproval` fort, ebenfalls im Hintergrund, mit Fortschritt (AK-3.5).
+- `Cancel(runId)`: bricht über das Token ab (AK-2.4).
+- Beim Herunterfahren der Web-UI werden aktive Läufe abgebrochen (Status «abgebrochen», Meldung «Web-UI beendet»).
+- Komponenten melden sich mit `Subscribe(runId, callback)` an und aktualisieren sich mit `InvokeAsync(StateHasChanged)`; abgemeldet wird in `Dispose`.
+
+### Endpunkte
+
+- `GET /runs/{run-id}/files/{name}`: `run-id` über `RunId.TryParse`, `name` nur aus der Liste `briefing.md`, `anreise.ics`, `run-report.json`, nur bei Status «freigegeben», mit passendem Content-Type und `Content-Disposition: attachment` (AK-4.4). Sonst 404.
+- `GET /health`: `Healthy`, wenn die Web-UI läuft, mit Detail pro MCP-Server; kein Modellaufruf (AK-5.5).
+
+### Sicherheit
+
+- Loopback-Schutz beim Start (AK-5.1): Alle Adressen aus `WEIBEL_WEB_URLS` müssen Loopback sein, ausser `DOTNET_RUNNING_IN_CONTAINER=true` (von den offiziellen .NET-Images gesetzt). Sonst Abbruch mit Meldung.
+- Antiforgery wie im Blazor-Template (`UseAntiforgery`), keine Formulare ausserhalb der Komponenten.
+- Content-Security-Policy mit `default-src 'self'`; keine Inline-Skripte ausser denen, die Blazor braucht (im Task gegen die Doku prüfen).
+- Logs: Ereignisse mit `run-id`, Status und Zahlen, nie Briefing-Text, Kommentar der Ablehnung oder Prompts.
+
+## 5. Konfiguration (`.env`)
+
+Neu, zusätzlich zu Spec 001:
+
+```
+WEIBEL_WEB_URLS=http://127.0.0.1:18080
+WEIBEL_WEB_MAX_ACTIVE_RUNS=1
+WEIBEL_TRACE_UI_URL=http://127.0.0.1:18888
+```
+
+- `WEIBEL_TRACE_UI_URL`: Basis für die Links `…/traces/detail/<trace-id>` (AK-4.3).
+- Alle übrigen Werte (Backend, Modelle, MCP-URLs, Budget, Datenordner) gelten wie im CLI. Lokal teilen CLI und Web-UI denselben `WEIBEL_DATA_DIR`.
+- Validierung mit dem Options-Pattern wie in Spec 001, Task 1.3.
+
+## 6. Docker und CI
+
+- `Dockerfile`: neues Ziel `web` (Build mit dem SDK aus `global.json`, Laufzeit `aspnet:10.0`, Non-Root `$APP_UID`). Die Build-Stufe erzeugt das CSS mit demselben MSBuild-Target (Standalone-CLI für Linux, Prüfsumme). `.tools/` und das erzeugte CSS stehen in `.dockerignore`.
+- `docker-compose.yml`: Service `weibel-web` im Profil `web`, Port `127.0.0.1:18080:8080`, Volume `weibel-data` gemeinsam mit `weibel`, `env_file: .env`, `extra_hosts` wie `weibel`, Healthcheck auf `/health`. Kein Start mit dem Abo-Backend im Container (die Claude-Code-CLI ist dort nicht angemeldet); die Web-UI im Container ist für die Mocks und für Demos mit `api`.
+- `.env.example` und `.dockerignore` nachführen.
+- CI, Job `build-test`: neue Tests einschliesslich Playwright (Chromium wird im Job installiert). Job `docker`: `--profile web` mitbauen, Smoke-Test `weibel-web` gegen die Mocks starten und `/health` sowie `/` abfragen. Keine Secrets.
+
+## 7. Tests
+
+- Bestehende Tests bleiben grün; `RunLauncher` bekommt die Tests, die heute die Zusammensetzung im CLI prüfen.
+- `tests/Weibel.Web.Tests`:
+  - bUnit: Formular (Meldungen beim Feld, kein Start bei Fehlern, Standardwerte), Fortschritt (Zustände, Live-Region), Freigabe (Hinweisbox, Markierung, Bestätigung bei Mängeln, Pflichtkommentar), Liste (Filter, Hervorhebung).
+  - Sichere Darstellung: Briefing aus einer Injection-Fixture mit `<script>`, `<img onerror>`, `javascript:`-Link und Platzhalter-Zeichen; nichts davon erscheint als Markup (AK-3.7).
+  - `RunCoordinator` mit Fake-Chat-Client und Mock-MCP-Servern: Start bis «wartet auf Freigabe», Ablehnung, Freigabe, Dateien erst nach Freigabe (AK-5.3), Höchstzahl, Abbruch, Sperre gegen gleichzeitiges Fortsetzen (AK-3.6), CLI-Lauf im Browser freigeben.
+  - `WebApplicationFactory`: Downloads (erlaubte Namen, nur nach Freigabe, keine anderen Pfade), Health, Loopback-Schutz, Antiforgery.
+  - Playwright: ein Durchgang wie in der Persona (Formular, Fortschritt, Ablehnung, Freigabe, Download), auf 1280 und 360 Pixel Breite; axe auf den drei Seiten (AK-7.2, AK-7.3).
+- Tests verursachen keine Kosten: Fake-Chat-Client und Mock-MCP-Server wie in Spec 001.
+
+## 8. Usability-Test
+
+- Nach Phase 2, mit einem echten Lauf über das Abo (etwa 1 USD pro Durchgang, vorher Rückfrage).
+- Fünf Aufgaben aus der Sicht der Persona: Lauf für einen Termin starten; im Briefing den offenen Mangel finden und erklären; mit Kommentar ablehnen; die neue Fassung freigeben; `anreise.ics` in den Kalender holen.
+- Durchgeführt von Sandro und, wenn möglich, einer Person ohne Kenntnis des Projekts. Protokoll in `docs/usability-002.md`: gelöst ja/nein, Zeit, Stolpersteine. Befunde werden in höchstens einer Iteration behoben; grössere Änderungen kommen unter «Offene Fragen».
+
+## 9. Vorkehrungen für späteres Hosting
+
+Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
+
+- Komponenten greifen nur über `RunCoordinator` und `RunStore` auf Läufe zu. Ein späterer Filter pro Person setzt dort an.
+- Kein Zustand nur im Browser oder in der Sitzung; alles Wichtige liegt im Datenordner.
+- Backend, Budget und Adressen kommen aus der Konfiguration. Für Hosting wären `api` mit Schlüssel auf dem Server, Login, Budget pro Person und Tag, ein anderer Speicher als das Dateisystem und eine Begrenzung pro Person nötig (spec.md, «Offene Fragen»).
+
+## 10. Risiken
+
+| Risiko | Massnahme |
+|---|---|
+| Blazor-Verbindung (SignalR) reisst ab, Lauf ginge verloren | Lauf hängt nicht an der Verbindung (`RunCoordinator`); nach dem Wiederverbinden liest die Seite den Stand neu |
+| Briefing-Inhalt als HTML ausgeführt (XSS über Tool-Ergebnisse) | Markdig ohne HTML, Link-Filter, Platzhalter aus dem Inhalt entfernt, CSP, Test mit Injection-Fixture |
+| Doppelte Fortsetzung durch CLI und Web-UI | Sperre pro Lauf über das Dateisystem, Test |
+| Verwaiste Läufe mit Status «läuft» nach Absturz | Erkennung über die freie Sperre, Anzeige «unterbrochen» |
+| Kosten durch versehentlich mehrere Läufe | Höchstzahl aktiver Läufe, Budget pro Lauf unverändert, Anzeige von Budget und Backend vor dem Start |
+| Umbau des CLI bricht bestehendes Verhalten | `RunLauncher` zuerst als eigener Task, alle bestehenden CLI-Tests unverändert grün |
+| Download der Tailwind-CLI schlägt fehl oder ist manipuliert | Version und SHA-256 fixiert, Abbruch des Builds bei falscher Prüfsumme, Zwischenspeicher in `.tools/` (lokal) bzw. in der Build-Stufe (Docker) |
+| Tailwind findet Klassen nicht (fehlendes CSS) | `@source` auf `Components/`, keine zusammengesetzten Klassennamen; Test, dass das erzeugte CSS die Klassen der Statusabzeichen enthält |
+| Playwright in der CI langsam oder instabil | Ein einziger Durchgang plus axe, feste Wartebedingungen statt Pausen, Fake-Chat-Client ohne Latenz |
+| Zu viel Umfang | Nicht-Ziele in spec.md, Ideen unter «Offene Fragen» |
+
+## 11. Entscheidungsprotokoll
+
+| Datum | Entscheidung | Grund |
+|---|---|---|
+| 2026-12-06 | Web-UI zuerst lokal für eine Person, ohne Login (Entscheid Sandro) | Kleiner Umfang, passt zu den Leitplanken; Hosting bleibt mit den Vorkehrungen in Abschnitt 9 möglich |
+| 2026-12-06 | Blazor Web App mit Interactive Server statt SPA mit HTTP-API (Entscheid Sandro) | Ein Stack, direkter Aufruf der Workflow-Klassen, Live-Fortschritt ohne eigene API |
+| 2026-12-06 | Umfang der ersten Version: Lauf starten mit Fortschritt, Freigabe im Browser, Läufe-Liste mit Downloads; ohne Eval-Ergebnisse (Entscheid Sandro) | Deckt den Weg der Persona von der Anfrage bis zur Kalenderdatei ab |
+| 2026-12-06 | LLM in der Entwicklung über das Abo mit `dotnet run`; Backend `api` nur im Container für Demos (Entscheid Sandro) | Gleiche Regel wie in `CLAUDE.md`; `api` wird für ein späteres Hosting nötig |
+| 2026-12-06 | Freigabe im Browser über `ResumeAsync` mit `GivenApproval`, Ansicht aus `approval.json` | Derselbe Weg wie `resume --approve`/`--reject`, übersteht Neustarts, CLI und Web-UI wechselweise |
+| 2026-12-06 | Tailwind CSS v4 statt eigenem CSS (Entscheid Sandro, ersetzt den Vorschlag «eigenes CSS»); keine Komponentenbibliothek | Einheitliche Gestaltung und responsive Layouts ohne eigenes CSS-Gerüst |
+| 2026-12-06 | Tailwind über die Standalone-CLI mit eigenem MSBuild-Target statt npm oder NuGet-Wrapper | Kein Node im Build und im Docker-Image; Version und Prüfsumme selbst fixiert statt über ein Paket Dritter |
