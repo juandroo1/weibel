@@ -52,7 +52,8 @@ public partial class EnvExampleTests
     [Fact]
     public void Every_option_is_documented_and_every_variable_is_bound()
     {
-        var bound = ConfigurationKey().Matches(Repository.ReadText("src/Weibel.Core/Configuration/WeibelOptions.cs"))
+        var bound = new[] { "src/Weibel.Core/Configuration/WeibelOptions.cs", "src/Weibel.Web/Hosting/WebOptions.cs" }
+            .SelectMany(path => ConfigurationKey().Matches(Repository.ReadText(path)))
             .Select(match => match.Groups[1].Value)
             .ToList();
         var example = Variables(Repository.ReadText(".env.example").ReplaceLineEndings("\n")).Keys;
