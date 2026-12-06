@@ -115,12 +115,15 @@ public static class BriefingWorkflow
             if (services.ParlamentTools is not { } tools)
             {
                 var reason = services.ParlamentError ?? "keine Verbindung";
+                services.Report(RunStep.Research, StepState.Skipped);
                 return new ResearchDone(message, Unavailable([]), new StepTiming("research", services.Clock.GetUtcNow(), 0), Outage(DataSource.Parlament, reason));
             }
 
             var monitor = new McpCallMonitor();
             var agent = new ResearchAgent(services.Configuration, monitor.Watch(tools), services.Sources, services.Budget, services.Backends.Research);
+            services.Report(RunStep.Research, StepState.Started);
             var ((findings, error), step) = await Timed(services.Clock, "research", () => Guarded(monitor, () => agent.RunAsync(message, cancellationToken), cancellationToken));
+            services.Report(RunStep.Research, monitor.AllFailed ? StepState.Failed : StepState.Completed);
             return monitor.AllFailed
                 ? new ResearchDone(message, Unavailable(agent.RejectedToolCalls), step, Outage(DataSource.Parlament, monitor.LastError ?? error ?? "alle Aufrufe gescheitert"))
                 : new ResearchDone(message, findings!, step);
@@ -134,12 +137,15 @@ public static class BriefingWorkflow
             if (services.PerronTools is not { } tools)
             {
                 var reason = services.PerronError ?? "keine Verbindung";
+                services.Report(RunStep.Travel, StepState.Skipped);
                 return new TravelDone(null, new StepTiming("travel", services.Clock.GetUtcNow(), 0), Outage(DataSource.Perron, reason));
             }
 
             var monitor = new McpCallMonitor();
             var agent = new TravelAgent(services.Configuration, monitor.Watch(tools), services.TravelLog, services.Budget, services.Backends.Travel);
+            services.Report(RunStep.Travel, StepState.Started);
             var ((plan, error), step) = await Timed(services.Clock, "travel", () => Guarded(monitor, () => agent.RunAsync(message, cancellationToken), cancellationToken));
+            services.Report(RunStep.Travel, monitor.AllFailed ? StepState.Failed : StepState.Completed);
             return monitor.AllFailed
                 ? new TravelDone(null, step, Outage(DataSource.Perron, monitor.LastError ?? error ?? "alle Aufrufe gescheitert"))
                 : new TravelDone(plan, step);
@@ -163,7 +169,13 @@ public static class BriefingWorkflow
                 var agent = new SingleAgent(
                     services.Configuration, parlament.Watch(services.ParlamentTools ?? []), perron.Watch(services.PerronTools ?? []), services.Sources, services.TravelLog,
                     services.Budget, services.Backends.Single);
+                services.Report(RunStep.Single, StepState.Started);
                 (result, timing) = await Timed(services.Clock, "single", () => agent.RunAsync(message, cancellationToken));
+                services.Report(RunStep.Single, StepState.Completed);
+            }
+            else
+            {
+                services.Report(RunStep.Single, StepState.Skipped);
             }
 
             var parlamentOutage = services.ParlamentTools is null ? Outage(DataSource.Parlament, services.ParlamentError ?? "keine Verbindung")
@@ -234,9 +246,14 @@ public static class BriefingWorkflow
             }
 
             // AK-8.3: without research there is nothing to write or check; the briefing has the travel plan only.
+            if (research.Outage is not null)
+            {
+                services.Report(RunStep.FactCheck, StepState.Skipped);
+            }
+
             var (check, step) = research.Outage is not null
                 ? (Checks.FactCheck.WithoutResearch(travel.Plan), new StepTiming("factcheck", services.Clock.GetUtcNow(), 0))
-                : await Timed(services.Clock, "factcheck", () => FactCheck().RunAsync(request, research.Findings, travel.Plan, null, draft, cancellationToken));
+                : await Timed(services.Clock, "factcheck", () => FactCheck(0).RunAsync(request, research.Findings, travel.Plan, null, draft, cancellationToken));
             var steps = variant == RunVariant.SingleAgent ? [research.Step, step] : new[] { research.Step, travel.Step, step };
             state = new RunState(
                 request, research.Findings, travel.Plan, check, 0, services.Sources.Snapshot(), services.Budget.Usage, services.Budget.Agents,
@@ -248,10 +265,12 @@ public static class BriefingWorkflow
         {
             var current = (state ?? throw new InvalidOperationException("Entscheid ohne Briefing.")) with
             {
-                Approvals = [.. state.Approvals, new ApprovalRecord(decision.Approved, decision.Comment, services.Clock.GetUtcNow())],
+                Approvals = [.. state.Approvals, new ApprovalRecord(decision.Approved, decision.Comment, services.Clock.GetUtcNow(), services.Surface)],
             };
+            services.Report(RunStep.Approval, StepState.Completed, state.Rejections);
             using var activity = WeibelTelemetry.Source.StartActivity("approval.decision");
             activity?.SetTag("weibel.approval.approved", decision.Approved);
+            activity?.SetTag("weibel.approval.via", services.Surface.ToString().ToLowerInvariant());
             if (decision.Approved)
             {
                 state = Snapshot(current);
@@ -273,7 +292,7 @@ public static class BriefingWorkflow
             // AK-6.2: the author revises with the comment; the fact check starts again with its own round counter.
             var revision = new AuthorRevision(current.Checked.Briefing, [], decision.Comment);
             var (check, step) = await Timed(
-                services.Clock, $"factcheck nach Ablehnung {rejections}", () => FactCheck().RunAsync(current.Request, current.Research, current.Travel, revision, cancellationToken));
+                services.Clock, $"factcheck nach Ablehnung {rejections}", () => FactCheck(rejections).RunAsync(current.Request, current.Research, current.Travel, revision, cancellationToken));
             state = Snapshot(current with
             {
                 Checked = check,
@@ -297,9 +316,11 @@ public static class BriefingWorkflow
             }
 
             services.OnApprovalRequested?.Invoke(Snapshot(current));
+            services.Report(RunStep.Approval, StepState.Started, current.Rejections);
             var maxRejections = current.WithoutResearch ? current.Rejections + 1 : services.Configuration.Workflow.MaxRejections;
+            var note = current.Checked.Note;
             await context.SendMessageAsync(
-                new ApprovalRequest(markdown, current.Checked.Note.Passed, current.Rejections, maxRejections),
+                new ApprovalRequest(markdown, note.Passed, current.Rejections, maxRejections, note.OpenReviewIssues, note.RemovedSentences.Count),
                 cancellationToken: cancellationToken);
         }
 
@@ -318,13 +339,28 @@ public static class BriefingWorkflow
                 rejection, check.Note, check.Rounds, check.CitationValidityBeforeCleanup, references == 0 ? 1.0 : (double)valid / references);
         }
 
-        /// <summary>The writer and reviewer of the variant (plan.md, section 1).</summary>
-        private FactCheck FactCheck() => new(
+        /// <summary>The writer and reviewer of the variant (plan.md, section 1); its stages are reported for <paramref name="version"/>.</summary>
+        private FactCheck FactCheck(int version) => new(
             variant == RunVariant.SingleAgent
                 ? new SingleAgent(services.Configuration, [], [], services.Sources, services.TravelLog, services.Budget, services.Backends.Single)
                 : new AuthorAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Author),
             variant == RunVariant.Workflow ? new ReviewerAgent(services.Configuration, services.Sources, services.Budget, services.Backends.Reviewer) : null,
-            services.Sources);
+            services.Sources,
+            (stage, round) =>
+            {
+                var (step, state) = stage switch
+                {
+                    FactCheckStage.Started => (RunStep.FactCheck, StepState.Started),
+                    FactCheckStage.AuthorStarted => (RunStep.Author, StepState.Started),
+                    FactCheckStage.AuthorCompleted => (RunStep.Author, StepState.Completed),
+                    FactCheckStage.ReviewerStarted => (RunStep.Reviewer, StepState.Started),
+                    FactCheckStage.ReviewerCompleted => (RunStep.Reviewer, StepState.Completed),
+                    FactCheckStage.CleanupStarted => (RunStep.Cleanup, StepState.Started),
+                    FactCheckStage.CleanupCompleted => (RunStep.Cleanup, StepState.Completed),
+                    _ => (RunStep.FactCheck, StepState.Completed),
+                };
+                services.Report(step, state, version, round);
+            });
 
         protected override async ValueTask OnCheckpointingAsync(IWorkflowContext context, CancellationToken cancellationToken = default)
         {

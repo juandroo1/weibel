@@ -36,7 +36,8 @@ public sealed record RunReport(
     ReportResearch Research,
     ReportTravel Travel,
     IReadOnlyList<SourceOutage> Outages,
-    IReadOnlyList<string> Outputs)
+    IReadOnlyList<string> Outputs,
+    RunSurface Origin = RunSurface.Cli)
 {
     public static JsonSerializerOptions Json { get; } = new()
     {
@@ -88,7 +89,8 @@ public sealed record RunReport(
                 state.Sources.Sources.Count),
             new ReportTravel(state.Checked.Travel?.Recommended, state.Checked.Travel?.Alternative, state.Travel?.Issues ?? [], state.Travel?.RejectedToolCalls ?? []),
             state.Outages ?? [],
-            outputs);
+            outputs,
+            record.Origin);
     }
 
     /// <summary>The report as JSON; should a tool name an agent invented carry the canary, it is masked (AK-8.1).</summary>

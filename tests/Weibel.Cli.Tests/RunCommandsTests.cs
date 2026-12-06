@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
@@ -17,7 +19,11 @@ public class RunCommandsTests
     private sealed record Result(int ExitCode, string Output, string Error);
 
     /// <param name="input">What the human types at the approval; null: no terminal.</param>
-    private static async Task<Result> RunAsync(RunFixture fixture, string? input, AgentBackends? backends, (string, string?)[]? variables, params string[] args)
+    private static Task<Result> RunAsync(RunFixture fixture, string? input, AgentBackends? backends, (string, string?)[]? variables, params string[] args) =>
+        RunAsync(fixture, input, backends, variables, Token, args);
+
+    private static async Task<Result> RunAsync(
+        RunFixture fixture, string? input, AgentBackends? backends, (string, string?)[]? variables, CancellationToken cancellationToken, params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -28,7 +34,7 @@ public class RunCommandsTests
             Backends = backends ?? RunFixture.Backends(),
             Prompt = writer => new ConsoleApprovalPrompt(writer, new StringReader(input ?? ""), input is not null),
         };
-        var exitCode = await WeibelCli.RunAsync(args, output, error, TestConfiguration.From(fixture.Variables(variables ?? [])), services, Token);
+        var exitCode = await WeibelCli.RunAsync(args, output, error, TestConfiguration.From(fixture.Variables(variables ?? [])), services, cancellationToken);
         return new Result(exitCode, output.ToString().ReplaceLineEndings("\n"), error.ToString().ReplaceLineEndings("\n"));
     }
 
@@ -175,6 +181,42 @@ public class RunCommandsTests
         Assert.Equal(ExitCodes.BudgetExceeded, result.ExitCode);
         Assert.Matches(@"^Lauf \S+ abgebrochen: Budget erreicht: 4 von höchstens 4 LLM-Aufrufen \(WEIBEL_BUDGET_MAX_LLM_CALLS\)\. Der Checkpoint bleibt zur Analyse erhalten\.\n$", result.Error);
         Assert.Contains("abgebrochen (Budget)", (await RunAsync(fixture, null, "runs")).Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ctrl_c_during_the_run_ends_it_as_cancelled()
+    {
+        await using var fixture = new RunFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var backends = RunFixture.Backends() with { Research = new CancellingChatClient(cancellation) };
+
+        var result = await RunAsync(fixture, "f\n", backends, null, cancellation.Token, Brief);
+
+        Assert.Equal(ExitCodes.Error, result.ExitCode);
+        Assert.Matches(@"^Lauf \S+ abgebrochen\. Der Checkpoint bleibt zur Analyse erhalten\.\n$", result.Error);
+        var runs = await RunAsync(fixture, null, "runs");
+        Assert.Matches(@"\n\S+\s+abgebrochen\s+08\.12\.2026", runs.Output);
+        Assert.DoesNotContain("(Budget)", runs.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Stands for Ctrl+C: cancels the run's token at the first LLM call.</summary>
+    private sealed class CancellingChatClient(CancellationTokenSource cancellation) : IChatClient
+    {
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            cancellation.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("Das Token des Laufs kommt nicht beim Modell an.");
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
     }
 
     [Fact]

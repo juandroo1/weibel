@@ -1,5 +1,6 @@
 using Weibel.Agents.Author;
 using Weibel.Agents.Research;
+using Weibel.Agents.Review;
 using Weibel.Agents.Travel;
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
@@ -17,6 +18,9 @@ public enum RunStatus
     Rejected,
     BudgetExceeded,
     Failed,
+
+    /// <summary>Ended by its cancellation token (spec 002, AK-2.4); not continued.</summary>
+    Cancelled,
 }
 
 /// <summary>A step of the workflow with its start and machine time (run-report.json, AK-7.1).</summary>
@@ -56,12 +60,15 @@ public sealed record FactCheckSummary(
     double CitationValidityBeforeCleanup,
     double CitationValidityAfterCleanup);
 
-/// <summary>A decision of the human, with its time.</summary>
-public sealed record ApprovalRecord(bool Approved, string? Comment, DateTimeOffset At);
+/// <summary>A decision of the human, with its time and where it was made (spec 002, AK-6.2).</summary>
+public sealed record ApprovalRecord(bool Approved, string? Comment, DateTimeOffset At, RunSurface Via = RunSurface.Cli);
 
 /// <summary>What the human sees before anything is output (AK-6.1): briefing, travel and «Prüfvermerk» as Markdown.</summary>
 /// <param name="Rejections">Rejections so far in this run.</param>
-public sealed record ApprovalRequest(string Markdown, bool Passed, int Rejections, int MaxRejections);
+/// <param name="OpenReviewIssues">Defects the reviewer left open in the text (AK-5.4), for marking them (spec 002, AK-3.2).</param>
+/// <param name="RemovedSentences">Sentences the cleanup removed (AK-5.4).</param>
+public sealed record ApprovalRequest(
+    string Markdown, bool Passed, int Rejections, int MaxRejections, IReadOnlyList<ReviewIssue>? OpenReviewIssues = null, int RemovedSentences = 0);
 
 /// <summary>The human's decision (AK-6.2); a rejection needs a comment.</summary>
 public sealed record ApprovalDecision(bool Approved, string? Comment)
