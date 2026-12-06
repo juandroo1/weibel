@@ -106,7 +106,7 @@ Szenario-Set (Endstand): mindestens 30 Szenarien, davon 20 `dev` und 10 `test`. 
 - Durable Execution mit dem Durable-Task-Paket des Agent Framework statt dateibasierter Checkpoints?
 - Unterschiedliche Modelle pro Rolle (z. B. kleines Modell für Reise-Agent und Prüfer) als zusätzliche Ablation?
 - Ablation Anzahl Revisionsrunden (0, 1, 2)?
-- Web-UI (Blazor) für Läufe und Freigaben mit Link zum Trace?
+- Web-UI (Blazor) für Läufe und Freigaben mit Link zum Trace? → Spec 002 (`specs/002-web-ui/`).
 - Fortsetzen eines Laufs nach Budgetabbruch mit höherem Budget?
 - Eigener Ausgabeordner (z. B. `weibel brief --out <dir>` oder `WEIBEL_OUTPUT_DIR`), damit `briefing.md` und `anreise.ics` im Container direkt auf dem Host landen statt im Volume `weibel-data`?
 - Lücken der Recherche sachlich statt in der Ich-Form formulieren («Abstimmungsergebnisse zu 23.055 liegen nicht vor» statt «habe ich nicht geprüft»)? Sie erscheinen im Briefing unter «Hinweise zur Recherche». Änderung an `prompts/research.md`, erst mit Eval-Vergleich (ab Phase 3).

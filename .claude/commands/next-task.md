@@ -1,8 +1,8 @@
-Lies `CLAUDE.md` sowie `specs/001-weibel/spec.md`, `plan.md` und `tasks.md`.
+Lies `CLAUDE.md` sowie `spec.md`, `plan.md` und `tasks.md` der aktiven Spec (laut `CLAUDE.md` `specs/002-web-ui/`), bei Bezügen auch `specs/001-weibel/`.
 
 Bearbeite den Task $ARGUMENTS. Ist nichts angegeben, nimm den ersten offenen Task in `tasks.md`.
 
-1. `git checkout main && git pull`, dann Branch `task/<nr>-<kurzname>` anlegen (Ausnahmen: Task 0.0 kann im Repo Parlament-RAG stattfinden, Task 0.1 läuft direkt auf `main`, siehe tasks.md).
+1. `git checkout main && git pull`, dann Branch anlegen, wie ihn `tasks.md` der aktiven Spec vorgibt (Spec 002: `task/002-<nr>-<kurzname>`).
 2. Fasse zusammen, was der Task verlangt und welche Akzeptanzkriterien aus `spec.md` betroffen sind.
 3. Prüfe bei neuen Funktionen des Agent Framework, des MCP-SDK oder des Anthropic-Pakets die aktuelle Doku oder die offiziellen Samples, bevor du Code schreibst.
 4. Schlage einen kurzen Umsetzungsplan vor (Dateien, Tests, Instruktionen im Wortlaut, Änderungen an Docker oder `.env.example`, offene Punkte) und warte auf meine Bestätigung.
