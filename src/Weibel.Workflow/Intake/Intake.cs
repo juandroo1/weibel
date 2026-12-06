@@ -7,10 +7,29 @@ using Weibel.Core.Requests;
 
 namespace Weibel.Workflow.Intake;
 
+/// <summary>The input field an intake error belongs to, so that a form can show the message next to it.</summary>
+public enum IntakeField
+{
+    Date,
+    Time,
+    From,
+    To,
+    Topic,
+    BusinessNumber,
+    Language,
+    Buffer,
+}
+
+/// <summary>One reason to reject a request, with the field it belongs to.</summary>
+public sealed record IntakeError(IntakeField Field, string Message);
+
 /// <summary>Result of the intake: the checked request, or every reason to reject it.</summary>
-public sealed record IntakeResult(BriefingRequest? Request, IReadOnlyList<string> Errors)
+public sealed record IntakeResult(BriefingRequest? Request, IReadOnlyList<IntakeError> FieldErrors)
 {
     public bool IsValid => Request is not null;
+
+    /// <summary>The messages in the order they were found, without fields (CLI, evals).</summary>
+    public IReadOnlyList<string> Errors { get; } = [.. FieldErrors.Select(error => error.Message)];
 }
 
 /// <summary>
@@ -24,7 +43,7 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
     public IntakeResult Validate(BriefingInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var errors = new List<string>();
+        var errors = new List<IntakeError>();
 
         var appointment = Appointment(input.Date, input.Time, errors);
         if (appointment is { } start)
@@ -33,11 +52,11 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
             var latest = now.AddMonths(MaxMonthsAhead);
             if (start <= now)
             {
-                errors.Add($"Der Termin {SwissTime.Format(start)} liegt in der Vergangenheit (jetzt: {SwissTime.Format(now)}).");
+                errors.Add(new(IntakeField.Date, $"Der Termin {SwissTime.Format(start)} liegt in der Vergangenheit (jetzt: {SwissTime.Format(now)})."));
             }
             else if (start > latest)
             {
-                errors.Add($"Der Termin {SwissTime.Format(start)} liegt mehr als {MaxMonthsAhead} Monate in der Zukunft (spätestens {SwissTime.Format(latest)}).");
+                errors.Add(new(IntakeField.Date, $"Der Termin {SwissTime.Format(start)} liegt mehr als {MaxMonthsAhead} Monate in der Zukunft (spätestens {SwissTime.Format(latest)})."));
             }
         }
 
@@ -45,12 +64,12 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
         var businessNumber = Clean(input.BusinessNumber);
         if (topic is null && businessNumber is null)
         {
-            errors.Add("Thema oder Geschäftsnummer angeben.");
+            errors.Add(new(IntakeField.Topic, "Thema oder Geschäftsnummer angeben."));
         }
 
         if (businessNumber is not null && !BusinessNumberFormat().IsMatch(businessNumber))
         {
-            errors.Add($"Geschäftsnummer '{businessNumber}' hat ein unbekanntes Format: erwartet z. B. 24.012 oder 23.4010.");
+            errors.Add(new(IntakeField.BusinessNumber, $"Geschäftsnummer '{businessNumber}' hat ein unbekanntes Format: erwartet z. B. 24.012 oder 23.4010."));
         }
 
         var language = Language(input.Language, errors);
@@ -58,18 +77,18 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
         var buffer = input.BufferMinutes ?? BriefingRequest.DefaultBufferMinutes;
         if (buffer is < 0 or > BriefingRequest.MaxBufferMinutes)
         {
-            errors.Add($"Puffer {buffer} Minuten liegt ausserhalb von 0 bis {BriefingRequest.MaxBufferMinutes} Minuten.");
+            errors.Add(new(IntakeField.Buffer, $"Puffer {buffer} Minuten liegt ausserhalb von 0 bis {BriefingRequest.MaxBufferMinutes} Minuten."));
         }
 
         var from = Clean(input.From);
         var to = Clean(input.To) ?? BriefingRequest.DefaultDestination;
         if (from is null)
         {
-            errors.Add("Startort fehlt.");
+            errors.Add(new(IntakeField.From, "Startort fehlt."));
         }
         else if (PlaceKey(from) == PlaceKey(to))
         {
-            errors.Add($"Startort und Zielhaltestelle sind gleich ({to}).");
+            errors.Add(new(IntakeField.From, $"Startort und Zielhaltestelle sind gleich ({to})."));
         }
 
         return errors.Count > 0
@@ -77,14 +96,14 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
             : new IntakeResult(new BriefingRequest(appointment!.Value, from!, to, topic, businessNumber, language, buffer, options.WalkMinutes), []);
     }
 
-    private static DateTimeOffset? Appointment(string? dateText, string? timeText, List<string> errors)
+    private static DateTimeOffset? Appointment(string? dateText, string? timeText, List<IntakeError> errors)
     {
         DateOnly? date = null;
         TimeOnly? time = null;
 
         if (Clean(dateText) is not { } dateValue)
         {
-            errors.Add("Datum fehlt.");
+            errors.Add(new(IntakeField.Date, "Datum fehlt."));
         }
         else if (DateOnly.TryParseExact(dateValue, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
         {
@@ -92,12 +111,12 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
         }
         else
         {
-            errors.Add($"Datum '{dateValue}' ist ungültig: erwartet JJJJ-MM-TT, z. B. 2027-03-02.");
+            errors.Add(new(IntakeField.Date, $"Datum '{dateValue}' ist ungültig: erwartet JJJJ-MM-TT, z. B. 2027-03-02."));
         }
 
         if (Clean(timeText) is not { } timeValue)
         {
-            errors.Add("Uhrzeit fehlt.");
+            errors.Add(new(IntakeField.Time, "Uhrzeit fehlt."));
         }
         else if (TimeOnly.TryParseExact(timeValue, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTime))
         {
@@ -105,7 +124,7 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
         }
         else
         {
-            errors.Add($"Uhrzeit '{timeValue}' ist ungültig: erwartet HH:MM, z. B. 10:00.");
+            errors.Add(new(IntakeField.Time, $"Uhrzeit '{timeValue}' ist ungültig: erwartet HH:MM, z. B. 10:00."));
         }
 
         if (date is null || time is null)
@@ -115,14 +134,14 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
 
         if (!SwissTime.TryCreate(date.Value, time.Value, out var appointment))
         {
-            errors.Add($"Die Uhrzeit {time.Value:HH\\:mm} gibt es am {date.Value:yyyy-MM-dd} in der Schweiz nicht (Umstellung auf Sommerzeit).");
+            errors.Add(new(IntakeField.Time, $"Die Uhrzeit {time.Value:HH\\:mm} gibt es am {date.Value:yyyy-MM-dd} in der Schweiz nicht (Umstellung auf Sommerzeit)."));
             return null;
         }
 
         return appointment;
     }
 
-    private static BriefingLanguage Language(string? text, List<string> errors)
+    private static BriefingLanguage Language(string? text, List<IntakeError> errors)
     {
         switch (Clean(text)?.ToLowerInvariant())
         {
@@ -131,7 +150,7 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
             case "fr":
                 return BriefingLanguage.Fr;
             default:
-                errors.Add($"Sprache '{Clean(text)}' wird nicht unterstützt: de oder fr.");
+                errors.Add(new(IntakeField.Language, $"Sprache '{Clean(text)}' wird nicht unterstützt: de oder fr."));
                 return BriefingLanguage.De;
         }
     }

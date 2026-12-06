@@ -1,14 +1,10 @@
-using System.Diagnostics;
 using System.Globalization;
 
 using Microsoft.Extensions.Configuration;
 
 using Weibel.Core.Budget;
 using Weibel.Core.Configuration;
-using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
-using Weibel.Core.Telemetry;
-using Weibel.Workflow.Intake;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Cli;
@@ -26,7 +22,8 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
             return ExitCodes.Error;
         }
 
-        var intake = new Intake(services.Clock, config.Workflow).Validate(input);
+        var launcher = Launcher(config);
+        var intake = launcher.Validate(input);
         if (intake.Request is not { } request)
         {
             await error.WriteLineAsync("Anfrage ungültig:");
@@ -39,50 +36,32 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
         }
 
         using var telemetry = services.StartTelemetry(config.Telemetry);
-        var runId = RunId.New(services.Clock);
         RunResult result;
-        using (var activity = WeibelTelemetry.Source.StartActivity("weibel.brief"))
+        await using (var prepared = await launcher.PrepareAsync(request, "weibel.brief", cancellationToken))
         {
-            activity?.SetTag("weibel.run_id", runId.Value);
-            var settings = config.McpSettings;
             // AK-8.3: one server missing is a partial result with a note; without both there is nothing to brief.
-            var (parlament, parlamentError) = await TryConnectAsync(settings, settings.Parlament, cancellationToken);
-            var (perron, perronError) = await TryConnectAsync(settings, settings.Perron, cancellationToken);
-            if (parlament is null && perron is null)
+            if (!prepared.CanRun)
             {
-                await error.WriteLineAsync($"{settings.Parlament.DisplayName} nicht erreichbar: {parlamentError}");
-                await error.WriteLineAsync($"{settings.Perron.DisplayName} nicht erreichbar: {perronError}");
+                foreach (var outage in prepared.Outages)
+                {
+                    await error.WriteLineAsync($"{outage.Server.DisplayName} nicht erreichbar: {outage.Reason}");
+                }
+
                 await error.WriteLineAsync("Ohne beide Server ist kein Briefing möglich.");
-                activity?.SetStatus(ActivityStatusCode.Error);
                 return ExitCodes.Error;
             }
 
-            if (parlament is null)
+            foreach (var outage in prepared.Outages)
             {
-                await error.WriteLineAsync($"{settings.Parlament.DisplayName} nicht erreichbar: {parlamentError} Der Lauf geht ohne Recherche weiter (nur Anreise).");
+                var consequence = outage.Server == config.McpSettings.Parlament
+                    ? "Der Lauf geht ohne Recherche weiter (nur Anreise)."
+                    : "Der Lauf geht ohne Anreise weiter.";
+                await error.WriteLineAsync($"{outage.Server.DisplayName} nicht erreichbar: {outage.Reason} {consequence}");
             }
 
-            if (perron is null)
-            {
-                await error.WriteLineAsync($"{settings.Perron.DisplayName} nicht erreichbar: {perronError} Der Lauf geht ohne Anreise weiter.");
-            }
-
-            await using (parlament)
-            await using (perron)
-            {
-                await output.WriteLineAsync($"Lauf {runId}: Recherche und Reise laufen …");
-                var run = new RunServices(config, new RunBudget(config.Budget), services.Backends)
-                {
-                    ParlamentTools = parlament?.Select(McpSettings.ParlamentTools),
-                    PerronTools = perron?.Select(McpSettings.PerronTools),
-                    ParlamentError = parlamentError,
-                    PerronError = perronError,
-                    Clock = services.Clock,
-                };
-                var prompt = noWait ? NoApprovalPrompt.Instance : services.Prompt(output);
-                result = await new BriefingRunner(Store(config), services.Clock).StartAsync(runId, request, run, prompt, activity?.TraceId.ToString(), cancellationToken);
-                SetStatus(activity, result);
-            }
+            await output.WriteLineAsync($"Lauf {prepared.RunId}: Recherche und Reise laufen …");
+            var prompt = noWait ? NoApprovalPrompt.Instance : services.Prompt(output);
+            result = await prepared.RunAsync(prompt, cancellationToken);
         }
 
         return await ReportAsync(result, config, output, error);
@@ -121,15 +100,7 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
             : services.Prompt(output);
 
         using var telemetry = services.StartTelemetry(config.Telemetry);
-        RunResult result;
-        using (var activity = WeibelTelemetry.Source.StartActivity("weibel.resume"))
-        {
-            activity?.SetTag("weibel.run_id", runId.Value);
-            var run = new RunServices(config, new RunBudget(config.Budget), services.Backends) { Clock = services.Clock };
-            result = await new BriefingRunner(Store(config), services.Clock).ResumeAsync(runId, run, prompt, activity?.TraceId.ToString(), cancellationToken);
-            SetStatus(activity, result);
-        }
-
+        var result = await Launcher(config).ResumeAsync(runId, prompt, "weibel.resume", cancellationToken);
         return await ReportAsync(result, config, output, error);
     }
 
@@ -143,7 +114,7 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
             return ExitCodes.Error;
         }
 
-        var store = Store(config);
+        var store = Launcher(config).Store;
         var runs = await store.ListAsync(cancellationToken);
         if (runs.Count == 0)
         {
@@ -172,27 +143,7 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
     private static string Cost(BudgetUsage usage) =>
         string.Create(CultureInfo.InvariantCulture, $"{(usage.CostEstimated ? "≈ " : "")}{usage.CostUsd:0.0000}");
 
-    private static RunStore Store(WeibelConfiguration config) => new(config.Data.DataDirectory);
-
-    /// <summary>The server's tools, or the reason it could not be connected.</summary>
-    private async Task<(McpToolSource? Source, string? Error)> TryConnectAsync(McpSettings settings, McpServerDefinition server, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return (await McpToolSource.ConnectAsync(server, settings.Timeout, settings.RecordDirectory, services.McpHttp(server), cancellationToken), null);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
-        {
-            var message = exception.Message.TrimEnd();
-            return (null, message.EndsWith('.') ? message : message + ".");
-        }
-    }
-
-    private static void SetStatus(Activity? activity, RunResult result)
-    {
-        activity?.SetTag("weibel.run.status", result.Status.ToString());
-        activity?.SetStatus(result.Status is RunStatus.Failed or RunStatus.BudgetExceeded ? ActivityStatusCode.Error : ActivityStatusCode.Ok, result.Message);
-    }
+    private RunLauncher Launcher(WeibelConfiguration config) => new(config, services.Clock, services.Backends, services.McpHttp);
 
     private static async Task<int> ReportAsync(RunResult result, WeibelConfiguration config, TextWriter output, TextWriter error)
     {
