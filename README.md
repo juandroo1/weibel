@@ -306,9 +306,11 @@ docker compose run --rm -v "$PWD/out:/out" --entrypoint cp weibel -r /data/runs/
 | Exit-Code | Bedeutung |
 |---|---|
 | 0 | fertig: freigegeben oder endgültig abgelehnt |
-| 1 | Fehler (ungültige Anfrage, beide MCP-Server nicht erreichbar, Abbruch während der Arbeit) |
+| 1 | Fehler (ungültige Anfrage, beide MCP-Server nicht erreichbar) oder abgebrochen (Ctrl+C während der Arbeit; Status «abgebrochen», der Checkpoint bleibt, ein Fortsetzen ist nicht vorgesehen) |
 | 2 | wartet auf Freigabe |
 | 3 | Budget erreicht; der Checkpoint bleibt zur Analyse, ein Fortsetzen ist nicht vorgesehen |
+
+Neben `run.json` liegen im Ordner des Laufs `approval.json` (die Ansicht der Freigabe, solange der Lauf wartet) und `run.lock`. Die Sperre hält, wer den Lauf gerade ausführt oder auf die Freigabe im Terminal wartet; ein zweites `resume` meldet dann «Lauf … wird gerade an anderer Stelle ausgeführt.» `run.json` und `run-report.json` nennen in `origin` und `approvals[].via`, wo der Lauf gestartet und entschieden wurde (`cli`, `web` oder `eval`).
 
 ### Budget und Kosten
 
