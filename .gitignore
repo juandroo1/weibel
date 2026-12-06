@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 /data/
 # evals/results/ is committed on purpose (basis for the README report)
 
+# Tailwind standalone CLI (downloaded by src/Weibel.Web/Tailwind.targets) and the CSS it generates
+/.tools/
+/src/Weibel.Web/wwwroot/css/app.css

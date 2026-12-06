@@ -1,0 +1,34 @@
+/*
+  Input of Tailwind CSS v4 (plan.md of spec 002, section 2); the standalone CLI writes wwwroot/css/app.css.
+  Classes are found only in the sources named here and never built from parts (bg-{farbe}-600).
+*/
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@source "../Components";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  /* Federal red as accent; text and button colours meet WCAG AA on white (AK-7.2). */
+  --color-accent-50: #fdf2f2;
+  --color-accent-600: #b91c1c;
+  --color-accent-700: #991b1b;
+  --color-accent-800: #7f1d1d;
+}
+
+@layer base {
+  /* Visible keyboard focus everywhere (AK-7.2). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-700;
+  }
+}
+
+/* Shown by Blazor (element style) after an unhandled error. */
+#blazor-error-ui {
+  @apply fixed inset-x-0 bottom-0 z-50 hidden bg-amber-100 px-5 py-3 text-amber-950 shadow-md;
+}
+
+#blazor-error-ui .dismiss {
+  @apply absolute right-3 top-2 cursor-pointer;
+}
