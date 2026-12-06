@@ -15,6 +15,7 @@ public class ProjectStructureTests
         { "Weibel.Cli", ["Weibel.Core", "Weibel.Workflow"] },
         { "Weibel.Evals", ["Weibel.Agents", "Weibel.Core", "Weibel.Workflow"] },
         { "Weibel.Mocks", ["Weibel.Core"] },
+        { "Weibel.Web", ["Weibel.Core", "Weibel.Workflow"] },
     };
 
     [Theory]

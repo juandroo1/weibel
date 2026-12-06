@@ -260,6 +260,7 @@ Im Container braucht es `WEIBEL_LLM_BACKEND=api` mit `ANTHROPIC_API_KEY`. Lokal 
 | `Weibel.Cli` | CLI `weibel` (`brief`, `resume`, `runs`, `check`) |
 | `Weibel.Evals` | Eval-Runner, Prüfungen, Judge, Report |
 | `Weibel.Mocks` | Replay-Mock-MCP-Server für Tests und Evals |
+| `Weibel.Web` | Web-UI (Spec 002): Blazor mit Interactive Server, Tailwind CSS |
 | `samples/Weibel.Spike` | Spike zum Agent Framework (Task 1.1): Agent mit MCP-Tools, strukturierte Ausgabe, Fan-out, Freigabe mit Checkpoint über Prozessgrenzen |
 
 ## Entwicklung
@@ -279,6 +280,19 @@ Konfiguration über `.env` (Vorlage: [`.env.example`](.env.example)). Ohne `.env
 dotnet run --project src/Weibel.Cli -- check              # Konfiguration, MCP-Server und ein kurzer Aufruf pro Modell
 dotnet run --project src/Weibel.Cli -- check --no-model   # ohne LLM-Aufruf
 ```
+
+### Web-UI
+
+Die Web-UI ([Spec 002](specs/002-web-ui/spec.md)) entsteht Task für Task; welche Funktionen schon da sind, zeigt [`tasks.md`](specs/002-web-ui/tasks.md). Sie läuft lokal mit dem Abo-Backend, wie das CLI, und teilt mit ihm den Datenordner `WEIBEL_DATA_DIR`:
+
+```bash
+dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
+```
+
+- Sie lauscht nur auf `127.0.0.1` (`WEIBEL_WEB_URLS`); eine andere Adresse ausserhalb eines Containers verhindert den Start.
+- `GET /health` meldet `Healthy`, wenn beide MCP-Server mit ihren Tools antworten, sonst `Degraded` mit dem Grund pro Server (ohne Modellaufruf).
+- Gestaltung mit Tailwind CSS v4 ohne Node: Der erste Build lädt die Standalone-CLI in der Version aus `src/Weibel.Web/tailwind.json`, prüft ihre SHA-256 und erzeugt `wwwroot/css/app.css`. Stimmt die Prüfsumme nicht, bricht der Build ab. Für eine neue Version `version`, `release` und die Prüfsummen aus `sha256sums.txt` des Releases eintragen.
+- Content-Security-Policy ohne Inline-Skripte, Antiforgery, Spans der Seitenaufrufe im Aspire Dashboard (Service `weibel-web`).
 
 ### Briefing erstellen und freigeben
 
@@ -406,6 +420,13 @@ Trace                 4bf92f3577b34da6a3ce929d0e0e4736 (im Aspire Dashboard)
 ```
 
 Im Container gibt es die Claude-Code-CLI nicht: Die Modellprüfung braucht dort `WEIBEL_LLM_BACKEND=api`, sonst `--no-model`.
+
+Die Web-UI im Container (Profil `web`, `http://127.0.0.1:18080`) ist für die Mocks und für Demos mit `api` gedacht:
+
+```bash
+PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp PERRON_MCP_URL=http://mock-perron:8080/mcp \
+  docker compose --profile web --profile test up -d --build --wait
+```
 
 ### Mock-MCP-Server
 

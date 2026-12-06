@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Weibel.Web</RootNamespace>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!--
+      Brings blazor.web.js (package Microsoft.AspNetCore.App.Internal.Assets). The SDK sets it only if .razor files
+      exist at restore; the restore layer of the Dockerfile has only the project file.
+    -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Weibel.Core\Weibel.Core.csproj" />
+    <ProjectReference Include="..\Weibel.Workflow\Weibel.Workflow.csproj" />
+  </ItemGroup>
+
+  <Import Project="Tailwind.targets" />
+
+</Project>

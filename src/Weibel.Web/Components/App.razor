@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    @* No favicon file: an empty one spares the browser a 404. *@
+    <link rel="icon" href="data:," />
+    <ResourcePreloader />
+    <link rel="stylesheet" href="@Assets["css/app.css"]" />
+    <link rel="stylesheet" href="@Assets["Weibel.Web.styles.css"]" />
+    @* No ImportMap: it renders an inline script, which the Content-Security-Policy does not allow. *@
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+<body class="min-h-screen bg-stone-50 font-sans text-stone-900 antialiased">
+    <Routes @rendermode="PageRenderMode" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>Interactive Server everywhere, except pages that must render statically (error page).</summary>
+    private IComponentRenderMode? PageRenderMode => HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

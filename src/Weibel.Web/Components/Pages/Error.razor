@@ -1,0 +1,22 @@
+@page "/Error"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Diagnostics
+
+<PageTitle>Fehler – Weibel</PageTitle>
+
+<h1 class="text-2xl font-semibold text-accent-700">Ein Fehler ist aufgetreten</h1>
+<p class="mt-3">Die Anfrage konnte nicht verarbeitet werden. Laufende Läufe sind davon nicht betroffen; ihr Stand liegt im Datenordner.</p>
+
+@if (RequestId is not null)
+{
+    <p class="mt-3 text-sm text-stone-600">Kennung für das Log und den Trace: <code>@RequestId</code></p>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() => RequestId = Activity.Current?.TraceId.ToString() ?? HttpContext?.TraceIdentifier;
+}

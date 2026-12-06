@@ -44,13 +44,27 @@ public class CiConfigTests
     {
         var commands = Commands("docker");
 
-        Assert.Equal("docker compose --profile evals build", commands[0]);
+        Assert.Equal("docker compose --profile evals --profile web build", commands[0]);
         Assert.StartsWith("docker compose --profile test up -d --wait", commands[1], StringComparison.Ordinal);
         Assert.Equal(
             "docker compose run --rm -e PARLAMENT_MCP_URL=http://mock-parlament:8080/mcp -e PERRON_MCP_URL=http://mock-perron:8080/mcp weibel check --no-model",
             commands[2]);
-        Assert.Equal("docker compose --profile evals --profile test down -v", commands[^1]);
+        Assert.Equal("docker compose --profile evals --profile test --profile web down -v", commands[^1]);
         Assert.Equal("always()", Step("docker", "Stop and remove")["if"]);
+    }
+
+    [Fact]
+    public void Docker_job_checks_the_web_ui_against_the_mocks()
+    {
+        var start = Step("docker", "Start web UI against the mocks");
+        var smoke = (string)Step("docker", "Web UI smoke test")["run"];
+
+        Assert.Equal("docker compose --profile web --profile test up -d --wait --wait-timeout 120", (string)start["run"]);
+        Assert.Equal("http://mock-parlament:8080/mcp", Map(start["env"])["PARLAMENT_MCP_URL"]);
+        Assert.Equal("http://mock-perron:8080/mcp", Map(start["env"])["PERRON_MCP_URL"]);
+        Assert.Contains("http://127.0.0.1:18080/health", smoke, StringComparison.Ordinal);
+        Assert.Contains("grep -q '\"status\": \"Healthy\"'", smoke, StringComparison.Ordinal);
+        Assert.Contains("http://127.0.0.1:18080/_framework/blazor.web.js", smoke, StringComparison.Ordinal);
     }
 
     [Fact]

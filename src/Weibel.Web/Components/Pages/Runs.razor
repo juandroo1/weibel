@@ -1,0 +1,21 @@
+@page "/runs"
+@inject RunStore Store
+
+<PageTitle>Läufe – Weibel</PageTitle>
+
+<h1 class="text-2xl font-semibold">Läufe</h1>
+
+@if (count == 0)
+{
+    <p class="mt-3">Noch keine Läufe. <a href="" class="font-medium text-accent-700 underline">Starte den ersten Lauf.</a></p>
+}
+else if (count is not null)
+{
+    <p class="mt-3">@count @(count == 1 ? "Lauf" : "Läufe") im Datenordner.</p>
+}
+
+@code {
+    private int? count;
+
+    protected override async Task OnInitializedAsync() => count = (await Store.ListAsync()).Count;
+}
