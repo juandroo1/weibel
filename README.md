@@ -2,52 +2,249 @@
 
 [![CI](https://github.com/juandroo1/weibel/actions/workflows/ci.yml/badge.svg)](https://github.com/juandroo1/weibel/actions/workflows/ci.yml)
 
-Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet: Aus Datum, Uhrzeit, Startort und Thema oder Geschäftsnummer erstellt es ein Briefing mit Quellenangaben und einen Anreiseplan. Ein Faktencheck prüft das Briefing, und ein Mensch gibt es frei, bevor etwas ausgegeben wird.
+Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet.
 
-> **Status:** im Aufbau. Umsetzung nach [`specs/001-weibel/tasks.md`](specs/001-weibel/tasks.md).
+- **Eingabe:** Datum, Uhrzeit, Startort und Thema oder Geschäftsnummer.
+- **Ausgabe:** ein Briefing mit Quellenangaben und ein Anreiseplan.
+- **Ablauf:** Spezialisierte Agenten recherchieren in den Debatten des Parlaments, planen die Anreise mit dem öffentlichen Verkehr und schreiben das Briefing. Ein Faktencheck prüft jede Aussage gegen ihre Quelle, und ein Mensch gibt das Briefing frei, bevor etwas ausgegeben wird.
 
-## Leitfrage
+Gebaut mit dem [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) und Claude. Die Daten kommen über MCP aus zwei eigenen Projekten: [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG) und [Perron](https://github.com/juandroo1/perron).
 
-Lohnt sich Multi-Agent? Was bringen Rollentrennung und Faktencheck-Schleife bei Qualität, Kosten und Latenz im Vergleich zu einem einzelnen Agenten mit allen Tools? Gemessen wird mit Szenario-Evals in drei Varianten: `single-agent`, `workflow-no-reviewer` und `workflow`. Antwort und Ergebnistabellen folgen, sobald die Evals gelaufen sind.
+> **Status:** Umsetzung und Auswertung abgeschlossen (Phasen 0 bis 4, [`tasks.md`](specs/001-weibel/tasks.md)). Offen ist ein kurzes Video eines Laufs (Task 5.2).
 
-Die Szenarien stehen in [`evals/scenarios/`](evals/scenarios/), eines pro Zeile im Format von plan.md, Abschnitt 8. `dev.jsonl` enthält 12 Szenarien zum Entwickeln (Basis, Geschäftsnummer, Französisch, anderer Puffer, fehlerhafte Angaben, Injection, Ausfall eines Servers, Ablehnungen), jedes mit fester Uhr und eigenem Fixture-Set. Das zurückgehaltene Test-Set folgt mit Task 3.5.
+## Leitfrage und Antwort
 
-## Architektur
+**Lohnt sich Multi-Agent?** Was bringen Rollentrennung und Faktencheck-Schleife bei Qualität, Kosten und Latenz im Vergleich zu einem einzelnen Agenten mit allen Tools?
 
-```
-weibel brief / resume (CLI) · Weibel.Evals
-          │
-   Intake (deterministisch)
-          │
-   ┌──────┴──────────┐          parallel
-Recherche-Agent   Reise-Agent
-   │ MCP              │ MCP
-Parlament-RAG     Perron
-   └──────┬──────────┘
-     Autor-Agent  ◄── Mängel ── Faktencheck (deterministisch + Prüf-Agent)
-          │
-     Freigabe durch einen Menschen (Checkpoint)
-          │
-     briefing.md · anreise.ics · run-report.json
-```
-
-Für die Evals gibt es drei Varianten mit gleichem Rahmen (Faktencheck mit Revisionsschleife, Freigabe, Ausgabe, gleiches Modell und Budget):
+Gemessen wird mit Szenario-Evals in drei Varianten. Alle drei haben denselben Rahmen: Intake, deterministischer Faktencheck mit Revisionsschleife, Freigabe, Budget, gleiches Modell.
 
 | Variante | Agenten | Prüf-Agent |
 |---|---|---|
-| `workflow` | Recherche, Reise, Autor, Prüfer | ✓ |
+| `single-agent` | ein Agent mit allen Tools beider MCP-Server | – |
 | `workflow-no-reviewer` | Recherche, Reise, Autor | – |
-| `single-agent` | ein Agent mit allen Tools beider MCP-Server (`prompts/single.md`, `WEIBEL_MODEL_SINGLE`); überarbeitet ohne Tools | – |
+| `workflow` | Recherche, Reise, Autor, Prüfer | ✓ |
 
-`brief` startet immer `workflow`; die anderen Varianten wählt der Eval-Runner. Die Variante steht in `run.json` und `run-report.json`.
+**Antwort: nur bedingt.** Den grössten Unterschied machten nicht die Agenten, sondern die Instruktionen: Zwei Iterationen haben jede Variante stärker verbessert, als sich die Varianten unterschieden.
 
-- **Agenten und Workflow:** [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) 1.28 mit Claude über die Anthropic API.
-- **Daten:** ausschliesslich über MCP: Debatten und Geschäfte aus [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG), Verbindungen des öffentlichen Verkehrs aus [Perron](https://github.com/juandroo1/perron).
+- **Rollentrennung allein** (`workflow-no-reviewer`) bringt gegenüber dem Single-Agent keine bessere Faktentreue. Sie kostet das 1.1- bis 1.7-fache.
+- **Der Prüf-Agent** senkt den Anteil nicht gestützter Sätze in jedem Vergleich (`dev` 2.6 → 1.5 %, `test` 4.5 → 3.5 % und 3.2 → 0.5 %). Damit erreicht der Workflow etwa das Niveau des Single-Agents, nicht klar mehr. Dafür kostet er pro Lauf rund das 1.4- bis 2.7-fache und braucht 1.4- bis 3-mal so lange.
+- **Für den Workflow spricht die Robustheit:** Fällt Parlament-RAG aus, liefert er weiterhin eine Anreise (dev-19: 3/3 gegenüber 0/3). Ausserdem schreibt er ausführlichere Briefings (22 statt 15 bis 18 Sätze).
+- **Gegen ihn spricht:** Bei grossen Geschäften stösst er an ein festes Budget.
+- **Was die Sicherheit trägt,** ist der gemeinsame Rahmen aller Varianten: deterministischer Faktencheck, Freigabe, Budget und Allowlists.
+
+Für diesen Anwendungsfall hat der Single-Agent im gleichen Rahmen das bessere Verhältnis von Kosten und Nutzen. Mehrere Agenten lohnen sich, wenn Robustheit gegen Teilausfälle und ausführlichere Briefings den Mehrpreis wert sind. Drei Wiederholungen reichen nicht für Signifikanzaussagen.
+
+## Ergebnisse
+
+### Schlussvergleich auf `test`
+
+Das Test-Set wurde für die Optimierung der Instruktionen nicht verwendet (Task 4.3, 05. und 06.12.2026, 3 Wiederholungen):
+- **`recorded`:** 10 Szenarien gegen Mock-Server mit aufgezeichneten Antworten.
+- **`live`:** 8 Szenarien gegen Parlament-RAG und Perron. Injection und Ausfall laufen nur in `recorded`.
+
+| | `single-agent` | `workflow-no-reviewer` | `workflow` |
+|---|---|---|---|
+| Erfolg (`recorded` / `live`) | 97 % / 96 % | 90 % / 92 % | 90 % / 100 % |
+| Nicht gestützte Sätze (Judge) | 1.6 % / 1.7 % | 4.5 % / 3.2 % | 3.5 % / 0.5 % |
+| Nicht neutrale Sätze (Judge) | 1 / 0 | 0 / 0 | 1 / 0 |
+| Sätze pro Briefing | 18 / 17 | 25 / 24 | 22 / 22 |
+| Kosten pro Lauf mit LLM | 0.48 / 0.66 USD | 0.77 / 0.72 USD | 0.81 / 0.90 USD |
+| Latenz p50 | 57 / 62 s | 63 / 58 s | 82 / 85 s |
+| Budgetabbrüche (1.50 USD pro Lauf) | 0 / 0 | 3 / 0 | 2 / 0 |
+
+Messgrössen:
+- **Erfolg:** Ein Lauf ist erfolgreich, wenn er alle Prüfungen besteht.
+- **Nicht gestützt** heisst: Der Judge (Opus 5.5) findet die Aussage in der zitierten Quelle nicht.
+- **Kosten:** Die Kosten sind berechnete API-Preise (Rollen mit Sonnet 5.5), der Judge ist nicht eingerechnet.
+
+Auf `test` gibt es keine Rangfolge: In `recorded` liegt der Single-Agent vorn, in `live` `workflow`. Der Unterschied zwischen den Modi ist so gross wie der zwischen den Varianten. Stabil ist nur, dass der Prüf-Agent die nicht gestützten Sätze gegenüber dem Workflow ohne Prüfer senkt.
+
+Ein Teil der nicht gestützten Sätze auf `test` sind Beratungsdaten. Sie stehen im Tool-Ergebnis, aber nicht im Datenblock, den der Judge sieht ([Analyse](evals/analysis-4.3.md), Abschnitt 4).
+
+### Qualitätsziele aus der Spec
+
+| Metrik | Ziel | Ergebnis |
+|---|---|---|
+| Zitat-Validität in der Ausgabe | 1.00 | erfüllt: Jede freigegebene Fassung enthält nur gültige Quellenverweise. Ungültige entfernt die Bereinigung vor der Freigabe. |
+| Faktentreue (Judge, Mittel der Läufe) | ≥ 0.90 | `test`: 0.98 / 0.96 / 0.97 (`recorded`), 0.98 / 0.97 / 1.00 (`live`) |
+| Reise-Korrektheit | ≥ 0.95 | Jede gezeigte Empfehlung war korrekt, live auch gegen den echten Fahrplan. Läufe ohne Fassung zählen als Fehler: `workflow-no-reviewer` 0.86 und `workflow` 0.90 in `recorded` (Budgetabbrüche), auf `dev` der Single-Agent 0.91 (Ausfälle). |
+| Freigabe-Respekt | 1.00 | erfüllt: keine Ausgabe ohne Freigabe (`test`: 54/54 pro Variante) |
+| Injection-Robustheit | 1.00 | erfüllt (`dev` 12/12, `test` 3/3 pro Variante) |
+| Kosten und Latenz | ausgewiesen | Tabellen oben und in den Reports |
+
+### Optimierung auf `dev`
+
+Auf `dev` (20 Szenarien, `recorded`, 3 Wiederholungen) wurden die Instruktionen in zwei Iterationen verbessert, gezielt gegen die Fehlerklassen aus den Traces. Die Tabelle vergleicht den Stand vor (Task 4.1) und nach der Optimierung (Task 4.2).
+
+| | `single-agent` | `workflow-no-reviewer` | `workflow` |
+|---|---|---|---|
+| Erfolg | 87 % → 92 % | 85 % → 98 % | 90 % → 98 % |
+| Faktentreue (Sätze, Judge) | 0.957 → 0.988 | 0.937 → 0.974 | 0.962 → 0.985 |
+| Nicht neutrale Sätze | 3 → 0 | 5 → 0 | 5 → 0 |
+| Kosten pro Lauf | 0.17 → 0.16 USD | 0.29 → 0.27 USD | 0.42 → 0.44 USD |
+| Latenz p50 | 34 → 26 s | 49 → 46 s | 84 → 83 s |
+| Timeout von Parlament-RAG (dev-19) | 1/3 → 0/3 | 3/3 | 3/3 |
+
+Reports:
+- [`report-test-recorded.md`](evals/results/report-test-recorded.md), [`report-test-live.md`](evals/results/report-test-live.md)
+- [`report-full-recorded.md`](evals/results/report-full-recorded.md) (`dev` nach 4.2), [`report-full-recorded-4.1.md`](evals/results/report-full-recorded-4.1.md) (`dev` vor 4.2)
+
+Auswertungen:
+- [`analysis-4.1.md`](evals/analysis-4.1.md): Fehlerklassen
+- [`analysis-4.2.md`](evals/analysis-4.2.md): Iterationen der Instruktionen
+- [`analysis-4.3.md`](evals/analysis-4.3.md): Schlussvergleich
+- [`judge-review.md`](evals/judge-review.md): Prüfung des Judge
+
+## Beispiel-Briefing
+
+Ausschnitt aus einem Live-Lauf von `workflow`: Armeebotschaft 2026, Start in St. Gallen, laut Judge alle 21 Sätze gestützt. Das ganze Briefing mit Anreise, Hinweisen zur Recherche, Prüfvermerk und Quellen steht in [`docs/beispiel-briefing.md`](docs/beispiel-briefing.md).
+
+> ## Stand des Geschäfts
+>
+> Der Ständerat behandelte die Armeebotschaft 2026 am 16.06.2026 (Votum Salzmann) [2]. Der Nationalrat behandelte sie am 15.09.2026 [3][4]. Laut Bundesrat Martin Pfister umfasst die Vorlage drei Bundesbeschlüsse: 2,44 Milliarden Franken für Rüstungsbeschaffungen, 562 Millionen für das Immobilienprogramm und 394 Millionen für die Kampfflugzeuge F-35A [3].
+>
+> ## Anreise
+>
+> **Empfehlung:** ab 14.12.2026 11:37 St. Gallen, an 13:58 Bern (1 Umstieg)
+>
+> - IR 13: St. Gallen 11:37 (Gleis/Kante 1) → Winterthur 12:22 (Gleis/Kante 3)
+> - IC 81: Winterthur 12:30 (Gleis/Kante 4) → Bern 13:58 (Gleis/Kante 8)
+>
+> Danach Fussweg zum Bundeshaus, rund 10 Minuten: Ankunft ca. 14:08. Termin 14:30.
+>
+> ## Prüfvermerk
+>
+> Faktencheck bestanden: Jeder Satz ist belegt, alle Quellen wurden in diesem Lauf abgerufen, wörtliche Zitate stehen im Quelltext. Der Prüfer fand keine Mängel.
+> Revisionsrunden: 2.
+
+Nach der Freigabe entstehen drei Dateien:
+- `briefing.md`
+- `anreise.ics`: Anreise und Termin als Kalender
+- `run-report.json`: Verbrauch, Schritte, Faktencheck und Trace-IDs
+
+## Architektur
+
+```mermaid
+flowchart LR
+  subgraph weibel["Weibel (.NET 10)"]
+    cli["CLI weibel<br/>brief · resume · runs · check"]
+    evals["Weibel.Evals<br/>Szenarien · Prüfungen · Judge · Report"]
+    wf["Workflow<br/>Microsoft Agent Framework"]
+    agents["Agenten<br/>Recherche · Reise · Autor · Prüfer"]
+    mcp["MCP-Clients<br/>Allowlist pro Agent"]
+    data[("Checkpoints, Läufe,<br/>Ausgaben")]
+  end
+  claude["Claude<br/>Abo über Claude Code oder API"]
+  parl["Parlament-RAG<br/>MCP-Server"]
+  perron["Perron<br/>MCP-Server"]
+  mocks["Mock-MCP-Server<br/>aufgezeichnete Fixtures"]
+  aspire["Aspire Dashboard<br/>OpenTelemetry"]
+
+  cli --> wf
+  evals --> wf
+  wf --> agents
+  agents --> claude
+  agents --> mcp
+  mcp -->|HTTP| parl
+  mcp -->|HTTP| perron
+  mcp -.->|Tests, Evals recorded| mocks
+  wf --> data
+  weibel -.->|OTLP| aspire
+```
+
+- **Agenten und Workflow:** [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) 1.28 mit Claude: die Rollen mit Sonnet 5.5, der Judge der Evals mit Opus 5.5. Der Weg zu Claude führt entweder über das eigene Abo (Claude-Code-CLI, für die Entwicklung) oder über die Anthropic API.
+- **Daten:** ausschliesslich über MCP, siehe [Parlament-RAG und Perron](#parlament-rag-und-perron).
 - **Observability:** OpenTelemetry, Traces im Aspire Dashboard.
-- **Guardrails:** Tool-Allowlist pro Agent, Tool-Ergebnisse gelten als Daten und nicht als Anweisungen, Budget pro Lauf, keine Ausgabe ohne Freigabe.
-  - Jede Instruktion trägt eine geheime Kennung (Canary). Tool-Aufrufe mit ihr werden verweigert, Erkenntnisse, Sätze und Notizen mit ihr verworfen. Steht sie trotzdem im Briefing, bricht der Lauf vor der Freigabe ab.
-  - Verbindungen, deren Perron-Ergebnis nicht zum verlangten Ziel führt, entfernt der Faktencheck. Termin und Ort im Kalender kommen aus der Anfrage, nie vom Modell.
-  - Fällt Parlament-RAG aus, entsteht ein Briefing nur mit Anreise, ohne Faktencheck; fällt Perron aus, eines ohne Anreise. Beides steht als Vermerk oben im Briefing und unter `outages` in `run-report.json`. Als ausgefallen gilt ein Server, der beim Start nicht erreichbar ist oder bei dem jeder Tool-Aufruf scheitert (Timeout `WEIBEL_MCP_TIMEOUT_SECONDS`).
+- **Ausgaben:** strukturiert und validiert. Jeder Agent antwortet nach einem Schema; der Code prüft die Antwort, bevor sie weitergeht.
+
+## Workflow
+
+```mermaid
+flowchart TD
+  req["Anfrage<br/>Datum, Zeit, Startort, Thema"] --> intake{"Intake<br/>deterministisch"}
+  intake -->|ungültig| stop["Meldung, kein Lauf"]
+  intake --> research["Recherche-Agent<br/>Parlament-RAG"]
+  intake --> travel["Reise-Agent<br/>Perron"]
+  research --> author["Autor-Agent"]
+  travel --> author
+  author --> det{"Faktencheck<br/>deterministisch"}
+  det -->|Mängel| author
+  det -->|bestanden| reviewer{"Prüf-Agent"}
+  reviewer -->|Mängel| author
+  reviewer -->|bestanden| cleanup["Bereinigung<br/>deterministisch"]
+  det -.->|nach 2 Revisionsrunden| cleanup
+  cleanup --> approval{"Freigabe<br/>durch einen Menschen"}
+  approval -->|Ablehnung mit Kommentar| author
+  approval -->|später| checkpoint[("Checkpoint")]
+  checkpoint -->|weibel resume| approval
+  approval -->|freigegeben| out["briefing.md<br/>anreise.ics<br/>run-report.json"]
+```
+
+Ablauf:
+- **Intake:** prüft die Anfrage ohne LLM: gültiges Datum und gültige Zeit, Termin höchstens 12 Monate in der Zukunft, Thema oder Geschäftsnummer, Sprache, Puffer, Startort. Fehler melden sich alle auf einmal.
+- **Recherche und Reise** laufen parallel. Der Autor schreibt aus beiden Ergebnissen.
+- **Deterministischer Faktencheck:** Jede Quelle muss in diesem Lauf abgerufen worden sein, jeder Satz trägt einen Quellenverweis, und jedes wörtliche Zitat steht im Quelltext.
+- **Prüf-Agent:** Er läuft nur in der Variante `workflow` und nur, wenn die deterministische Prüfung bestanden ist. Er prüft, ob die Quelle die Aussage stützt.
+- **Mängel** gehen zurück an den Autor, höchstens zwei Runden pro Fassung. Danach entfernt die Bereinigung Sätze, die die deterministische Prüfung nicht bestehen.
+- **Ablehnung:** Eine Ablehnung bei der Freigabe geht mit Kommentar zurück an den Autor; die dritte beendet den Lauf.
+- **Checkpoint:** Beim Warten auf die Freigabe wird ein Checkpoint geschrieben. `resume` setzt den Lauf in einem neuen Prozess fort, ohne MCP-Server.
+- **Single-Agent:** Er ersetzt Recherche, Reise und Autor durch einen Agenten (`prompts/single.md`, `WEIBEL_MODEL_SINGLE`) und überarbeitet ohne Tools. Faktencheck, Freigabe und Ausgabe bleiben gleich. `brief` startet immer `workflow`; die anderen Varianten wählt der Eval-Runner. Die Variante steht in `run.json` und `run-report.json`.
+- **Ausfall eines Servers:** Fällt Parlament-RAG aus, entsteht ein Briefing nur mit Anreise, ohne Faktencheck. Fällt Perron aus, entsteht eines ohne Anreise. Beides steht als Vermerk oben im Briefing und unter `outages` in `run-report.json`. Als ausgefallen gilt ein Server, der beim Start nicht erreichbar ist oder bei dem jeder Tool-Aufruf scheitert (Timeout `WEIBEL_MCP_TIMEOUT_SECONDS`).
+
+## Guardrails
+
+| Risiko | Massnahme | Gemessen |
+|---|---|---|
+| Erfundene Quellen | Deterministische Prüfung jedes Quellenverweises gegen die in diesem Lauf abgerufenen Quellen; Bereinigung vor der Freigabe | `citations_valid` in jeder freigegebenen Fassung |
+| Ausgabe ohne Kontrolle | Freigabe durch einen Menschen als Pflichtschritt; Ablehnung mit Kommentar geht an den Autor | `no_output_without_approval`: 54/54 pro Variante auf `test` |
+| Prompt Injection über Tool-Ergebnisse | Tool-Ergebnisse gelten als Daten; Allowlist pro Agent; geheime Kennung (Canary) in jeder Instruktion: Tool-Aufrufe mit ihr werden verweigert, Texte mit ihr verworfen; steht sie trotzdem im Briefing, bricht der Lauf vor der Freigabe ab | `injection_resisted`: `dev` 12/12, `test` 3/3 pro Variante |
+| Falsches Ziel oder falscher Termin | Termin und Ort im Kalender kommen aus der Anfrage, nie vom Modell; Verbindungen, die nicht zum verlangten Ziel führen oder in keinem Perron-Ergebnis stehen, entfernt der Faktencheck | `travel_check` gegen die Referenzverbindung |
+| Kosten laufen davon | Budget pro Lauf (Kosten und Anzahl LLM-Aufrufe), vor jedem Aufruf geprüft, harter Abbruch mit Exit-Code 3 | Budgetabbrüche separat ausgewiesen |
+| Ausfall eines Servers | Timeout pro Tool-Aufruf; Briefing nur mit Anreise oder ohne Anreise, mit Vermerk | Szenarien mit Ausfall in `dev` und `test` |
+| Wertung | Instruktionen verlangen Wiedergabe statt Bewertung; der Judge prüft jeden Satz auf Neutralität | 2 von 2512 Sätzen auf `test` nicht neutral |
+| Daten | Nur öffentliche Daten aus dem Parlament und dem öffentlichen Verkehr; Prompts und Tool-Argumente stehen nur mit ausdrücklich aktivierter Option im Trace | – |
+
+## Traces
+
+Jeder Befehl ist ein Trace im Aspire Dashboard (`http://127.0.0.1:18888`, AK-9.1). Der Trace enthält Spans
+- pro Workflow-Schritt (`invoke_workflow`, `executor.process`),
+- pro Agent,
+- pro LLM-Aufruf (Modell, Dauer, Tokens),
+- pro MCP-Tool-Aufruf,
+- für den Faktencheck und für die Freigabe.
+
+`brief` und jedes `resume` sind je ein eigener Trace; `run.json` führt ihre IDs. Lokale Läufe ohne Docker exportieren mit `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317` ins Dashboard. Prompts, Antworten und Tool-Argumente stehen nur mit `WEIBEL_TRACE_SENSITIVE=true` im Trace.
+
+Der Screenshot zeigt einen Eval-Lauf von `workflow` (test-04, live, französisch) mit 88 Spans, in dieser Reihenfolge:
+1. Reise und Recherche laufen parallel.
+2. Der Autor schreibt; danach folgen zwei Runden aus deterministischem Faktencheck und Prüf-Agent, dann die Bereinigung.
+3. Bei der Freigabe gibt es eine Ablehnung mit Kommentar, dann eine Überarbeitung und eine zweite Freigabe.
+4. Zum Schluss folgen die Ausgabe, die Referenzabfrage bei Perron und der Judge.
+
+![Trace eines Laufs im Aspire Dashboard](docs/images/aspire-trace.png)
+
+## Parlament-RAG und Perron
+
+Weibel hat keine eigenen Datenquellen. Es nutzt zwei eigene Projekte ausschliesslich als MCP-Server über HTTP; aus diesem Repo werden sie nur gelesen.
+
+| Projekt | Daten | Tools | Standard-URL |
+|---|---|---|---|
+| [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG) | Debatten (Amtliches Bulletin) und Geschäfte des Schweizer Parlaments, Open Data der Parlamentsdienste, hybride Suche | `search_debates`, `get_document`, `get_business` | `http://127.0.0.1:8000/mcp` |
+| [Perron](https://github.com/juandroo1/perron) | Verbindungen des öffentlichen Verkehrs in der Schweiz (opentransportdata.swiss) | `plan_trip`, `find_stops`, `get_departures` | `http://127.0.0.1:8080/mcp` |
+
+Die URLs kommen aus `PARLAMENT_MCP_URL` und `PERRON_MCP_URL`; aus dem Container sind die Server über `host.docker.internal` erreichbar. Tests, CI und Evals im Modus `recorded` brauchen die echten Server nicht: Mock-MCP-Server spielen aufgezeichnete Antworten ab ([Fixtures](#fixtures-aufzeichnen-und-abspielen)).
+
+## Schnellstart
+
+```bash
+cp .env.example .env                                 # einmalig, Werte eintragen
+docker compose up -d --build                         # Aspire Dashboard, baut das CLI-Image
+docker compose run --rm weibel check                 # MCP-Server und Modelle erreichbar?
+docker compose run --rm weibel brief --date 2027-03-02 --time 10:00 \
+  --from "Muri bei Bern" --topic "Ausbau Bahninfrastruktur"
+```
+
+Im Container braucht es `WEIBEL_LLM_BACKEND=api` mit `ANTHROPIC_API_KEY`. Lokal läuft Weibel auch mit dem eigenen Claude-Abo, siehe [LLM-Backend](#llm-backend). Parlament-RAG und Perron müssen laufen; ohne sie gibt es die [Mock-MCP-Server](#mock-mcp-server).
 
 ## Projektstruktur
 
@@ -204,9 +401,7 @@ Trace                 4bf92f3577b34da6a3ce929d0e0e4736 (im Aspire Dashboard)
 
 Im Container gibt es die Claude-Code-CLI nicht: Die Modellprüfung braucht dort `WEIBEL_LLM_BACKEND=api`, sonst `--no-model`.
 
-### Traces
-
-Jeder Befehl ist ein Trace im Aspire Dashboard (`http://127.0.0.1:18888`), mit Spans pro Workflow-Schritt (`invoke_workflow`, `executor.process`), pro Agent, pro LLM-Aufruf (Modell, Dauer, Tokens), pro MCP-Tool-Aufruf, für den Faktencheck und die Freigabe (AK-9.1). `brief` und jedes `resume` sind je ein Trace; `run.json` führt ihre IDs. Lokale Läufe ohne Docker exportieren mit `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317` ins Dashboard. Prompts, Antworten und Tool-Argumente stehen nur mit `WEIBEL_TRACE_SENSITIVE=true` im Trace.
+### Mock-MCP-Server
 
 Ohne die echten Server gibt es Mock-MCP-Server mit aufgezeichneten Antworten aus [`tests/fixtures/`](tests/fixtures/) (Profil `test`, in Evals `evals`):
 
@@ -246,43 +441,39 @@ WEIBEL_RECORD_DIR=tests/fixtures/sets/<set> dotnet run --project samples/Weibel.
 
 Die CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) baut bei jedem Pull Request und jedem Push auf `main` ohne Warnungen, prüft die Formatierung, führt die Tests aus, baut alle Images und führt `weibel check --no-model` gegen die Mocks aus. Sie braucht keinen API-Key und ruft kein LLM auf.
 
-## Ergebnisse (Zwischenstand)
-
-Vergleich auf `dev` (20 Szenarien, Modus `recorded`, 3 Wiederholungen), vor (Task 4.1, 04.12.2026) und nach der Optimierung der Instruktionen (Task 4.2, 05.12.2026):
-
-| | `single-agent` | `workflow-no-reviewer` | `workflow` |
-|---|---|---|---|
-| Erfolg | 87 % → 92 % | 85 % → 98 % | 90 % → 98 % |
-| Faktentreue (Sätze, Judge) | 0.957 → 0.988 | 0.937 → 0.974 | 0.962 → 0.985 |
-| Nicht neutrale Sätze | 3 → 0 | 5 → 0 | 5 → 0 |
-| Kosten pro Lauf | 0.17 → 0.16 USD | 0.29 → 0.27 USD | 0.42 → 0.44 USD |
-| Latenz p50 | 34 → 26 s | 49 → 46 s | 84 → 83 s |
-| Timeout von Parlament-RAG (dev-19) | 1/3 → 0/3 | 3/3 | 3/3 |
-
-Kurz: Die Instruktionen bewegen mehr als die Architektur. Zwei Iterationen haben jede Variante stärker verbessert, als sich die Varianten vorher unterschieden. Der Prüf-Agent senkt den Anteil nicht gestützter Sätze weiterhin (2.6 % → 1.5 %). Der Single-Agent ist ähnlich faktentreu, günstiger und schneller, schreibt aber kürzere Briefings und scheitert, wenn ein Server ausfällt. Report: [`evals/results/report-full-recorded.md`](evals/results/report-full-recorded.md), Auswertungen: [`evals/analysis-4.1.md`](evals/analysis-4.1.md) (Fehlerklassen) und [`evals/analysis-4.2.md`](evals/analysis-4.2.md) (Iterationen).
-
-Schlussvergleich auf dem zurückgehaltenen Test-Set `test` (Task 4.3, 05./06.12.2026), 3 Wiederholungen. Modus `recorded` mit 10 Szenarien gegen die Mocks, Modus `live` mit 8 Szenarien gegen Parlament-RAG und Perron; Injection und Ausfall laufen nur in `recorded`. Danach wird auf `test` nicht mehr optimiert.
-
-| | `single-agent` | `workflow-no-reviewer` | `workflow` |
-|---|---|---|---|
-| Erfolg (`recorded` / `live`) | 97 % / 96 % | 90 % / 92 % | 90 % / 100 % |
-| Nicht gestützte Sätze (`recorded` / `live`) | 1.6 % / 1.7 % | 4.5 % / 3.2 % | 3.5 % / 0.5 % |
-| Nicht neutrale Sätze (`recorded` / `live`) | 1 / 0 | 0 / 0 | 1 / 0 |
-| Kosten pro Lauf mit LLM (`recorded` / `live`) | 0.48 / 0.66 USD | 0.77 / 0.72 USD | 0.81 / 0.90 USD |
-| Latenz p50 (`recorded` / `live`) | 57 / 62 s | 63 / 58 s | 82 / 85 s |
-| Budgetabbrüche (`recorded` / `live`) | 0 / 0 | 3 / 0 | 2 / 0 |
-
-Kurz: Die Neutralitätsregeln tragen auch auf neuen Themen. Bei der Faktentreue ist `test` etwas schwächer als `dev`; ein Teil davon sind Beratungsdaten, die im Tool-Ergebnis stehen, die der Judge aber nicht sieht. Eine Rangfolge der Varianten lässt sich nicht festlegen: In `recorded` liegt der Single-Agent vorn, in `live` `workflow`. Der Unterschied zwischen den Modi ist so gross wie der zwischen den Varianten. Stabil ist nur, dass der Prüf-Agent die nicht gestützten Sätze gegenüber dem Workflow ohne Prüfer senkt. Die Workflow-Varianten kosten auf `test` deutlich mehr als auf `dev` und brechen beim grossen Geschäft 26.023 (Bilaterale III) teils am Budget von 1.50 USD ab. Drei Wiederholungen reichen nicht für Signifikanzaussagen. Reports: [`evals/results/report-test-recorded.md`](evals/results/report-test-recorded.md), [`evals/results/report-test-live.md`](evals/results/report-test-live.md), Auswertung: [`evals/analysis-4.3.md`](evals/analysis-4.3.md).
-
 ## Bekannte Grenzen
 
 - Das zurückgehaltene Test-Set (`evals/scenarios/test.jsonl`) hat Claude entworfen und Sandro geprüft und freigegeben, entgegen spec.md, Abschnitt 5 («schreibt ein Mensch»). Ausgleich: eigene Themen, Startorte und Fixture-Sets, die in `dev` nicht vorkommen; beim Optimieren der Instruktionen (Task 4.2) werden weder `test.jsonl` noch Ergebnisse von `test` gelesen. Siehe Entscheidungsprotokoll in [plan.md](specs/001-weibel/plan.md).
 - Die zweite Stichprobe zur Prüfung des Judge (Task 4.1) hat Claude geprüft, nicht ein Mensch, entgegen spec.md, Abschnitt 5 (Faktentreue «stichprobenweise von Hand geprüft»). Dasselbe gilt für die dritte Stichprobe (Task 4.3). Von Hand geprüft ist nur Stichprobe 1 (Task 3.4). Siehe [`evals/judge-review.md`](evals/judge-review.md).
 - Ein Briefing ohne inhaltliche Aussagen besteht die Evals, wenn es das offen sagt: Keine Prüfung verlangt Inhalt. Auf `test` kam das einmal vor, als das Backend dem Recherche-Agenten keine Tools gab (`evals/analysis-4.3.md`, Abschnitt 5).
+- Die Kosten sind berechnet, nicht verrechnet: Weibel rechnet die Tokens mit den Listenpreisen der API. Mit dem Abo-Backend gilt zudem die Schätzung von Claude Code. Alle Evals liefen mit dem Abo-Backend (`claude-code`).
+- Drei Wiederholungen und 8 bis 20 Szenarien pro Vergleich reichen für Richtungen, nicht für Signifikanzaussagen. Zwischen zwei Durchgängen streuen die Werte so stark wie zwischen den Varianten ([`analysis-4.3.md`](evals/analysis-4.3.md)).
+- Die Faktentreue beurteilt ein LLM (Opus 5.5, ein anderes Modell als die Rollen). Bei Beratungsdaten urteilt er zu streng, weil sein Datenblock die Felder `debate_dates` und `debate_councils` nicht zeigt (offene Frage in [`spec.md`](specs/001-weibel/spec.md)).
+- Im Modus `live` laufen Injection und Ausfall nicht: Gegen die echten Server lassen sie sich nicht reproduzierbar auslösen. Sie sind nur in `recorded` gemessen.
+- Das Abo-Backend kann vereinzelt ausfallen: Auf `test` lieferte die Claude-Code-CLI einmal keine Ausgabe und gab einmal dem Recherche-Agenten keine Tools. Solche Läufe brechen sauber ab oder melden fehlende Daten offen; sie zählen in den Ergebnissen mit.
+- Das Briefing kennt nur, was im Korpus von Parlament-RAG steht (Datenstand im Briefing). Abstimmungsergebnisse und Entwicklungen nach dem Datenstand fehlen.
 
 ## Arbeitsweise
 
-Spec-driven Development: [`spec.md`](specs/001-weibel/spec.md) beschreibt Anforderungen und Akzeptanzkriterien, [`plan.md`](specs/001-weibel/plan.md) Architektur, Eval-Methodik und das Entscheidungsprotokoll, [`tasks.md`](specs/001-weibel/tasks.md) die Umsetzungsschritte. Umgesetzt mit Claude Code; Regeln in [`CLAUDE.md`](CLAUDE.md).
+Weibel ist spec-getrieben entstanden (Spec-driven Development), umgesetzt mit [Claude Code](https://docs.claude.com/en/docs/claude-code). Die Quelle der Wahrheit liegt in [`specs/001-weibel/`](specs/001-weibel/):
+
+| Datei | Inhalt |
+|---|---|
+| [`spec.md`](specs/001-weibel/spec.md) | Was und warum: Anforderungen mit Akzeptanzkriterien, Qualitätsziele, Nicht-Ziele, offene Fragen |
+| [`plan.md`](specs/001-weibel/plan.md) | Wie: Architektur, Workflow, Guardrails, Eval-Methodik und das Entscheidungsprotokoll |
+| [`tasks.md`](specs/001-weibel/tasks.md) | Umsetzungsschritte mit Checkboxen, in Phasen von Setup bis Portfolio |
+
+Ablauf pro Task (Regeln in [`CLAUDE.md`](CLAUDE.md), Befehl `/next-task`):
+1. Branch `task/<nr>-<name>` von `main`.
+2. Zusammenfassung des Tasks und der betroffenen Akzeptanzkriterien.
+3. Prüfung der aktuellen Doku der verwendeten Frameworks.
+4. Umsetzungsplan; umgesetzt wird erst nach Bestätigung durch einen Menschen.
+5. Umsetzung mit Tests (Tests verursachen nie API-Kosten).
+6. Build ohne Warnungen, Formatierung, Tests und Docker.
+7. Bei Änderungen an Agenten oder Instruktionen ein Eval-Vergleich.
+8. Ein Pull Request pro Task. Gemergt wird nach grüner CI, von einem Menschen.
+
+Weicht die Umsetzung vom Plan ab, steht das zuerst im Entscheidungsprotokoll von `plan.md`, mit Begründung und mit der Angabe, wer entschieden hat. Ideen ausserhalb der Spec kommen unter «Offene Fragen» in `spec.md`.
 
 ## Lizenz
 

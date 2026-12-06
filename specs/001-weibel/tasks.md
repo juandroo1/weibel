@@ -43,5 +43,5 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 5 – Portfolio
 
-- [ ] 5.1 README: Leitfrage und Antwort, Architektur- und Workflow-Diagramm, Screenshot eines Traces im Aspire Dashboard, Beispiel-Briefing, Ergebnistabellen, Guardrails, bekannte Grenzen, Verweise auf Parlament-RAG und Perron, Hinweis auf den SDD-Workflow
+- [x] 5.1 README: Leitfrage und Antwort, Architektur- und Workflow-Diagramm, Screenshot eines Traces im Aspire Dashboard, Beispiel-Briefing, Ergebnistabellen, Guardrails, bekannte Grenzen, Verweise auf Parlament-RAG und Perron, Hinweis auf den SDD-Workflow
 - [ ] 5.2 Kurzes Video oder GIF eines Laufs mit Freigabe
