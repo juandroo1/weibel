@@ -225,6 +225,34 @@ public class IntakeTests
             result.Errors);
     }
 
+    public static TheoryData<BriefingInput, IntakeField> ErrorsWithField() => new()
+    {
+        { Valid with { Date = null }, IntakeField.Date },
+        { Valid with { Date = "02.03.2027" }, IntakeField.Date },
+        { Valid with { Date = "2026-12-01" }, IntakeField.Date },
+        { Valid with { Date = "2028-03-02" }, IntakeField.Date },
+        { Valid with { Time = null }, IntakeField.Time },
+        { Valid with { Time = "25:00" }, IntakeField.Time },
+        { Valid with { Date = "2027-03-28", Time = "02:30" }, IntakeField.Time },
+        { Valid with { From = " " }, IntakeField.From },
+        { Valid with { From = "Bern" }, IntakeField.From },
+        { Valid with { Topic = null }, IntakeField.Topic },
+        { Valid with { BusinessNumber = "24-012" }, IntakeField.BusinessNumber },
+        { Valid with { Language = "it" }, IntakeField.Language },
+        { Valid with { BufferMinutes = 181 }, IntakeField.Buffer },
+    };
+
+    [Theory]
+    [MemberData(nameof(ErrorsWithField))]
+    public void Every_error_names_its_field(BriefingInput input, IntakeField field)
+    {
+        var result = Validate(input);
+
+        var error = Assert.Single(result.FieldErrors);
+        Assert.Equal(field, error.Field);
+        Assert.Equal([error.Message], result.Errors);
+    }
+
     [Fact]
     public void Scenario_requests_bind_from_json()
     {
