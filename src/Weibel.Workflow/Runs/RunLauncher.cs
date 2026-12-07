@@ -170,6 +170,12 @@ public sealed class PreparedRun : IAsyncDisposable
 
     public BriefingRequest Request { get; }
 
+    /// <summary>Trace of the run (root span), or null without telemetry.</summary>
+    public string? TraceId => activity?.TraceId.ToString();
+
+    /// <summary>Context of the root span, so that a surface can add its own spans to the trace of the run (AK-6.1).</summary>
+    public ActivityContext? Context => activity?.Context;
+
     /// <summary>Servers that could not be connected; the run goes on without them as long as one is there.</summary>
     public IReadOnlyList<ServerOutage> Outages { get; }
 

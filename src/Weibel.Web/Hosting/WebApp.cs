@@ -6,6 +6,7 @@ using Weibel.Core.Mcp;
 using Weibel.Core.Telemetry;
 using Weibel.Web.Components;
 using Weibel.Web.Health;
+using Weibel.Web.Runs;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Hosting;
@@ -27,6 +28,12 @@ public static class WebApp
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new McpServerCheck());
         services.AddSingleton<McpStatus>();
+
+        // Runs of the web UI (plan.md of spec 002, section 4): one launcher for the configured backend, one
+        // coordinator that also cancels the active runs on shutdown.
+        services.AddSingleton(provider => new RunLauncher(provider.GetRequiredService<WebSettings>().Weibel, provider.GetRequiredService<TimeProvider>(), surface: RunSurface.Web));
+        services.AddSingleton<RunCoordinator>();
+        services.AddHostedService(provider => provider.GetRequiredService<RunCoordinator>());
 
         // In the container the default key folder is lost with the container; keep the keys of antiforgery and
         // the circuits in the volume of the runs. Locally the default folder in the user profile stays.

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Weibel.Core.Mcp;
 using Weibel.Tests.Shared;
 using Weibel.Web.Hosting;
+using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Tests;
 
@@ -21,6 +22,9 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
             builder.UseSetting(name, value);
         }
 
-        builder.ConfigureTestServices(services => services.AddSingleton(new McpServerCheck(fixture.Http)));
+        // Never the configured backend in tests: fake models and the mocks (no cost).
+        builder.ConfigureTestServices(services => services
+            .AddSingleton(new McpServerCheck(fixture.Http))
+            .AddSingleton(new RunLauncher(fixture.Configuration(more), TimeProvider.System, RunFixture.Backends(), fixture.Http, RunSurface.Web)));
     }
 }
