@@ -68,6 +68,9 @@ public sealed partial class PersonaTests
             {
                 // After loading, Blazor puts the focus on the heading; from the top of the page the skip link comes first.
                 await Expect(page.Locator("h1")).ToBeFocusedAsync();
+
+                // Usability task 2.2, B6: the focused heading has no frame; it looked like a selected field.
+                Assert.Equal("none", await page.Locator("h1").EvaluateAsync<string>("e => getComputedStyle(e).outlineStyle"));
                 await PageChecks.TabFromTopAsync(page);
                 Assert.Equal("Zum Inhalt", await page.EvaluateAsync<string>("() => document.activeElement.textContent.trim()"));
                 await PageChecks.KeyboardReachesEverythingAsync(page, "Neuer Lauf");

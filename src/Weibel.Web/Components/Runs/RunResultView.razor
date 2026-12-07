@@ -47,6 +47,11 @@ else
                     <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="inline-block rounded-md border border-slate-400 bg-white px-3 py-2 font-medium hover:bg-slate-100">@file.Label <span class="font-mono text-sm text-slate-600">(@file.Name)</span></a></li>
                 }
             </ul>
+            @if (present.Any(file => file.Name == "anreise.ics"))
+            {
+                @* Usability task 2.2, B7: what to do with the calendar file. *@
+                <p class="mt-2 text-sm text-slate-700" data-testid="kalender-hinweis">Öffne die Kalenderdatei nach dem Herunterladen: Dein Kalender (z. B. Outlook, Apple Kalender) übernimmt Anreise und Termin. Bei Google Kalender über «Importieren».</p>
+            }
         }
         @if (missing.Count > 0)
         {

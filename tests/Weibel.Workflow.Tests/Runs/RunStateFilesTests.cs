@@ -51,6 +51,7 @@ public class RunStateFilesTests
         var issue = Assert.Single(view.OpenReviewIssues);
         Assert.Equal((RunFixture.Sentence, "Die Quelle nennt die Funktion nicht.", ReviewSeverity.Major), (issue.Sentence, issue.Problem, issue.Severity));
         Assert.Equal(RunFixture.Now, view.RequestedAt);
+        Assert.Null(view.LastRejectionComment);
 
         var approved = await Launcher(fixture).ResumeAsync(waiting.RunId, new GivenApproval(ApprovalDecision.Approve()), "test.resume", Token);
 
@@ -70,6 +71,7 @@ public class RunStateFilesTests
         Assert.Equal(1, view!.Rejections);
         Assert.True(view.Passed);
         Assert.Empty(view.OpenReviewIssues);
+        Assert.Equal("Bitte kürzer.", view.LastRejectionComment);
     }
 
     [Fact]
