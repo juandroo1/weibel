@@ -1,0 +1,201 @@
+using System.Text.RegularExpressions;
+
+using Microsoft.Playwright;
+
+using Weibel.Tests.Shared;
+
+using static Microsoft.Playwright.Assertions;
+
+namespace Weibel.Browser.Tests;
+
+/// <summary>
+/// The walk of the persona in a real browser (spec 002, task 2.1, AK-7.1 to AK-7.3): form, progress, rejection with a
+/// comment, approval despite a defect, calendar file, list of runs. At 1280 pixels with the keyboard only, at 360
+/// pixels by touch. On every page axe and no scrolling sideways. Fake models and the mocks: no cost.
+/// </summary>
+public sealed partial class PersonaTests
+{
+    static PersonaTests() => SetDefaultExpectTimeout(20_000);
+
+    public static TheoryData<int, int, bool> Screens => new() { { 1280, 900, true }, { 360, 800, false } };
+
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public async Task Andrea_prepares_an_appointment_from_the_form_to_the_calendar_file(int width, int height, bool keyboard)
+    {
+        await using var fixture = new RunFixture();
+        await using var server = new WebUiServer(fixture);
+        var (playwright, browser) = await Browsers.LaunchAsync();
+        using var _ = playwright;
+        await using var __ = browser;
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            BaseURL = server.BaseAddress.ToString(),
+            ViewportSize = new ViewportSize { Width = width, Height = height },
+            IsMobile = !keyboard,
+            HasTouch = !keyboard,
+            Locale = "de-CH",
+            AcceptDownloads = true,
+        });
+        var page = await context.NewPageAsync();
+        var errors = new List<string>();
+        page.Console += (_, message) => { if (message.Type == "error") errors.Add(message.Text); };
+        page.PageError += (_, error) => errors.Add(error);
+        var screen = $"{width} Pixel";
+
+        try
+        {
+            // Activate a control as the persona does: with the keyboard (focus, Enter) or by touch.
+            async Task Press(ILocator control)
+            {
+                if (keyboard)
+                {
+                    await control.FocusAsync();
+                    await page.Keyboard.PressAsync("Enter");
+                }
+                else
+                {
+                    await control.TapAsync();
+                }
+            }
+
+            // 1. Neuer Lauf: the page is interactive once it shows the state of both servers.
+            await page.GotoAsync("");
+            await Expect(page.Locator("li[data-server]")).ToHaveCountAsync(2);
+            await Expect(page).ToHaveTitleAsync("Neuer Lauf – Weibel");
+            Assert.Equal("de", await page.Locator("html").GetAttributeAsync("lang"));
+            if (keyboard)
+            {
+                // After loading, Blazor puts the focus on the heading; from the top of the page the skip link comes first.
+                await Expect(page.Locator("h1")).ToBeFocusedAsync();
+                await PageChecks.TabFromTopAsync(page);
+                Assert.Equal("Zum Inhalt", await page.EvaluateAsync<string>("() => document.activeElement.textContent.trim()"));
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Neuer Lauf");
+            }
+
+            await PageChecks.CheckAsync(page, $"Neuer Lauf, leer, {screen}");
+
+            // Without a place of departure and a topic: the messages stand at the fields, the focus goes to the first.
+            await page.Locator("#datum").FillAsync("2026-12-08");
+            await page.Locator("#uhrzeit").FillAsync("10:00");
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Lauf starten" }));
+            await Expect(page.Locator("#startort")).ToHaveAttributeAsync("aria-invalid", "true");
+            await Expect(page.Locator("#startort")).ToBeFocusedAsync();
+            await PageChecks.CheckAsync(page, $"Neuer Lauf, mit Fehlern, {screen}");
+
+            await page.Locator("#startort").FillAsync("Muri bei Bern");
+            await page.Locator("#thema").FillAsync("Ausbau Bahninfrastruktur");
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Lauf starten" }));
+
+            // 2. Lauf: progress until the run waits for the approval; the live region says so.
+            await page.WaitForURLAsync(RunPage());
+            var runUrl = page.Url;
+            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf Freigabe");
+            await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: wartet auf Freigabe");
+            await Expect(page.Locator("#freigabe")).ToBeVisibleAsync();
+            await Expect(page.Locator("article mark")).ToHaveCountAsync(1);
+            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 0 von höchstens 3");
+            await PageChecks.CheckAsync(page, $"Lauf wartet, {screen}");
+            var approve = page.GetByRole(AriaRole.Button, new() { Name = "Freigeben", Exact = true });
+            if (!keyboard)
+            {
+                // The bar of actions stays at the bottom of the screen while the briefing is read (AK-7.3): scrolled to
+                // the start of the briefing, the bar lies over its text at the lower edge.
+                await page.Locator("article").EvaluateAsync("e => e.scrollIntoView({ block: 'start' })");
+                var bar = await page.Locator("section[aria-labelledby=freigabe] .sticky").EvaluateAsync<double[]>("e => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]");
+                var article = await page.Locator("article").EvaluateAsync<double>("e => e.getBoundingClientRect().bottom");
+                Assert.True(bar[1] <= height + 0.5 && bar[1] >= height - 0.5, $"Aktionsleiste endet bei {bar[1]} Pixel, Fenster {height} Pixel hoch.");
+                Assert.True(article > bar[0], "Die Aktionsleiste liegt nicht über dem Briefing.");
+                var box = (await approve.BoundingBoxAsync())!;
+                Assert.True(box.Y >= 0 && box.Y + box.Height <= height, $"Freigeben bei {box.Y} bis {box.Y + box.Height} Pixel.");
+            }
+            else
+            {
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Lauf wartet");
+            }
+
+            // 3. Reject: the comment is required; then the author revises and the run waits again.
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnen mit Kommentar" }));
+            await Expect(page.Locator("#kommentar")).ToBeFocusedAsync();
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnung senden" }));
+            await Expect(page.Locator("#kommentar-fehler")).ToHaveTextAsync("Bitte schreibe einen Kommentar: Was soll der Autor ändern?");
+            await Expect(page.Locator("#kommentar")).ToHaveAttributeAsync("aria-invalid", "true");
+            await PageChecks.CheckAsync(page, $"Ablehnung ohne Kommentar, {screen}");
+            await page.Locator("#kommentar").FillAsync("Bitte das Datum der Zustimmung belegen.");
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnung senden" }));
+            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 1 von höchstens 3");
+            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf Freigabe");
+
+            // 4. Approve despite the open defect: the page asks first, with the focus on the question.
+            await Press(approve);
+            var question = page.GetByRole(AriaRole.Alertdialog);
+            await Expect(question).ToBeFocusedAsync();
+            await Expect(question.Locator("#freigeben-frage")).ToHaveTextAsync("Trotz 1 offenen Mangels freigeben?");
+            await PageChecks.CheckAsync(page, $"Rückfrage vor der Freigabe, {screen}");
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ja, freigeben" }));
+            await Expect(page.GetByTestId("ergebnis")).ToHaveTextAsync("Freigegeben: Briefing und Kalenderdatei sind geschrieben.");
+            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("1");
+            await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: freigegeben");
+            await PageChecks.CheckAsync(page, $"Ergebnis, {screen}");
+            if (keyboard)
+            {
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Ergebnis");
+            }
+
+            // 5. The calendar file: a download, the page stays.
+            var download = await page.RunAndWaitForDownloadAsync(() => Press(page.Locator("a[download='anreise.ics']")));
+            Assert.Equal("anreise.ics", download.SuggestedFilename);
+            using (var reader = new StreamReader((await download.CreateReadStreamAsync())!))
+            {
+                Assert.StartsWith("BEGIN:VCALENDAR", await reader.ReadToEndAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            }
+
+            Assert.Equal(runUrl, page.Url);
+
+            // 6. Läufe: the run is there; the filter works and is kept in the address.
+            await Press(page.GetByRole(AriaRole.Link, new() { Name = "Läufe" }));
+            await page.WaitForURLAsync(new Regex("/runs$"));
+            await Expect(page.Locator("[data-run]:visible")).ToHaveCountAsync(1);
+            await Expect(page.Locator("[data-run]:visible [data-testid=status]")).ToHaveTextAsync("freigegeben");
+            await PageChecks.CheckAsync(page, $"Läufe, {screen}");
+            await page.Locator("#filter").SelectOptionAsync("wartet");
+            await page.WaitForURLAsync(new Regex("status=wartet$"));
+            await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Läufe mit Status «wartet auf Freigabe».");
+            await PageChecks.CheckAsync(page, $"Läufe, leerer Filter, {screen}");
+            if (keyboard)
+            {
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Läufe");
+            }
+
+            Assert.Empty(errors);
+        }
+        catch (Exception exception) when (exception is not Xunit.Sdk.SkipException)
+        {
+            // Where the walk stood: address and picture of the page, also for the CI log.
+            var picture = Path.Combine(Path.GetTempPath(), $"weibel-browser-{width}-{DateTime.UtcNow:HHmmssfff}.png");
+            await page.ScreenshotAsync(new PageScreenshotOptions { Path = picture, FullPage = true });
+            throw new Xunit.Sdk.XunitException(
+                $"{exception.Message}{Environment.NewLine}Seite: {page.Url}, Bild: {picture}, Konsole: {string.Join(" | ", errors)}",
+                exception);
+        }
+    }
+
+    [Fact]
+    public async Task The_runs_without_runs_explain_what_to_do()
+    {
+        await using var fixture = new RunFixture();
+        await using var server = new WebUiServer(fixture);
+        var (playwright, browser) = await Browsers.LaunchAsync();
+        using var _ = playwright;
+        await using var __ = browser;
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions { BaseURL = server.BaseAddress.ToString() });
+
+        await page.GotoAsync("runs");
+
+        await Expect(page.Locator("h1 + p")).ToHaveTextAsync("Noch keine Läufe. Starte den ersten Lauf.");
+        await PageChecks.CheckAsync(page, "Läufe ohne Läufe");
+    }
+
+    [GeneratedRegex(@"/runs/\d{8}-\d{6}-[0-9a-f]{4}$")]
+    private static partial Regex RunPage();
+}

@@ -107,7 +107,8 @@ public sealed class RunStore(string dataDirectory)
     public async Task<ApprovalView?> LoadApprovalAsync(RunId runId, CancellationToken cancellationToken = default)
     {
         var path = Path.Combine(RunDirectory(runId), ApprovalFile);
-        return File.Exists(path) ? JsonSerializer.Deserialize<ApprovalView>(await File.ReadAllTextAsync(path, cancellationToken), RecordJson) : null;
+        var json = await ReadSharedAsync(path, cancellationToken);
+        return json is null ? null : JsonSerializer.Deserialize<ApprovalView>(json, RecordJson);
     }
 
     /// <summary>Removes the view once the human has decided.</summary>
@@ -151,13 +152,48 @@ public sealed class RunStore(string dataDirectory)
         var path = Path.Combine(directory, name);
         var temporary = path + ".tmp";
         await File.WriteAllTextAsync(temporary, json + "\n", cancellationToken);
-        File.Move(temporary, path, overwrite: true);
+
+        // On Windows the replace fails (IOException or access denied) while the file is open, e.g. by a reader of the
+        // web UI, which re-reads run.json every few seconds, or by a virus scanner (spec 002, task 2.1). Short retries.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temporary, path, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && attempt < MoveAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20 * attempt), cancellationToken);
+            }
+        }
+    }
+
+    private const int MoveAttempts = 10;
+
+    /// <summary>
+    /// Reads a file of the run; null when it does not exist. Shares read, write and delete, so a writer can replace the
+    /// file while it is read: the reader keeps the old content.
+    /// </summary>
+    private static async Task<string?> ReadSharedAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
+            using var reader = new StreamReader(stream);
+            return await reader.ReadToEndAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     public async Task<RunRecord?> LoadAsync(RunId runId, CancellationToken cancellationToken = default)
     {
         var path = Path.Combine(RunDirectory(runId), "run.json");
-        return File.Exists(path) ? JsonSerializer.Deserialize<RunRecord>(await File.ReadAllTextAsync(path, cancellationToken), RecordJson) : null;
+        var json = await ReadSharedAsync(path, cancellationToken);
+        return json is null ? null : JsonSerializer.Deserialize<RunRecord>(json, RecordJson);
     }
 
     /// <summary>Every run with a readable <c>run.json</c>, newest first.</summary>

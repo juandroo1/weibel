@@ -35,8 +35,25 @@ public class CiConfigTests
     {
         Assert.Equal("global.json", Map(Step("build-test", "Set up .NET (version from global.json)")["with"])["global-json-file"]);
         Assert.Equal(
-            ["dotnet restore", "dotnet build -warnaserror --no-restore", "dotnet format --verify-no-changes --no-restore", "dotnet test --no-build"],
+            [
+                "dotnet restore",
+                "dotnet build -warnaserror --no-restore",
+                "dotnet format --verify-no-changes --no-restore",
+                "echo \"version=$(grep -oP 'Include=\"Microsoft.Playwright\" Version=\"\\K[^\"]+' Directory.Packages.props)\" >> \"$GITHUB_OUTPUT\"",
+                "pwsh tests/Weibel.Browser.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium",
+                "dotnet test --no-build",
+            ],
             Commands("build-test"));
+    }
+
+    [Fact]
+    public void Build_test_job_caches_chromium_by_the_version_of_playwright()
+    {
+        // Spec 002, task 2.1: the walk in a real browser runs in the CI; Chromium is installed before the tests.
+        var cache = Map(Step("build-test", "Cache Playwright browsers")["with"]);
+
+        Assert.Equal("~/.cache/ms-playwright", cache["path"]);
+        Assert.Contains("steps.playwright.outputs.version", (string)cache["key"]!, StringComparison.Ordinal);
     }
 
     [Fact]

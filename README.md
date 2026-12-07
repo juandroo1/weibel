@@ -297,6 +297,16 @@ dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
 - `GET /health` meldet `Healthy`, wenn beide MCP-Server mit ihren Tools antworten, sonst `Degraded` mit dem Grund pro Server (ohne Modellaufruf).
 - Gestaltung mit Tailwind CSS v4 ohne Node: Der erste Build lädt die Standalone-CLI in der Version aus `src/Weibel.Web/tailwind.json`, prüft ihre SHA-256 und erzeugt `wwwroot/css/app.css`. Stimmt die Prüfsumme nicht, bricht der Build ab. Für eine neue Version `version`, `release` und die Prüfsummen aus `sha256sums.txt` des Releases eintragen.
 - Content-Security-Policy ohne Inline-Skripte, Antiforgery, Spans der Seitenaufrufe im Aspire Dashboard (Service `weibel-web`).
+- Barrierefreiheit: ganz mit der Tastatur bedienbar (Sprunglink «Zum Inhalt», sichtbarer Fokus), zugängliche Namen und Live-Regionen für Status und Fortschritt, ab 360 Pixeln Breite ohne seitliches Scrollen, auf dem Telefon bleibt die Leiste mit «Freigeben» unten sichtbar. Geprüft mit axe (WCAG 2.2 AA, keine schweren Verstösse).
+
+Der Durchgang im Browser (`tests/Weibel.Browser.Tests`) spielt die Persona durch: Formular, Fortschritt, Ablehnung mit Kommentar, Freigabe trotz Mangel, Kalenderdatei, Liste der Läufe; auf 1280 Pixeln nur mit der Tastatur, auf 360 Pixeln mit Touch, auf jeder Seite axe. Er braucht Chromium von Playwright, einmalig:
+
+```bash
+dotnet build
+pwsh tests/Weibel.Browser.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+Ohne Chromium überspringt `dotnet test` diese Tests mit einem Hinweis; in der CI sind sie Pflicht.
 
 ### Briefing erstellen und freigeben
 
