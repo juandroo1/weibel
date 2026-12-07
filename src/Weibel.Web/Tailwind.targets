@@ -82,6 +82,7 @@
 
   <ItemGroup>
     <TailwindSource Include="$(MSBuildThisFileDirectory)Components/**/*.razor" />
+    <TailwindSource Include="$(MSBuildThisFileDirectory)Briefing/**/*.cs" />
     <TailwindSource Include="$(MSBuildThisFileDirectory)Styles/**/*.css" />
   </ItemGroup>
 
