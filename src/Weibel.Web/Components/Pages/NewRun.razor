@@ -1,6 +1,175 @@
 @page "/"
+@using Weibel.Core.Mcp
+@using Weibel.Core.Requests
+@using Weibel.Web.Components.Forms
+@using Weibel.Web.Forms
+@using Weibel.Web.Health
+@implements IDisposable
+@inject TimeProvider Clock
+@inject McpStatus Status
 
 <PageTitle>Neuer Lauf – Weibel</PageTitle>
 
 <h1 class="text-2xl font-semibold">Neuer Lauf</h1>
 <p class="mt-3 max-w-prose">Weibel bereitet einen Termin im Bundeshaus vor: ein Briefing mit Quellenangaben und einen Anreiseplan. Nichts wird ausgegeben, bevor du freigegeben hast.</p>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <EditForm EditContext="editContext" OnValidSubmit="Submitted" OnInvalidSubmit="Rejected" class="space-y-5" aria-label="Angaben zum Termin" novalidate>
+        <IntakeValidator @ref="validator" />
+
+        <div class="grid gap-5 sm:grid-cols-2">
+            <Field Id="datum" For="@nameof(NewRunForm.Date)" Label="Datum" Context="describedBy">
+                <InputText @ref="dateInput" id="datum" type="date" @bind-Value="form.Date" aria-describedby="@describedBy" required class="@InputClass" />
+            </Field>
+            <Field Id="uhrzeit" For="@nameof(NewRunForm.Time)" Label="Uhrzeit" Hint="Uhrzeit in der Schweiz (Europe/Zurich)" Context="describedBy">
+                <InputText @ref="timeInput" id="uhrzeit" type="time" @bind-Value="form.Time" aria-describedby="@describedBy" required class="@InputClass" />
+            </Field>
+        </div>
+
+        <Field Id="startort" For="@nameof(NewRunForm.From)" Label="Startort" Hint="Ort oder Haltestelle, z. B. Muri bei Bern" Context="describedBy">
+            <InputText @ref="fromInput" id="startort" @bind-Value="form.From" aria-describedby="@describedBy" required autocomplete="off" class="@InputClass" />
+        </Field>
+
+        <fieldset class="space-y-3">
+            <legend class="font-medium">Thema oder Geschäftsnummer</legend>
+            <p id="thema-hinweis" class="text-sm text-slate-600">Eines von beiden; die Geschäftsnummer hat Vorrang.</p>
+            <div class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Field Id="thema" For="@nameof(NewRunForm.Topic)" Label="Thema" SharedHintId="thema-hinweis" Context="describedBy">
+                    <InputText @ref="topicInput" id="thema" @bind-Value="form.Topic" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
+                </Field>
+                <Field Id="geschaeft" For="@nameof(NewRunForm.BusinessNumber)" Label="Geschäftsnummer" Hint="z. B. 24.012" SharedHintId="thema-hinweis" Context="describedBy">
+                    <InputText @ref="businessInput" id="geschaeft" @bind-Value="form.BusinessNumber" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
+                </Field>
+            </div>
+        </fieldset>
+
+        <details open="@optionsOpen" class="rounded-lg border border-slate-300 p-4">
+            <summary class="cursor-pointer font-medium">Weitere Angaben: Zielhaltestelle, Sprache, Puffer</summary>
+            <div class="mt-4 grid gap-5 sm:grid-cols-3">
+                <Field Id="ziel" For="@nameof(NewRunForm.To)" Label="Zielhaltestelle" Hint="Standard: Bern" Context="describedBy">
+                    <InputText @ref="toInput" id="ziel" @bind-Value="form.To" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
+                </Field>
+                <Field Id="sprache" For="@nameof(NewRunForm.Language)" Label="Sprache des Briefings" Context="describedBy">
+                    <InputSelect @ref="languageInput" id="sprache" @bind-Value="form.Language" aria-describedby="@describedBy" class="@InputClass">
+                        <option value="de">Deutsch</option>
+                        <option value="fr">Französisch</option>
+                    </InputSelect>
+                </Field>
+                <Field Id="puffer" For="@nameof(NewRunForm.Buffer)" Label="Puffer in Minuten" Hint="@BufferHint" Context="describedBy">
+                    <InputText @ref="bufferInput" id="puffer" type="number" min="0" max="@BriefingRequest.MaxBufferMinutes" step="1" inputmode="numeric" @bind-Value="form.Buffer" aria-describedby="@describedBy" class="@InputClass" />
+                </Field>
+            </div>
+        </details>
+
+        <div class="flex flex-wrap items-center gap-4">
+            <button type="submit" disabled="@StartConditions.NoServerIn(servers)" aria-describedby="@(StartConditions.NoServerIn(servers) ? "kein-lauf" : null)" class="rounded-md bg-accent-700 px-5 py-2.5 font-semibold text-white hover:bg-accent-800 disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
+            @if (StartConditions.NoServerIn(servers))
+            {
+                <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
+            }
+        </div>
+
+        <div role="status" aria-live="polite">
+            @if (checkedRequest is { } request)
+            {
+                <p class="rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950">
+                    Eingaben geprüft: Termin am @SwissTime.Format(request.Appointment), ab @request.From nach @request.To, @(request.BusinessNumber is { } number ? $"Geschäft {number}" : $"Thema «{request.Topic}»").
+                    Das Starten eines Laufs ist in der Web-UI noch nicht eingebaut.
+                </p>
+            }
+        </div>
+    </EditForm>
+
+    <StartConditions Servers="servers" />
+</div>
+
+@code {
+    private const string InputClass = "mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 aria-[invalid=true]:border-accent-700 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-accent-700";
+
+    private static readonly string BufferHint = $"Zwischen Ankunft und Termin, 0 bis {BriefingRequest.MaxBufferMinutes}; Standard {BriefingRequest.DefaultBufferMinutes}";
+
+    /// <summary>The fields in the order of the page, for the focus after an invalid submit.</summary>
+    private static readonly string[] FieldOrder =
+    [
+        nameof(NewRunForm.Date), nameof(NewRunForm.Time), nameof(NewRunForm.From), nameof(NewRunForm.Topic),
+        nameof(NewRunForm.BusinessNumber), nameof(NewRunForm.To), nameof(NewRunForm.Language), nameof(NewRunForm.Buffer),
+    ];
+
+    private static readonly string[] OptionalFields = [nameof(NewRunForm.To), nameof(NewRunForm.Language), nameof(NewRunForm.Buffer)];
+
+    private readonly CancellationTokenSource disposed = new();
+    private NewRunForm form = default!;
+    private EditContext editContext = default!;
+    private IntakeValidator? validator;
+    private IReadOnlyList<McpCheckResult>? servers;
+    private BriefingRequest? checkedRequest;
+    private bool optionsOpen;
+    private string? focusPending;
+
+    private InputText? dateInput, timeInput, fromInput, topicInput, businessInput, toInput, bufferInput;
+    private InputSelect<string>? languageInput;
+
+    protected override void OnInitialized()
+    {
+        form = NewRunForm.WithSuggestion(Clock);
+        editContext = new EditContext(form);
+        editContext.OnFieldChanged += (_, _) => checkedRequest = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusPending is { } field)
+        {
+            focusPending = null;
+            if (ElementOf(field) is { } element)
+            {
+                await element.FocusAsync();
+            }
+        }
+
+        // Only once the page is interactive: the prerendered page does not wait for the servers (up to 10 seconds).
+        if (firstRender)
+        {
+            try
+            {
+                servers = await Status.GetAsync(disposed.Token);
+                StateHasChanged();
+            }
+            catch (OperationCanceledException) when (disposed.IsCancellationRequested)
+            {
+            }
+        }
+    }
+
+    private void Submitted() => checkedRequest = validator?.Request;
+
+    private void Rejected()
+    {
+        checkedRequest = null;
+        var first = FieldOrder.FirstOrDefault(field => editContext.GetValidationMessages(editContext.Field(field)).Any());
+        if (first is not null)
+        {
+            optionsOpen |= OptionalFields.Contains(first);
+            focusPending = first;
+        }
+    }
+
+    private ElementReference? ElementOf(string field) => field switch
+    {
+        nameof(NewRunForm.Date) => dateInput?.Element,
+        nameof(NewRunForm.Time) => timeInput?.Element,
+        nameof(NewRunForm.From) => fromInput?.Element,
+        nameof(NewRunForm.Topic) => topicInput?.Element,
+        nameof(NewRunForm.BusinessNumber) => businessInput?.Element,
+        nameof(NewRunForm.To) => toInput?.Element,
+        nameof(NewRunForm.Language) => languageInput?.Element,
+        nameof(NewRunForm.Buffer) => bufferInput?.Element,
+        _ => null,
+    };
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+}
