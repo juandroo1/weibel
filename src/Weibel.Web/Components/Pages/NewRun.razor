@@ -26,7 +26,7 @@
                 <InputText @ref="dateInput" id="datum" type="date" @bind-Value="form.Date" aria-describedby="@describedBy" required class="@InputClass" />
             </Field>
             <Field Id="uhrzeit" For="@nameof(NewRunForm.Time)" Label="Uhrzeit" Hint="Uhrzeit in der Schweiz (Europe/Zurich)" Context="describedBy">
-                <InputText @ref="timeInput" id="uhrzeit" type="time" @bind-Value="form.Time" aria-describedby="@describedBy" required class="@InputClass" />
+                <InputText @ref="timeInput" id="uhrzeit" type="time" step="60" @bind-Value="form.Time" aria-describedby="@describedBy" required class="@InputClass" />
             </Field>
         </div>
 

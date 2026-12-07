@@ -50,6 +50,13 @@ public sealed class NewRunForm
     };
 
     /// <summary>
+    /// Time fields on phones may send seconds (<c>10:00:00</c>, seen in Chromium with mobile emulation); the intake
+    /// expects HH:MM like the CLI. Zero seconds are dropped, anything else stays for the intake to judge.
+    /// </summary>
+    public static string? WithoutZeroSeconds(string? time) =>
+        time is { Length: > 5 } value && System.Text.RegularExpressions.Regex.IsMatch(value, @"^\d{2}:\d{2}:00(\.0+)?$") ? value[..5] : time;
+
+    /// <summary>
     /// The input of the intake, or the message for a buffer that is no whole number: the CLI parses its option
     /// itself, here the text field arrives as text (an input of type number sends "" for anything else).
     /// </summary>
@@ -69,7 +76,7 @@ public sealed class NewRunForm
         return (new BriefingInput
         {
             Date = Date,
-            Time = Time,
+            Time = WithoutZeroSeconds(Time),
             From = From,
             To = To,
             Topic = Topic,
