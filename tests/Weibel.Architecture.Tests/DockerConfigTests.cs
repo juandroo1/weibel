@@ -29,7 +29,7 @@ public partial class DockerConfigTests
     public void Services_are_the_ones_from_claude_md()
     {
         Assert.Equal(
-            ["aspire-dashboard", "evals", "mock-parlament", "mock-perron", "weibel"],
+            ["aspire-dashboard", "evals", "mock-parlament", "mock-perron", "weibel", "weibel-web"],
             Compose.Keys.Order(StringComparer.Ordinal));
     }
 
@@ -39,6 +39,7 @@ public partial class DockerConfigTests
     [InlineData("mock-parlament", new[] { "evals", "test" })]
     [InlineData("mock-perron", new[] { "evals", "test" })]
     [InlineData("evals", new[] { "evals" })]
+    [InlineData("weibel-web", new[] { "web" })]
     public void Profiles_match_the_plan(string service, string[] profiles)
     {
         Assert.Equal(profiles, Strings(Get(Service(service), "profiles")));

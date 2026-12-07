@@ -1,0 +1,103 @@
+<Project>
+
+  <!--
+    Tailwind CSS v4 without Node (plan.md of spec 002, section 2): the standalone CLI pinned in tailwind.json (version
+    and SHA-256 per platform) is downloaded once to .tools/tailwind/<version>/ at the repository root, checked, and
+    builds wwwroot/css/app.css from Styles/app.css before the static web assets are collected.
+  -->
+
+  <PropertyGroup>
+    <TailwindConfig>$(MSBuildThisFileDirectory)tailwind.json</TailwindConfig>
+    <TailwindInput>$(MSBuildThisFileDirectory)Styles/app.css</TailwindInput>
+    <TailwindOutput>$(MSBuildThisFileDirectory)wwwroot/css/app.css</TailwindOutput>
+    <TailwindToolsRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '.tools', 'tailwind'))</TailwindToolsRoot>
+    <TailwindRuntimeIdentifier Condition="'$(TailwindRuntimeIdentifier)' == ''">$([System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier)</TailwindRuntimeIdentifier>
+  </PropertyGroup>
+
+  <UsingTask TaskName="TailwindRelease" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ConfigFile ParameterType="System.String" Required="true" />
+      <RuntimeIdentifier ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Output="true" />
+      <Url ParameterType="System.String" Output="true" />
+      <FileName ParameterType="System.String" Output="true" />
+      <Sha256 ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <!-- Inline tasks only see netstandard (no System.Text.Json); tailwind.json keeps the fixed shape these patterns read. -->
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var json = File.ReadAllText(ConfigFile);
+        var version = Regex.Match(json, @"""version""\s*:\s*""([^""]+)""");
+        var release = Regex.Match(json, @"""release""\s*:\s*""([^""]+)""");
+        var binary = Regex.Match(json, @"""" + Regex.Escape(RuntimeIdentifier) + @"""\s*:\s*\{\s*""file""\s*:\s*""([^""]+)""\s*,\s*""sha256""\s*:\s*""([0-9a-fA-F]{64})""");
+        if (!version.Success || !release.Success)
+        {
+            Log.LogError("Tailwind: {0} braucht \"version\" und \"release\".", ConfigFile);
+            return false;
+        }
+
+        if (!binary.Success)
+        {
+            Log.LogError("Tailwind: keine Standalone-CLI für die Plattform {0} in {1}.", RuntimeIdentifier, ConfigFile);
+            return false;
+        }
+
+        Version = version.Groups[1].Value;
+        FileName = binary.Groups[1].Value;
+        Sha256 = binary.Groups[2].Value;
+        Url = release.Groups[1].Value + FileName;
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="TailwindResolve">
+    <TailwindRelease ConfigFile="$(TailwindConfig)" RuntimeIdentifier="$(TailwindRuntimeIdentifier)">
+      <Output TaskParameter="Version" PropertyName="TailwindVersion" />
+      <Output TaskParameter="Url" PropertyName="TailwindUrl" />
+      <Output TaskParameter="FileName" PropertyName="TailwindFileName" />
+      <Output TaskParameter="Sha256" PropertyName="TailwindSha256" />
+    </TailwindRelease>
+    <PropertyGroup>
+      <TailwindDirectory>$(TailwindToolsRoot)$(TailwindVersion)/</TailwindDirectory>
+      <TailwindExecutable>$(TailwindDirectory)$(TailwindFileName)</TailwindExecutable>
+    </PropertyGroup>
+  </Target>
+
+  <!-- Downloads to a temporary name and keeps the file only if its checksum matches the pinned one. -->
+  <Target Name="TailwindInstall" DependsOnTargets="TailwindResolve" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <TailwindDownload>$(TailwindFileName).download</TailwindDownload>
+    </PropertyGroup>
+    <DownloadFile Condition="!Exists('$(TailwindExecutable)')" SourceUrl="$(TailwindUrl)" DestinationFolder="$(TailwindDirectory)" DestinationFileName="$(TailwindDownload)" Retries="2" />
+    <GetFileHash Condition="!Exists('$(TailwindExecutable)')" Files="$(TailwindDirectory)$(TailwindDownload)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="TailwindActualSha256" />
+    </GetFileHash>
+    <Delete Condition="!Exists('$(TailwindExecutable)') And !$([System.String]::Equals('$(TailwindActualSha256)', '$(TailwindSha256)', System.StringComparison.OrdinalIgnoreCase))" Files="$(TailwindDirectory)$(TailwindDownload)" />
+    <Error Condition="!Exists('$(TailwindExecutable)') And !$([System.String]::Equals('$(TailwindActualSha256)', '$(TailwindSha256)', System.StringComparison.OrdinalIgnoreCase))" Text="Tailwind: Prüfsumme von $(TailwindUrl) stimmt nicht (erwartet $(TailwindSha256), erhalten $(TailwindActualSha256)). Die Datei wurde gelöscht." />
+    <Move Condition="!Exists('$(TailwindExecutable)')" SourceFiles="$(TailwindDirectory)$(TailwindDownload)" DestinationFiles="$(TailwindExecutable)" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'" Command="chmod +x &quot;$(TailwindExecutable)&quot;" />
+  </Target>
+
+  <ItemGroup>
+    <TailwindSource Include="$(MSBuildThisFileDirectory)Components/**/*.razor" />
+    <TailwindSource Include="$(MSBuildThisFileDirectory)Styles/**/*.css" />
+  </ItemGroup>
+
+  <Target Name="TailwindCompile" DependsOnTargets="TailwindInstall" Inputs="@(TailwindSource);$(TailwindConfig)" Outputs="$(TailwindOutput)" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="&quot;$(TailwindExecutable)&quot; --input &quot;$(TailwindInput)&quot; --output &quot;$(TailwindOutput)&quot; --minify" WorkingDirectory="$(MSBuildThisFileDirectory)" StandardOutputImportance="low" />
+  </Target>
+
+  <!-- The CSS is generated, so the evaluation may not have seen it: register it as content before the static web assets are collected. -->
+  <Target Name="TailwindBuild" BeforeTargets="BeforeBuild;ResolveProjectStaticWebAssets" DependsOnTargets="TailwindCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_TailwindOutputFull>$([System.IO.Path]::GetFullPath('$(TailwindOutput)'))</_TailwindOutputFull>
+    </PropertyGroup>
+    <ItemGroup>
+      <_TailwindContent Include="@(Content)" Condition="'%(FullPath)' == '$(_TailwindOutputFull)'" />
+      <Content Include="wwwroot\css\app.css" Condition="'@(_TailwindContent)' == ''" />
+    </ItemGroup>
+  </Target>
+
+</Project>

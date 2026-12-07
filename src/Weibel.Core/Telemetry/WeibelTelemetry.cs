@@ -32,14 +32,25 @@ public static class WeibelTelemetry
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var builder = Sdk.CreateTracerProviderBuilder()
+        return Configure(Sdk.CreateTracerProviderBuilder(), options.OtlpEndpoint, serviceName).Build();
+    }
+
+    /// <summary>
+    /// Weibel's service name, sources and exporter on a tracer builder; also for a host that owns its tracer
+    /// (web UI). Without a valid endpoint nothing is exported.
+    /// </summary>
+    public static TracerProviderBuilder Configure(TracerProviderBuilder builder, string? otlpEndpoint, string serviceName = ServiceName)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder
             .ConfigureResource(resource => resource.AddService(serviceName))
             .AddSource($"{SourceName}*", "Microsoft.Agents.AI*", "Experimental.Microsoft.Agents.AI*");
-        if (!string.IsNullOrWhiteSpace(options.OtlpEndpoint))
+        if (Uri.TryCreate(otlpEndpoint, UriKind.Absolute, out var endpoint))
         {
-            builder.AddOtlpExporter(exporter => exporter.Endpoint = new Uri(options.OtlpEndpoint));
+            builder.AddOtlpExporter(exporter => exporter.Endpoint = endpoint);
         }
 
-        return builder.Build();
+        return builder;
     }
 }

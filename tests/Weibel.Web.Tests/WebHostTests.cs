@@ -1,0 +1,160 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+using Weibel.Tests.Shared;
+using Weibel.Web.Hosting;
+
+namespace Weibel.Web.Tests;
+
+/// <summary>The web UI as a whole (spec 002, task 0.3): pages, headers, health, antiforgery and the generated CSS, without cost.</summary>
+public partial class WebHostTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_start_page_is_german_with_the_navigation()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        var html = await web.CreateClient().GetStringAsync("/", Token);
+
+        Assert.Contains("<html lang=\"de\">", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Neuer Lauf – Weibel</title>", html, StringComparison.Ordinal);
+        Assert.Matches("<nav aria-label=\"Hauptnavigation\">", html);
+        Assert.Matches("<a href=\"\"[^>]*aria-current=\"page\"[^>]*>Neuer Lauf</a>", html);
+        Assert.Matches("<a href=\"runs\"[^>]*>Läufe</a>", html);
+        Assert.Contains("href=\"#inhalt\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Every_page_sends_the_security_headers_and_has_no_inline_script()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        using var response = await web.CreateClient().GetAsync("/", Token);
+        var html = await response.Content.ReadAsStringAsync(Token);
+
+        var policy = string.Join(", ", response.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains(SecurityHeaders.ContentSecurityPolicy, policy, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe-inline", policy, StringComparison.Ordinal);
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        Assert.DoesNotMatch(InlineScript(), html);
+        Assert.DoesNotContain(" on" + "click=", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Runs_without_runs_explain_what_to_do()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        var html = await web.CreateClient().GetStringAsync("/runs", Token);
+
+        Assert.Contains("Noch keine Läufe.", html, StringComparison.Ordinal);
+        Assert.Contains("Starte den ersten Lauf.", html, StringComparison.Ordinal);
+        Assert.Matches("<a href=\"runs\"[^>]*aria-current=\"page\"", html);
+    }
+
+    [Fact]
+    public async Task An_unknown_address_is_a_german_404()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        using var response = await web.CreateClient().GetAsync("/gibt-es-nicht", Token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("Seite nicht gefunden", await response.Content.ReadAsStringAsync(Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Health_is_healthy_when_both_servers_answer()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        using var response = await web.CreateClient().GetAsync("/health", Token);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", body.GetProperty("status").GetString());
+        Assert.Equal(
+            [("parlament", "Healthy", "Parlament-RAG erreichbar, 3 Tools"), ("perron", "Healthy", "Perron erreichbar, 3 Tools")],
+            body.GetProperty("servers").EnumerateArray().Select(server =>
+                (server.GetProperty("name").GetString(), server.GetProperty("status").GetString(), server.GetProperty("description").GetString())));
+    }
+
+    [Fact]
+    public async Task Health_is_degraded_but_up_without_one_server()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture, ("PERRON_MCP_URL", fixture.Perron.Endpoint("perron-ausfall").ToString()));
+
+        using var response = await web.CreateClient().GetAsync("/health", Token);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Degraded", body.GetProperty("status").GetString());
+        var perron = body.GetProperty("servers").EnumerateArray().Single(server => server.GetProperty("name").GetString() == "perron");
+        Assert.Equal("Degraded", perron.GetProperty("status").GetString());
+        Assert.StartsWith("Perron", perron.GetProperty("description").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_form_post_without_antiforgery_token_is_rejected()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        using var response = await web.CreateClient().PostAsync("/", new FormUrlEncodedContent([KeyValuePair.Create("_handler", "neu")]), Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_generated_css_holds_the_classes_of_the_components()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+        var client = web.CreateClient();
+
+        var html = await client.GetStringAsync("/", Token);
+        var href = StyleSheet().Match(html).Groups[1].Value;
+        var css = await client.GetStringAsync(href, Token);
+
+        Assert.StartsWith("css/app.", href, StringComparison.Ordinal);
+        foreach (var name in (string[])[".bg-accent-50", ".text-accent-700", ".sr-only", ".max-w-5xl"])
+        {
+            Assert.Contains(name, css, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task An_invalid_configuration_stops_the_start()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture, ("WEIBEL_WEB_MAX_ACTIVE_RUNS", "0"));
+
+        Assert.ThrowsAny<Exception>(() => web.CreateClient());
+    }
+
+    [Theory]
+    [InlineData("/", true)]
+    [InlineData("/runs", true)]
+    [InlineData("/runs/20261203-090000-abcd/files/briefing.md", true)]
+    [InlineData("/health", false)]
+    [InlineData("/_blazor/negotiate", false)]
+    [InlineData("/_framework/blazor.web.js", false)]
+    [InlineData("/css/app.css", false)]
+    public void Only_pages_and_downloads_are_traced(string path, bool traced) => Assert.Equal(traced, WebApp.IsTraced(path));
+
+    [GeneratedRegex("<script(?![^>]*\\bsrc=)[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex InlineScript();
+
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"(css/app[^\"]*)\"")]
+    private static partial Regex StyleSheet();
+}

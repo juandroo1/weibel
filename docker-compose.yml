@@ -38,6 +38,40 @@ services:
     volumes:
       - weibel-data:/data
 
+  # Web UI (spec 002), http://127.0.0.1:18080. In the container only against the mocks or, for Sandro's demos,
+  # with WEIBEL_LLM_BACKEND=api; the subscription backend needs the local Claude Code CLI (dotnet run instead).
+  weibel-web:
+    profiles: ["web"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    image: weibel-web:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PARLAMENT_MCP_URL: ${PARLAMENT_MCP_URL:-http://host.docker.internal:8000/mcp}
+      PERRON_MCP_URL: ${PERRON_MCP_URL:-http://host.docker.internal:8080/mcp}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
+      # Fixed: the address inside the container; the host sees only 127.0.0.1:18080.
+      WEIBEL_WEB_URLS: http://0.0.0.0:8080
+      WEIBEL_TRACE_UI_URL: ${WEIBEL_TRACE_UI_URL:-http://127.0.0.1:18888}
+    ports:
+      - "127.0.0.1:18080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - weibel-data:/data
+    healthcheck:
+      # No curl/wget in the runtime image; the web UI ships its own probe of /health.
+      test: ["CMD", "dotnet", "Weibel.Web.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
   # Replay mock MCP servers with the recorded fixtures: http://mock-parlament:8080/mcp/<set> in the Compose network,
   # http://127.0.0.1:18081/mcp/<set> (Parlament) and :18082 (Perron) on the host for local evals.
   mock-parlament:
