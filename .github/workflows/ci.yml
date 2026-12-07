@@ -56,6 +56,21 @@ jobs:
       - name: Format
         run: dotnet format --verify-no-changes --no-restore
 
+      # Chromium for the walk in a real browser (tests/Weibel.Browser.Tests, axe). In the CI a missing browser fails
+      # the tests (CI=true), locally it skips them.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(grep -oP 'Include="Microsoft.Playwright" Version="\K[^"]+' Directory.Packages.props)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium
+        run: pwsh tests/Weibel.Browser.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+
       - name: Test
         run: dotnet test --no-build
 

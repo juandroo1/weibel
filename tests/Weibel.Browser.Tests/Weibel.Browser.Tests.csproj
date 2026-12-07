@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Deque.AxeCore.Playwright" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Weibel.Web\Weibel.Web.csproj" />
+    <ProjectReference Include="..\..\src\Weibel.Mocks\Weibel.Mocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Weibel.Workflow.Tests\Runs\RunFixture.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>
