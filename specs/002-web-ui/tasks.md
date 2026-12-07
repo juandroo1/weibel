@@ -22,4 +22,4 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 3 – Portfolio
 
-- [ ] 3.1 Smoke-Eval `evals --suite smoke --mode recorded` als Gesamtprüfung der Änderungen von Spec 002 am Workflow (Kosten vorher mit `--dry-run` schätzen und bestätigen lassen, Ergebnis im PR). README: Abschnitt Web-UI mit Screenshots (Formular, Fortschritt, Freigabe mit markiertem Mangel), Start lokal und im Container, Hinweis auf Spec 002; kurzes GIF eines Laufs im Browser mit Ablehnung und Freigabe
+- [x] 3.1 Smoke-Eval `evals --suite smoke --mode recorded` als Gesamtprüfung der Änderungen von Spec 002 am Workflow (Kosten vorher mit `--dry-run` schätzen und bestätigen lassen, Ergebnis im PR). README: Abschnitt Web-UI mit Screenshots (Formular, Fortschritt, Freigabe mit markiertem Mangel), Start lokal und im Container, Hinweis auf Spec 002; kurzes GIF eines Laufs im Browser mit Ablehnung und Freigabe

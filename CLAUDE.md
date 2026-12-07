@@ -13,7 +13,7 @@ Die Leitfrage: Lohnt sich Multi-Agent? Was bringen Rollentrennung und Faktenchec
 Die Quelle der Wahrheit liegt in `specs/`. Jede Spec hat einen eigenen Ordner:
 
 - `specs/001-weibel/`: Agenten, Workflow, Evals (abgeschlossen).
-- `specs/002-web-ui/`: Web-UI (aktiv). Sie baut auf Spec 001 auf; was dort steht, gilt weiter, solange Spec 002 nichts anderes sagt.
+- `specs/002-web-ui/`: Web-UI (abgeschlossen). Sie baut auf Spec 001 auf; was dort steht, gilt weiter, solange Spec 002 nichts anderes sagt.
 
 In jedem Ordner:
 
