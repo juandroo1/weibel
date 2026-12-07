@@ -14,6 +14,7 @@ Die Quelle der Wahrheit liegt in `specs/`. Jede Spec hat einen eigenen Ordner:
 
 - `specs/001-weibel/`: Agenten, Workflow, Evals (abgeschlossen).
 - `specs/002-web-ui/`: Web-UI (abgeschlossen). Sie baut auf Spec 001 auf; was dort steht, gilt weiter, solange Spec 002 nichts anderes sagt.
+- `specs/003-gestaltung/`: Gestaltung und Bedienung der Web-UI (aktiv). Sie baut auf Spec 001 und 002 auf; was dort steht, gilt weiter, solange Spec 003 nichts anderes sagt.
 
 In jedem Ordner:
 
@@ -23,7 +24,7 @@ In jedem Ordner:
 
 Regeln:
 
-1. Vor jeder Aufgabe `spec.md`, `plan.md` und den betroffenen Task in `tasks.md` der aktiven Spec lesen, bei Bezügen auch Spec 001.
+1. Vor jeder Aufgabe `spec.md`, `plan.md` und den betroffenen Task in `tasks.md` der aktiven Spec lesen, bei Bezügen auch Spec 001 und 002.
 2. Immer nur einen Task bearbeiten. Danach die Checkbox abhaken und in zwei, drei Sätzen zusammenfassen, was gemacht wurde.
 3. Wenn eine Anforderung unklar ist oder der Plan nicht aufgeht: anhalten und nachfragen. Nie stillschweigend vom Plan abweichen. Eine Abweichung wird zuerst im Entscheidungsprotokoll von `plan.md` festgehalten und erst danach umgesetzt.
 4. Nichts bauen, was nicht in `spec.md` steht. Ideen für später kommen in `spec.md` unter «Offene Fragen».
@@ -100,7 +101,7 @@ Der erste Build von `src/Weibel.Web` lädt die Standalone-CLI von Tailwind (Vers
 ## Git
 
 - `main` ist jederzeit lauffähig. Nie direkt auf `main` committen, nie force-push auf `main`.
-- Vor jedem Task: `git checkout main && git pull`, dann einen Branch `task/<nr>-<kurzname>` anlegen, z. B. `task/2.5-faktencheck`; für Spec 002 mit Präfix, z. B. `task/002-1.3-freigabe`.
+- Vor jedem Task: `git checkout main && git pull`, dann einen Branch `task/<nr>-<kurzname>` anlegen, z. B. `task/2.5-faktencheck`; für Spec 002 und 003 mit Präfix, z. B. `task/003-1.1-formular`.
 - Kleine, in sich geschlossene Commits nach Conventional Commits (`feat:`, `fix:`, `test:`, `eval:`, `docs:`, `refactor:`, `chore:`, `ci:`). Commit-Messages auf Englisch.
 - Vor jedem Commit `git status` und `git diff --staged` prüfen. Nie committen: `.env`, Secrets, `bin/`, `obj/`, `data/`.
 - Eval-Ergebnisse in `evals/results/` werden committet: Sie sind die Grundlage für den README-Report.
@@ -130,6 +131,7 @@ evals/
   results/
 specs/001-weibel/
 specs/002-web-ui/
+specs/003-gestaltung/
 Directory.Build.props
 Directory.Packages.props
 docker-compose.yml
