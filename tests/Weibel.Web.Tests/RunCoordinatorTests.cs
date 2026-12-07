@@ -245,6 +245,15 @@ public sealed class RunCoordinatorDecisionTests
         return prepared.RunId;
     }
 
+    /// <summary>A run of the CLI, approved in the CLI: its output is written (AK-4.2).</summary>
+    internal static async Task<RunId> ApprovedCliRunAsync(RunFixture fixture)
+    {
+        var runId = await WaitingCliRunAsync(fixture);
+        var result = await Cli(fixture).ResumeAsync(runId, new GivenApproval(ApprovalDecision.Approve()), "weibel.resume", Token);
+        Assert.Equal(RunStatus.Approved, result.Status);
+        return runId;
+    }
+
     private static async Task<RunId> WaitingWebRunAsync(RunCoordinator coordinator)
     {
         var runId = (await coordinator.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
