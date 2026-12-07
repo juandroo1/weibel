@@ -1,0 +1,283 @@
+@using Weibel.Agents.Review
+@using Weibel.Core.Requests
+@using Weibel.Web.Briefing
+@using Weibel.Web.Runs
+@inject RunCoordinator Coordinator
+@inject RunStore Store
+@inject NavigationManager Navigation
+
+@* Approval in the browser (spec 002, US-3): the version to decide on, its defects and the three choices. *@
+
+@if (!loaded)
+{
+    <p class="mt-6">Lade Fassung …</p>
+}
+else if (approval is null)
+{
+    <p class="mt-6 rounded-md border border-sky-700 bg-sky-50 p-3 text-sky-950">
+        Der Lauf wartet auf Freigabe, aber seine Fassung ist nicht gespeichert (Lauf aus einer älteren Version). Im Terminal: <code>weibel resume @RunId</code>
+    </p>
+}
+else
+{
+    <section aria-labelledby="freigabe" class="mt-6">
+        <h2 id="freigabe" class="text-lg font-semibold">Freigabe</h2>
+        <p class="mt-1 text-slate-700" data-testid="ablehnungen">Ablehnungen bisher: @approval.Rejections von höchstens @approval.MaxRejections</p>
+
+        @if (HasNotice)
+        {
+            <div class="mt-3 rounded-md border-2 border-amber-600 bg-amber-50 p-4 text-amber-950" data-testid="hinweis">
+                <p class="font-semibold">Bitte genau prüfen: @NoticeTitle</p>
+                @if (approval.OpenReviewIssues.Count > 0)
+                {
+                    <ul class="mt-2 list-disc space-y-1 pl-5">
+                        @foreach (var issue in approval.OpenReviewIssues)
+                        {
+                            <li>«@issue.Sentence»: @issue.Problem (@BriefingRenderer.Severity(issue))@(rendered!.Unmarked.Contains(issue) ? " – Satz im Text nicht gefunden" : "")</li>
+                        }
+                    </ul>
+                    <p class="mt-2 text-sm">Die betroffenen Sätze sind im Briefing markiert.</p>
+                }
+            </div>
+        }
+
+        <article class="prose prose-slate prose-h1:text-2xl mt-4 max-w-none rounded-md border border-slate-300 bg-white p-4 sm:p-6" aria-label="Briefing zur Freigabe">
+            @((MarkupString)rendered!.Html)
+        </article>
+
+        @if (Locked)
+        {
+            <p class="mt-4 rounded-md border border-slate-300 bg-slate-50 p-3" data-testid="gesperrt">
+                Der Lauf wartet im Terminal auf eine Entscheidung. Entscheide dort, oder wähle dort «später»; danach ist die Freigabe hier möglich.
+            </p>
+        }
+        else
+        {
+            <div class="sticky bottom-0 mt-4 border-t border-slate-300 bg-white py-3 sm:static sm:border-0 sm:bg-transparent">
+                @if (problem is not null)
+                {
+                    <p role="alert" class="mb-3 rounded-md border border-accent-700 bg-accent-50 p-3 text-accent-800">@problem</p>
+                }
+
+                @switch (mode)
+                {
+                    case Mode.ConfirmApprove:
+                        <div role="alertdialog" aria-labelledby="freigeben-frage" aria-describedby="freigeben-folge" tabindex="-1" @ref="dialog" class="rounded-md border border-amber-600 bg-white p-4">
+                            <p id="freigeben-frage" class="font-semibold">@ConfirmQuestion</p>
+                            <p id="freigeben-folge" class="mt-1">Die Mängel stehen dann im Prüfvermerk des Briefings. Weibel schreibt Briefing und Kalenderdatei.</p>
+                            <div class="mt-3 flex flex-wrap gap-3">
+                                <button type="button" @onclick="ApproveAsync" disabled="@sending" class="rounded-md bg-emerald-800 px-4 py-2 font-semibold text-white hover:bg-emerald-900 disabled:opacity-60">Ja, freigeben</button>
+                                <button type="button" @onclick="Back" class="rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-100">Zurück</button>
+                            </div>
+                        </div>
+                        break;
+
+                    case Mode.Reject:
+                        <div class="rounded-md border border-slate-400 bg-white p-4">
+                            <label for="kommentar" class="font-semibold">Kommentar für den Autor</label>
+                            <p id="kommentar-hinweis" class="text-sm text-slate-700">Was soll er ändern? Pflicht, höchstens @MaxComment Zeichen.</p>
+                            @if (LastRejection)
+                            {
+                                <p id="kommentar-letzte" class="mt-1 text-sm font-semibold text-accent-800">Das ist die letzte mögliche Ablehnung: Danach endet der Lauf mit Status «abgelehnt», ohne Briefing.</p>
+                            }
+                            <textarea id="kommentar" @ref="commentField" @bind="comment" @bind:event="oninput" rows="4" maxlength="@MaxComment"
+                                      aria-invalid="@(commentError is null ? "false" : "true")"
+                                      aria-describedby="@CommentDescribedBy"
+                                      class="mt-2 block w-full rounded-md border border-slate-400 p-2"></textarea>
+                            @if (commentError is not null)
+                            {
+                                <p id="kommentar-fehler" class="mt-1 text-sm font-semibold text-accent-800">@commentError</p>
+                            }
+                            <div class="mt-3 flex flex-wrap gap-3">
+                                <button type="button" @onclick="RejectAsync" disabled="@sending" class="rounded-md bg-accent-700 px-4 py-2 font-semibold text-white hover:bg-accent-800 disabled:opacity-60">Ablehnung senden</button>
+                                <button type="button" @onclick="Back" class="rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-100">Zurück</button>
+                            </div>
+                        </div>
+                        break;
+
+                    default:
+                        <div class="flex flex-wrap gap-3">
+                            <button type="button" @ref="approveButton" @onclick="AskApprove" disabled="@sending" class="rounded-md bg-emerald-800 px-4 py-2 font-semibold text-white hover:bg-emerald-900 disabled:opacity-60">Freigeben</button>
+                            <button type="button" @onclick="AskReject" class="rounded-md border border-accent-700 px-4 py-2 font-semibold text-accent-700 hover:bg-accent-50">Ablehnen mit Kommentar</button>
+                            <button type="button" @onclick="Later" class="rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-100">Später entscheiden</button>
+                        </div>
+                        break;
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    public const int MaxComment = 2000;
+
+    private enum Mode
+    {
+        Choose,
+        ConfirmApprove,
+        Reject,
+    }
+
+    private ApprovalView? approval;
+    private RenderedBriefing? rendered;
+    private bool loaded;
+    private Mode mode;
+    private string comment = "";
+    private string? commentError;
+    private string? problem;
+    private bool sending;
+    private bool focusDialog;
+    private bool focusComment;
+    private bool focusApprove;
+    private ElementReference dialog;
+    private ElementReference commentField;
+    private ElementReference approveButton;
+
+    [Parameter, EditorRequired]
+    public RunId RunId { get; set; } = default!;
+
+    /// <summary>Another place holds the run, the CLI asking in its terminal (AK-3.6): show, do not decide.</summary>
+    [Parameter]
+    public bool Locked { get; set; }
+
+    /// <summary>The run continues with the decision.</summary>
+    [Parameter]
+    public EventCallback OnDecided { get; set; }
+
+    private int OpenIssues => approval!.OpenReviewIssues.Count;
+
+    private bool HasNotice => !approval!.Passed || OpenIssues > 0 || approval.RemovedSentences > 0;
+
+    private bool LastRejection => approval!.Rejections + 1 >= approval.MaxRejections;
+
+    private string CommentDescribedBy => string.Join(' ', new[]
+    {
+        "kommentar-hinweis",
+        LastRejection ? "kommentar-letzte" : null,
+        commentError is null ? null : "kommentar-fehler",
+    }.Where(id => id is not null));
+
+    /// <summary>AK-3.2: the numbers of open defects and removed sentences, and a failed fact check.</summary>
+    private string NoticeTitle
+    {
+        get
+        {
+            List<string> parts = [];
+            if (OpenIssues > 0)
+            {
+                parts.Add(OpenIssues == 1 ? "1 offener Mangel des Prüf-Agents" : $"{OpenIssues} offene Mängel des Prüf-Agents");
+            }
+
+            if (approval!.RemovedSentences > 0)
+            {
+                parts.Add(approval.RemovedSentences == 1 ? "1 Satz ohne Beleg entfernt" : $"{approval.RemovedSentences} Sätze ohne Beleg entfernt");
+            }
+
+            if (!approval.Passed)
+            {
+                parts.Add("Faktencheck nicht bestanden");
+            }
+
+            return string.Join(", ", parts) + ".";
+        }
+    }
+
+    private string ConfirmQuestion => OpenIssues == 1 ? "Trotz 1 offenen Mangels freigeben?" : $"Trotz {OpenIssues} offener Mängel freigeben?";
+
+    protected override async Task OnInitializedAsync()
+    {
+        approval = await Store.LoadApprovalAsync(RunId);
+        if (approval is not null)
+        {
+            rendered = BriefingRenderer.Render(approval.Markdown, approval.OpenReviewIssues);
+        }
+
+        loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusDialog)
+        {
+            focusDialog = false;
+            await dialog.FocusAsync();
+        }
+        else if (focusComment)
+        {
+            focusComment = false;
+            await commentField.FocusAsync();
+        }
+        else if (focusApprove)
+        {
+            focusApprove = false;
+            await approveButton.FocusAsync();
+        }
+    }
+
+    private async Task AskApprove()
+    {
+        problem = null;
+        if (OpenIssues > 0)
+        {
+            mode = Mode.ConfirmApprove;
+            focusDialog = true;
+            return;
+        }
+
+        await ApproveAsync();
+    }
+
+    private Task ApproveAsync() => DecideAsync(ApprovalDecision.Approve());
+
+    private void AskReject()
+    {
+        problem = null;
+        mode = Mode.Reject;
+        focusComment = true;
+    }
+
+    private async Task RejectAsync()
+    {
+        if (string.IsNullOrWhiteSpace(comment))
+        {
+            commentError = "Bitte schreibe einen Kommentar: Was soll der Autor ändern?";
+            focusComment = true;
+            return;
+        }
+
+        commentError = null;
+        await DecideAsync(ApprovalDecision.Reject(comment.Trim()));
+    }
+
+    private void Back()
+    {
+        mode = Mode.Choose;
+        commentError = null;
+        focusApprove = true;
+    }
+
+    private void Later() => Navigation.NavigateTo("runs");
+
+    private async Task DecideAsync(ApprovalDecision decision)
+    {
+        sending = true;
+        try
+        {
+            var result = await Coordinator.DecideAsync(RunId, decision, CancellationToken.None);
+            if (result.Outcome == DecideOutcome.Started)
+            {
+                await OnDecided.InvokeAsync();
+                return;
+            }
+
+            mode = Mode.Choose;
+            problem = result.Outcome == DecideOutcome.Busy
+                ? $"Es läuft schon ein Lauf ({result.ActiveRun}). Entscheide, sobald er wartet oder fertig ist; dieser Lauf wartet so lange."
+                : result.Message;
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+}

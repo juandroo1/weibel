@@ -2,20 +2,23 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
+using Weibel.Agents.Review;
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
 using Weibel.Web.Components.Pages;
 using Weibel.Web.Hosting;
 using Weibel.Web.Runs;
+using Weibel.Workflow.Output;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Tests;
 
-/// <summary>Page «Lauf» (spec 002, task 1.2, AK-2.1 to AK-2.5) with fake models and the mocks, without cost.</summary>
+/// <summary>Page «Lauf» (spec 002, tasks 1.2 and 1.3, AK-2.1 to AK-2.5, AK-3.1 to AK-3.7) with fake models and the mocks, without cost.</summary>
 public sealed class RunPageTests : IAsyncDisposable
 {
     private const string Trace = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -46,11 +49,15 @@ public sealed class RunPageTests : IAsyncDisposable
 
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
-    /// <summary>The page once run.json is read.</summary>
+    /// <summary>The page once run.json and, for a waiting run, its version are read.</summary>
     private IRenderedComponent<Run> Render(string id)
     {
         var page = context.Render<Run>(parameters => parameters.Add(page => page.Id, id));
-        page.WaitForAssertion(() => Assert.DoesNotContain("Lade Lauf", page.Markup, StringComparison.Ordinal));
+        page.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("Lade Lauf", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Lade Fassung", page.Markup, StringComparison.Ordinal);
+        });
         return page;
     }
 
@@ -146,7 +153,7 @@ public sealed class RunPageTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_run_waiting_for_approval_points_to_the_terminal_for_now()
+    public async Task A_waiting_run_without_a_saved_version_points_to_the_terminal()
     {
         var runId = await SaveAsync(RunStatus.AwaitingApproval);
 
@@ -154,6 +161,156 @@ public sealed class RunPageTests : IAsyncDisposable
 
         Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
         Assert.Contains($"weibel resume {runId}", page.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>A run of the coordinator that waits for approval; its saved version gets the defects to show.</summary>
+    private async Task<RunId> WaitingRunAsync(int openIssues = 0, int removed = 0, string? markdown = null)
+    {
+        gate.Open();
+        var runId = (await coordinator.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
+        Assert.Equal(RunStatus.AwaitingApproval, (await RunCoordinatorTests.EndOf(coordinator, runId)).Result!.Status);
+        var approval = (await fixture.Store.LoadApprovalAsync(runId, Token))!;
+        var issues = Enumerable.Range(1, openIssues)
+            .Select(n => new ReviewIssue($"S{n}", n == 1 ? RunFixture.Sentence : $"Satz {n}, den es nicht gibt.", $"Problem {n}", ReviewSeverity.Major))
+            .ToList();
+        await fixture.Store.SaveApprovalAsync(
+            runId, approval with { Markdown = markdown ?? approval.Markdown, OpenReviewIssues = issues, RemovedSentences = removed }, Token);
+        return runId;
+    }
+
+    private static Task Type(IRenderedComponent<Run> page, string selector, string value) =>
+        page.InvokeAsync(() => page.Find(selector).InputAsync(new ChangeEventArgs { Value = value }));
+
+    private static bool HasButton(IRenderedComponent<Run> page, string label) => page.FindAll("button").Any(button => button.TextContent.Trim() == label);
+
+    [Fact]
+    public async Task A_waiting_run_shows_the_briefing_with_a_notice_and_its_marked_defects()
+    {
+        var runId = await WaitingRunAsync(openIssues: 2, removed: 1);
+
+        var page = Render(runId.Value);
+
+        Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+        Assert.Equal("Ablehnungen bisher: 0 von höchstens 3", Text(page, "[data-testid=ablehnungen]"));
+        Assert.StartsWith(
+            "Bitte genau prüfen: 2 offene Mängel des Prüf-Agents, 1 Satz ohne Beleg entfernt.", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
+        Assert.Contains("– Satz im Text nicht gefunden", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
+        Assert.StartsWith("Briefing:", Text(page, "article h1"), StringComparison.Ordinal);
+        var mark = page.Find("article mark");
+        Assert.Equal(RunFixture.Sentence.TrimEnd('.') + " [1].", mark.TextContent);
+        Assert.Equal("Mangel (schwer): Problem 1", page.Find($"#{mark.GetAttribute("aria-describedby")}").TextContent);
+        Assert.All(page.FindAll("article a[target]"), link => Assert.Equal("noopener noreferrer", link.GetAttribute("rel")));
+        Assert.True(HasButton(page, "Freigeben") && HasButton(page, "Ablehnen mit Kommentar") && HasButton(page, "Später entscheiden"));
+    }
+
+    [Fact]
+    public async Task Approving_with_open_defects_asks_first_and_then_writes_the_output()
+    {
+        var runId = await WaitingRunAsync(openIssues: 1);
+        var page = Render(runId.Value);
+
+        await Click(page, "Freigeben");
+        Assert.Equal("Trotz 1 offenen Mangels freigeben?", Text(page, "[role=alertdialog] #freigeben-frage"));
+        await Click(page, "Zurück");
+        Assert.Empty(page.FindAll("[role=alertdialog]"));
+        Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
+
+        await Click(page, "Freigeben");
+        await Click(page, "Ja, freigeben");
+
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+        Assert.Empty(page.FindAll("[data-step=Research]"));
+        Assert.EndsWith("fertig", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.BriefingFile)));
+    }
+
+    [Fact]
+    public async Task A_run_of_the_cli_approved_in_the_browser_shows_its_progress_and_result()
+    {
+        var runId = await RunCoordinatorDecisionTests.WaitingCliRunAsync(fixture);
+        var page = Render(runId.Value);
+        Assert.Null(coordinator.Get(runId));
+
+        await Click(page, "Freigeben");
+
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+        Assert.EndsWith("fertig", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
+        Assert.Equal(["Approval", "Output"], page.FindAll("[data-step]").Select(step => step.GetAttribute("data-step")));
+        Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
+    }
+
+    [Fact]
+    public async Task Approving_without_open_defects_needs_no_question()
+    {
+        var runId = await WaitingRunAsync();
+        var page = Render(runId.Value);
+        Assert.Empty(page.FindAll("[data-testid=hinweis]"));
+
+        await Click(page, "Freigeben");
+
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public async Task A_rejection_needs_a_comment_then_shows_the_progress_and_the_new_version()
+    {
+        var runId = await WaitingRunAsync(openIssues: 1);
+        var page = Render(runId.Value);
+
+        await Click(page, "Ablehnen mit Kommentar");
+        await Click(page, "Ablehnung senden");
+        Assert.Equal("Bitte schreibe einen Kommentar: Was soll der Autor ändern?", Text(page, "#kommentar-fehler"));
+        Assert.Equal("true", page.Find("#kommentar").GetAttribute("aria-invalid"));
+        Assert.Contains("kommentar-fehler", page.Find("#kommentar").GetAttribute("aria-describedby"), StringComparison.Ordinal);
+        Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
+
+        await Type(page, "#kommentar", "Bitte die Position des Bundesrats ergänzen.");
+        await Click(page, "Ablehnung senden");
+
+        page.WaitForAssertion(() => Assert.Equal("Ablehnungen bisher: 1 von höchstens 3", Text(page, "[data-testid=ablehnungen]")), TimeSpan.FromSeconds(20));
+        Assert.Contains("nach Ablehnung 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+        Assert.Equal(1, (await fixture.Store.LoadAsync(runId, Token))!.Rejections);
+    }
+
+    [Fact]
+    public async Task Deciding_later_leads_to_the_runs_and_leaves_the_run_waiting()
+    {
+        var runId = await WaitingRunAsync();
+        var page = Render(runId.Value);
+
+        await Click(page, "Später entscheiden");
+
+        Assert.EndsWith("/runs", context.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
+    }
+
+    [Fact]
+    public async Task A_run_the_terminal_holds_is_shown_without_choices()
+    {
+        var runId = await WaitingRunAsync();
+        using var cliLock = fixture.Store.TryLock(runId);
+
+        var page = Render(runId.Value);
+
+        Assert.Contains("wartet im Terminal auf eine Entscheidung", Text(page, "[data-testid=gesperrt]"), StringComparison.Ordinal);
+        Assert.False(HasButton(page, "Freigeben"));
+        Assert.NotEmpty(page.FindAll("article h1"));
+    }
+
+    [Fact]
+    public async Task Content_of_the_briefing_never_runs_as_markup()
+    {
+        var markdown = await File.ReadAllTextAsync(Path.Combine(MockServer.FixturesDirectory, "web", "injection-briefing.md"), Token);
+        var runId = await WaitingRunAsync(markdown: markdown);
+
+        var page = Render(runId.Value);
+
+        var article = page.Find("article");
+        Assert.Empty(article.QuerySelectorAll("script, img, iframe"));
+        Assert.Contains("<script>alert('skript')</script>", article.TextContent, StringComparison.Ordinal);
+        Assert.All(article.QuerySelectorAll("a"), link => Assert.Matches("^(https://|#quelle-)", link.GetAttribute("href")!));
+        Assert.DoesNotContain("<script", page.Markup, StringComparison.Ordinal);
     }
 
     [Theory]
