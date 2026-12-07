@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Weibel.Architecture.Tests;
 
-/// <summary>README as the portfolio page of Tasks 5.1 and 5.2: required sections, diagrams, demo and working links.</summary>
+/// <summary>README as the portfolio page of Tasks 5.1 and 5.2 and of spec 002, task 3.1: required sections, diagrams, demos and working links.</summary>
 public partial class ReadmeTests
 {
     private static readonly string[] Documents = ["README.md", "docs/beispiel-briefing.md"];
@@ -85,6 +85,29 @@ public partial class ReadmeTests
         Assert.Contains($"]({Gif})", text, StringComparison.Ordinal);
         Assert.Contains("](docs/demo.tape)", text, StringComparison.Ordinal);
         Assert.Contains($"Output {Gif}", Repository.ReadText("docs/demo.tape"), StringComparison.Ordinal);
+
+        var gif = new FileInfo(Repository.PathOf(Gif));
+        Assert.True(gif.Length <= 10 * 1024 * 1024, $"{Gif} ist {gif.Length} Bytes gross, erlaubt sind höchstens 10 MB.");
+        using var stream = gif.OpenRead();
+        var header = new byte[6];
+        stream.ReadExactly(header);
+        Assert.Equal("GIF89a"u8.ToArray(), header);
+    }
+
+    [Fact]
+    public void Readme_shows_the_web_ui_of_spec_002()
+    {
+        // Spec 002, task 3.1: section with a GIF of a run in the browser and screenshots of form, progress and approval.
+        const string Gif = "docs/images/web-demo.gif";
+        var text = Repository.ReadText("README.md");
+
+        Assert.Contains("\n## Web-UI\n", text, StringComparison.Ordinal);
+        Assert.Contains("](specs/002-web-ui/spec.md)", text, StringComparison.Ordinal);
+        Assert.Contains("dotnet run --project src/Weibel.Web", text, StringComparison.Ordinal);
+        foreach (var image in new[] { Gif, "docs/images/web-formular.png", "docs/images/web-fortschritt.png", "docs/images/web-freigabe.png" })
+        {
+            Assert.Contains($"]({image})", text, StringComparison.Ordinal);
+        }
 
         var gif = new FileInfo(Repository.PathOf(Gif));
         Assert.True(gif.Length <= 10 * 1024 * 1024, $"{Gif} ist {gif.Length} Bytes gross, erlaubt sind höchstens 10 MB.");
