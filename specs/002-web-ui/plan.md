@@ -119,6 +119,14 @@ Navigation oben: «Neuer Lauf», «Läufe». Ein Zähler bei «Läufe» zeigt, w
   - Komponente `ApprovalPanel`: Daten aus `approval.json`, neu geladen, wenn sich `run.json` ändert (nach einer Ablehnung die neue Fassung). Hinweisbox, wenn Mängel offen sind, Sätze entfernt wurden oder der Faktencheck nicht bestanden ist; Ablehnungen «n von höchstens 3»; Bestätigung bei offenen Mängeln (`role="alertdialog"`); Kommentarfeld mit Meldung beim Feld und Hinweis vor der letzten möglichen Ablehnung. Hält das CLI die Sperre (Rückfrage im Terminal), zeigt die Seite die Fassung ohne Aktionen.
   - Die Seite «Lauf» meldet sich nach einer Entscheidung neu an (ein Lauf des CLI war dem Koordinator vorher unbekannt). Ein fortgesetzter Lauf zeigt nur die Schritte, die er meldet, nach einer Freigabe also Freigabe und Ausgabe. Nach dem Ende gelten Status und Meldung aus `run.json`, das alle 5 Sekunden neu gelesen wird, solange der Lauf läuft oder wartet und nicht in diesem Prozess arbeitet. «Freigegeben» und «abgelehnt» stehen als kurze Meldung da; Ansicht und Downloads des Ergebnisses folgen mit Task 1.4.
 
+- Umsetzung (Task 1.4):
+  - `RunOverview` in `Weibel.Web/Runs` liest die Läufe für Liste, Zähler, letzte Läufe und die Seite «Lauf» (`RunListItem` mit `Interrupted`). «Unterbrochen»: Status «läuft», Sperre frei, nicht aktiv in diesem Prozess. Weil der Runner das Ende vor dem Freigeben der Sperre speichert, wird `run.json` nach einer freien Sperre noch einmal gelesen; ein eben beendeter Lauf gilt so nicht als unterbrochen.
+  - `RunFilter` mit den Werten `laeuft`, `wartet`, `freigegeben`, `abgelehnt`, `abgebrochen` (mit Budgetabbruch), `fehler`, `unterbrochen` für `/runs?status=…`; ein unbekannter Wert zeigt alle Läufe.
+  - Basisklasse `RunListBase` für Seite «Läufe», `RecentRuns` und `WaitingCount`: neu gelesen bei `ActiveRunsChanged` und alle 5 Sekunden. Tabelle ab 640 Pixeln, darunter Karten.
+  - `RunResultView`: Briefing aus `briefing.md` mit dem `BriefingRenderer` (ohne Markierungen), Zusammenfassung aus `run-report.json` (`RunSummary`, Revisionsrunden wie in den Evals: pro Fassung die Runden des Faktenchecks nach der ersten), Downloads nur für vorhandene Dateien, mit Attribut `download`, damit der Router von Blazor den Link nicht abfängt.
+  - `RunFiles.MapRunFiles`: Endpunkt wie unten, Datei über `Results.File` mit vollem Pfad.
+  - Lange Wörter in Briefings (URLs der Quellen) brechen um (`wrap-break-word`); vorher ragten sie bei 360 Pixeln über den Rand.
+
 ### Endpunkte
 
 - `GET /runs/{run-id}/files/{name}`: `run-id` über `RunId.TryParse`, `name` nur aus der Liste `briefing.md`, `anreise.ics`, `run-report.json`, nur bei Status «freigegeben», mit passendem Content-Type und `Content-Disposition: attachment` (AK-4.4). Sonst 404.
@@ -231,3 +239,6 @@ Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
 | 2026-12-07 | Task 1.3: Bilder erscheinen nur als Alt-Text, Linktitel entfallen, nackte URLs werden zu Links | Bilder würden Anfragen an fremde Server auslösen; Titel sind Attribute aus nicht vertrauenswürdigem Inhalt. Nackte URLs braucht die Quellenliste. |
 | 2026-12-07 | Task 1.3: Mängel werden im Satz mit und ohne Quellennummern gesucht | Der Prüf-Agent zitiert den Satz ohne Nummern, das Briefing setzt sie vor das Schlusszeichen; ohne diese Suche würde bei echten Läufen kein Satz markiert (beim Browser-Test bemerkt). |
 | 2026-12-07 | Task 1.3: Ein fortgesetzter Lauf zeigt nur gemeldete Schritte; das Ergebnis bis Task 1.4 nur als kurze Meldung | Nach einer Freigabe laufen Autor und Faktencheck nicht; «wartet» wäre irreführend. Ansicht und Downloads sind Teil von Task 1.4. |
+| 2026-12-07 | Task 1.4: Die letzten fünf Läufe unter dem Formular gehören zu diesem Task (Entscheid Sandro) | Stehen in der Seitentabelle in Abschnitt 3, waren aber keinem Task zugeordnet |
+| 2026-12-07 | Task 1.4: Liste und Zähler lesen alle `run.json` des Datenordners alle 5 Sekunden neu (Entscheid Sandro) | Läufe des CLI melden sich nicht; lokal sind es wenige Dutzend Dateien |
+| 2026-12-07 | Task 1.4: Briefings brechen lange Wörter um, auch in der Freigabe | Quellen-URLs ragten bei 360 Pixeln über den Rand (AK-7.3); bisher mit Edge geprüft, der schmale Fenster nicht unter etwa 500 Pixel verkleinert; jetzt mit Emulation auf 360 Pixel |

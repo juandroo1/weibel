@@ -33,6 +33,7 @@ public sealed class RunPageTests : IAsyncDisposable
         coordinator = RunCoordinatorTests.Coordinator(fixture, RunCoordinatorTests.Waiting(gate));
         context.Services.AddSingleton(coordinator);
         context.Services.AddSingleton(fixture.Store);
+        context.Services.AddSingleton(new RunOverview(fixture.Store, coordinator));
         context.Services.AddSingleton(WebSettings.Load(TestConfiguration.From(fixture.Variables()), inContainer: false));
         context.Services.AddSingleton<TimeProvider>(new FixedTimeProvider(RunFixture.Now));
         context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -57,6 +58,7 @@ public sealed class RunPageTests : IAsyncDisposable
         {
             Assert.DoesNotContain("Lade Lauf", page.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("Lade Fassung", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Lade Ergebnis", page.Markup, StringComparison.Ordinal);
         });
         return page;
     }
@@ -311,6 +313,82 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Contains("<script>alert('skript')</script>", article.TextContent, StringComparison.Ordinal);
         Assert.All(article.QuerySelectorAll("a"), link => Assert.Matches("^(https://|#quelle-)", link.GetAttribute("href")!));
         Assert.DoesNotContain("<script", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_approved_run_shows_its_summary_downloads_and_briefing()
+    {
+        var runId = await RunCoordinatorDecisionTests.ApprovedCliRunAsync(fixture);
+
+        var page = Render(runId.Value);
+
+        Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
+        Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]"));
+        Assert.Equal("0", Text(page, "[data-testid=revisionen]"));
+        Assert.Equal("0", Text(page, "[data-testid=ablehnungen]"));
+        Assert.Equal("CLI", Text(page, "[data-testid=gestartet]"));
+        Assert.EndsWith("im CLI", Text(page, "[data-testid=freigegeben]"), StringComparison.Ordinal);
+        Assert.Matches(@"^\d+\.\d{2} USD", Text(page, "[data-testid=kosten-bericht]"));
+        Assert.Matches(@"^\d+:\d{2}$", Text(page, "[data-testid=dauer]"));
+
+        var downloads = page.FindAll("[data-testid=downloads] a");
+        Assert.Equal(
+            [$"runs/{runId}/files/briefing.md", $"runs/{runId}/files/anreise.ics", $"runs/{runId}/files/run-report.json"],
+            downloads.Select(link => link.GetAttribute("href")));
+        Assert.Equal(["briefing.md", "anreise.ics", "run-report.json"], downloads.Select(link => link.GetAttribute("download")));
+        Assert.Equal("Briefing (briefing.md)", downloads[0].TextContent);
+        Assert.Empty(page.FindAll("[data-testid=fehlend]"));
+
+        var article = page.Find("article[aria-label='Freigegebenes Briefing']");
+        Assert.Contains("stolzes Eisenbahnland", article.TextContent, StringComparison.Ordinal);
+        Assert.Empty(article.QuerySelectorAll("mark"));
+        Assert.Empty(page.FindAll("button"));
+    }
+
+    [Fact]
+    public async Task An_approved_run_without_its_report_shows_what_is_there()
+    {
+        var runId = await RunCoordinatorDecisionTests.ApprovedCliRunAsync(fixture);
+        File.Delete(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.ReportFile));
+
+        var page = Render(runId.Value);
+
+        Assert.Contains("keine Zusammenfassung", Text(page, "[data-testid=ohne-bericht]"), StringComparison.Ordinal);
+        Assert.Equal(["briefing.md", "anreise.ics"], page.FindAll("[data-testid=downloads] a").Select(link => link.GetAttribute("download")));
+        Assert.StartsWith("Nicht im Datenordner: run-report.json.", Text(page, "[data-testid=fehlend]"), StringComparison.Ordinal);
+        Assert.NotEmpty(page.FindAll("article"));
+    }
+
+    [Fact]
+    public async Task A_run_with_several_traces_links_each_of_them()
+    {
+        const string resumed = "0af7651916cd43dd8448eb211c80319c";
+        var runId = await SaveAsync(RunStatus.Rejected, null, Trace, resumed);
+
+        var page = Render(runId.Value);
+
+        var links = page.FindAll("[data-testid=traces] a");
+        Assert.Equal(["Start", "Fortsetzung 1"], links.Select(link => link.TextContent));
+        Assert.Equal(
+            [$"http://127.0.0.1:18888/traces/detail/{Trace}", $"http://127.0.0.1:18888/traces/detail/{resumed}"],
+            links.Select(link => link.GetAttribute("href")));
+        Assert.All(links, link => Assert.Equal("_blank", link.GetAttribute("target")));
+        Assert.StartsWith("Traces im Aspire Dashboard:", Text(page, "[data-testid=traces]"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_interrupted_run_says_so_and_offers_a_new_run()
+    {
+        var runId = await SaveAsync(RunStatus.Running);
+
+        var page = Render(runId.Value);
+
+        Assert.Equal("unterbrochen", Text(page, "[data-testid=status]"));
+        Assert.StartsWith("Der Lauf wurde unterbrochen.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Contains("Starte einen neuen Lauf.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.DoesNotContain("läuft im CLI", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("1:35", Text(page, "[data-testid=zeit]"));
+        Assert.Empty(page.FindAll("button"));
     }
 
     [Theory]
