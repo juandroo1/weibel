@@ -289,6 +289,7 @@ Die Web-UI ([Spec 002](specs/002-web-ui/spec.md)) entsteht Task für Task; welch
 dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
 ```
 
+- «Neuer Lauf» (`/`): Formular mit Datum, Uhrzeit (Europe/Zurich), Startort, Thema oder Geschäftsnummer und, aufklappbar, Zielhaltestelle, Sprache und Puffer. Geprüft wird mit derselben Prüfung wie im CLI, jede Meldung steht beim Feld. Daneben stehen der Status beider MCP-Server mit den Folgen eines Ausfalls, das Budget pro Lauf und das LLM-Backend. Der Start eines Laufs folgt mit Task 1.2.
 - Sie lauscht nur auf `127.0.0.1` (`WEIBEL_WEB_URLS`); eine andere Adresse ausserhalb eines Containers verhindert den Start.
 - `GET /health` meldet `Healthy`, wenn beide MCP-Server mit ihren Tools antworten, sonst `Degraded` mit dem Grund pro Server (ohne Modellaufruf).
 - Gestaltung mit Tailwind CSS v4 ohne Node: Der erste Build lädt die Standalone-CLI in der Version aus `src/Weibel.Web/tailwind.json`, prüft ihre SHA-256 und erzeugt `wwwroot/css/app.css`. Stimmt die Prüfsumme nicht, bricht der Build ab. Für eine neue Version `version`, `release` und die Prüfsummen aus `sha256sums.txt` des Releases eintragen.

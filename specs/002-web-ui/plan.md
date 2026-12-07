@@ -84,6 +84,11 @@ Navigation oben: «Neuer Lauf», «Läufe». Ein Zähler bei «Läufe» zeigt, w
 - Thema und Geschäftsnummer als zwei Felder mit dem Hinweis «eines von beiden; die Geschäftsnummer hat Vorrang».
 - Vor dem Absenden, ohne LLM: Status beider MCP-Server (wie `weibel check --no-model`, zwischengespeichert für 30 Sekunden), Budget und Backend (AK-1.3, AK-1.4).
 - Nach dem Absenden: `RunCoordinator.Start`, Weiterleitung auf `/runs/{run-id}`.
+- Umsetzung (Task 1.1):
+  - `NewRunForm` (Weibel.Web/Forms) hält die Eingaben als Text, wie sie der Browser schickt (`type="date"`, `type="time"`), und übergibt sie unverändert dem Intake; `IntakeValidator` ordnet die Meldungen über `IntakeField` den Feldern zu. Das Formular hat `novalidate`, damit nur der Intake prüft und keine Meldungen des Browsers erscheinen.
+  - `Field` verbindet Label, Hinweis und Meldung über `aria-describedby`; `aria-invalid` setzt Blazor. Nach einem ungültigen Absenden bekommt das erste ungültige Feld den Fokus, ein ungültiges optionales Feld klappt «Weitere Angaben» auf.
+  - Der Server-Status wird erst geladen, wenn die Seite interaktiv ist (`OnAfterRenderAsync`): Die vorgerenderte Seite wartet nicht auf die Server und zeigt «Prüfe Parlament-RAG und Perron …». Texte zu Ausfällen teilen CLI und Web-UI (`ServerOutage.ConsequenceOf`, `ServerOutage.NoBriefing`), die Zeile pro Server teilen `/health` und das Formular (`McpStatus.Describe`).
+  - Bis Task 1.2 bestätigt ein gültiges Absenden nur die geprüften Eingaben, ohne Lauf und ohne LLM-Aufruf.
 
 ### Seite «Lauf»
 
@@ -203,3 +208,7 @@ Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
 | 2026-12-06 | Task 0.3: `/health` meldet einen fehlenden MCP-Server als `Degraded` mit HTTP 200, nicht als `Unhealthy` (Entscheid Sandro) | Die Web-UI läuft und kann mit einem Server arbeiten (AK-8.3 von Spec 001); der Container bleibt gesund, wenn Parlament-RAG lokal gestoppt ist |
 | 2026-12-06 | Task 0.3: Spans der Hub-Nachrichten von Blazor werden verworfen (`WebSampler`), ausser `DispatchBrowserEvent` | Sonst entsteht pro Rendern ein Trace; die Spans der Läufe gingen im Dashboard unter |
 | 2026-12-06 | Task 0.3: Schlüssel von Data Protection im Container in `/data/keys` (Volume `weibel-data`) | Ohne sie sind Formulare und Circuits nach einem Neustart des Containers ungültig |
+| 2026-12-07 | Task 1.1: Datum und Uhrzeit vorbelegt mit morgen 10:00 in Zürich (Entscheid Sandro) | Ein Vorschlag spart Eingaben; der Intake prüft ihn wie jede andere Eingabe |
+| 2026-12-07 | Task 1.1: Bis Task 1.2 bestätigt ein gültiges Absenden nur die geprüften Eingaben (Entscheid Sandro) | Der Start gehört mit dem `RunCoordinator` zu Task 1.2; immer nur ein Task |
+| 2026-12-07 | Task 1.1: Eigene Meldung für einen Puffer, der keine ganze Zahl ist («Puffer muss eine ganze Zahl von 0 bis 180 Minuten sein.») | Das CLI parst die Option selbst, das Formular schickt Text; der Intake kennt nur Zahlen |
+| 2026-12-07 | Task 1.1: Testpaket bUnit 2.15.2; Ereignisse in Tests nur mit `ChangeAsync` und `SubmitAsync` | Die synchronen Varianten warten nicht, solange der Renderer beschäftigt ist (Laden des Server-Status), und machten die Tests zufällig rot |
