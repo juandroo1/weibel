@@ -47,15 +47,13 @@ public sealed class RunCommands(IConfiguration configuration, CliServices servic
                     await error.WriteLineAsync($"{outage.Server.DisplayName} nicht erreichbar: {outage.Reason}");
                 }
 
-                await error.WriteLineAsync("Ohne beide Server ist kein Briefing möglich.");
+                await error.WriteLineAsync(ServerOutage.NoBriefing);
                 return ExitCodes.Error;
             }
 
             foreach (var outage in prepared.Outages)
             {
-                var consequence = outage.Server == config.McpSettings.Parlament
-                    ? "Der Lauf geht ohne Recherche weiter (nur Anreise)."
-                    : "Der Lauf geht ohne Anreise weiter.";
+                var consequence = ServerOutage.ConsequenceOf(outage.Server, config.McpSettings);
                 await error.WriteLineAsync($"{outage.Server.DisplayName} nicht erreichbar: {outage.Reason} {consequence}");
             }
 

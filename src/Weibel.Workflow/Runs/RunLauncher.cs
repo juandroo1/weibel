@@ -10,7 +10,18 @@ using Weibel.Workflow.Intake;
 namespace Weibel.Workflow.Runs;
 
 /// <summary>A MCP server that could not be connected at the start of a run, and why (AK-8.3).</summary>
-public sealed record ServerOutage(McpServerDefinition Server, string Reason);
+public sealed record ServerOutage(McpServerDefinition Server, string Reason)
+{
+    /// <summary>What a run does without both servers (AK-8.3), as the CLI and the web UI say it.</summary>
+    public const string NoBriefing = "Ohne beide Server ist kein Briefing möglich.";
+
+    /// <summary>What a run does without this one server (AK-8.3), as the CLI and the web UI say it.</summary>
+    public static string ConsequenceOf(McpServerDefinition server, McpSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return server == settings.Parlament ? "Der Lauf geht ohne Recherche weiter (nur Anreise)." : "Der Lauf geht ohne Anreise weiter.";
+    }
+}
 
 /// <summary>
 /// Puts a run together for every surface (CLI, web UI): intake, run id, MCP connections with the rules of AK-8.3,
