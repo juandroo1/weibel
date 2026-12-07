@@ -10,11 +10,31 @@ Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet.
 
 Gebaut mit dem [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) und Claude. Die Daten kommen über MCP aus zwei eigenen Projekten: [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG) und [Perron](https://github.com/juandroo1/perron).
 
-> **Status:** abgeschlossen (alle Tasks in [`tasks.md`](specs/001-weibel/tasks.md)).
+> **Status:** abgeschlossen: Agenten, Workflow und Evals ([Spec 001](specs/001-weibel/spec.md), [`tasks.md`](specs/001-weibel/tasks.md)) und die Web-UI ([Spec 002](specs/002-web-ui/spec.md), [`tasks.md`](specs/002-web-ui/tasks.md)).
 
 ![Ein Lauf von Weibel im Terminal: brief, Freigabe später, runs, resume mit Freigabe, danach Briefing und Kalender](docs/images/weibel-demo.gif)
 
 Ein echter Lauf gegen Parlament-RAG und Perron, aufgenommen mit [VHS](https://github.com/charmbracelet/vhs) ([`docs/demo.tape`](docs/demo.tape)). Die Wartezeit von knapp zwei Minuten für Recherche, Reise, Autor und Faktencheck ist herausgeschnitten. Der Lauf hält bei der Freigabe an, wird mit «später» [s] zurückgestellt und mit `weibel resume` freigegeben [f]. Der Prüf-Agent hat einen Mangel offen gelassen (eine Funktion, die in der Quelle nicht steht). Das Briefing zeigt ihn im Prüfvermerk, entscheiden tut der Mensch.
+
+## Web-UI
+
+Dasselbe im Browser ([Spec 002](specs/002-web-ui/spec.md)): Termin eingeben, Fortschritt verfolgen, Briefing lesen, ablehnen oder freigeben, Kalenderdatei herunterladen. Die Web-UI läuft lokal, nur auf `127.0.0.1`, ohne Login, und teilt Datenordner und Läufe mit dem CLI.
+
+![Ein Lauf in der Web-UI: Formular, Fortschritt, Freigabe, Ablehnung mit Kommentar, neue Fassung, Freigabe und Ergebnis mit Downloads](docs/images/web-demo.gif)
+
+Ein echter Lauf über das Claude-Abo gegen Parlament-RAG und Perron (0.66 USD, 9 LLM-Aufrufe), aufgenommen mit Playwright in Chromium. Die Wartezeiten (etwa eine Minute bis zur ersten Fassung, 20 Sekunden für die Überarbeitung) sind herausgeschnitten. Die erste Fassung wird mit «Bitte die Abkürzungen ausschreiben.» abgelehnt; die neue Fassung zeigt diesen Kommentar darüber und wird freigegeben. In diesem Lauf hat der Prüf-Agent keinen Mangel offen gelassen. Wenn er einen offen lässt, steht über dem Briefing ein Hinweis mit der Zahl der Mängel, die betroffenen Sätze sind im Text markiert, und «Freigeben» fragt zuerst nach (im Terminal-Lauf oben ist ein solcher Mangel zu sehen).
+
+| Neuer Lauf | Fortschritt | Freigabe |
+|---|---|---|
+| ![Formular mit Datum, Uhrzeit, Startort und Thema, daneben der Status beider MCP-Server, Budget und LLM-Backend](docs/images/web-formular.png) | ![Schritte des Laufs mit Zustand, dazu Kosten, LLM-Aufrufe und verstrichene Zeit](docs/images/web-fortschritt.png) | ![Freigabe nach einer Ablehnung: Kommentar zur Ablehnung über der neuen Fassung und Ergebnis des Faktenchecks](docs/images/web-freigabe.png) |
+
+Starten, lokal mit dem Abo-Backend (wie das CLI):
+
+```bash
+dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
+```
+
+Im Container (Profil `web`) gibt es die Claude-Code-CLI nicht; dort läuft die Web-UI gegen die Mocks oder für Demos mit dem Backend `api` (siehe [Docker](#docker)). Alle Funktionen, Tests und Barrierefreiheit: [Web-UI im Detail](#web-ui-im-detail).
 
 ## Leitfrage und Antwort
 
@@ -281,9 +301,9 @@ dotnet run --project src/Weibel.Cli -- check              # Konfiguration, MCP-S
 dotnet run --project src/Weibel.Cli -- check --no-model   # ohne LLM-Aufruf
 ```
 
-### Web-UI
+### Web-UI im Detail
 
-Die Web-UI ([Spec 002](specs/002-web-ui/spec.md)) entsteht Task für Task; welche Funktionen schon da sind, zeigt [`tasks.md`](specs/002-web-ui/tasks.md). Sie läuft lokal mit dem Abo-Backend, wie das CLI, und teilt mit ihm den Datenordner `WEIBEL_DATA_DIR`:
+Die Web-UI ([Spec 002](specs/002-web-ui/spec.md), Übersicht und Bilder unter [Web-UI](#web-ui)) läuft lokal mit dem Abo-Backend, wie das CLI, und teilt mit ihm den Datenordner `WEIBEL_DATA_DIR`:
 
 ```bash
 dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
