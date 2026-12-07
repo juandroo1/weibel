@@ -115,5 +115,5 @@ Die Qualität der Briefings misst weiterhin Spec 001 mit den Evals. Die Web-UI �
 - Läufe löschen oder archivieren?
 - Benachrichtigung im Browser, wenn ein Lauf auf Freigabe wartet?
 - Vergleich zweier Fassungen nach einer Ablehnung (was hat der Autor geändert)?
-- Sprache der Oberfläche für Nicht-Entwickler: Begriffe wie «Lauf», «Tools», «LLM-Aufrufe», «Claude-Code-CLI», «Prüf-Agent», «Bereinigung» und «Trace» erklären oder hinter einen Bereich «Technische Angaben» legen (Usability-Durchgang, `docs/usability-002.md`, B4)?
-- Usability-Test mit einer Person ohne Projektkenntnis (der Durchgang in Task 2.2 lief durch Claude als Persona)?
+- Sprache der Oberfläche für Nicht-Entwickler (aufgenommen in Spec 003, `specs/003-gestaltung/`, US-5): Begriffe wie «Lauf», «Tools», «LLM-Aufrufe», «Claude-Code-CLI», «Prüf-Agent», «Bereinigung» und «Trace» erklären oder hinter einen Bereich «Technische Angaben» legen (Usability-Durchgang, `docs/usability-002.md`, B4)?
+- Usability-Test mit einer Person ohne Projektkenntnis (aufgenommen in Spec 003, Task 2.2; der Durchgang in Task 2.2 von Spec 002 lief durch Claude als Persona)?
