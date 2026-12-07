@@ -1,0 +1,161 @@
+# Plan 003 – Gestaltung und Bedienung der Web-UI
+
+Bezieht sich auf: `spec.md` Version 0.1 (dieser Ordner), Spec 002 Version 0.1 (`specs/002-web-ui/`) und Spec 001 Version 0.2 (`specs/001-weibel/`).
+
+## 1. Vorgehen
+
+Erst entwerfen, dann bauen:
+
+1. **Startbereitschaft zuerst** (Task 0.1). Der Fehler mit der fehlenden Claude-Code-CLI ist unabhängig von der Gestaltung und wird sofort behoben.
+2. **Zwei Entwürfe** (Task 0.2) als statische HTML-Seiten, ohne Änderung an der Anwendung. Sandro wählt.
+3. **Gestaltungsgrundlage** (Task 0.3): Farben, Schrift, Komponenten und Layout in der Anwendung, dazu die Prüfung der Fachbegriffe.
+4. **Seite um Seite** (Phase 1) in der gewählten Gestaltung und mit den neuen Begriffen. Funktionen und Logik bleiben; geändert werden Markup, Texte und Komponenten.
+5. **Abnahme und Usability-Test** (Phase 2), dann README (Phase 3).
+
+Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher`, `RunStore`, Endpunkte, Sicherheit, Tests ohne Kosten.
+
+## 2. Startbereitschaft und lokaler Start (US-6)
+
+### Prüfung des Sprachmodells
+
+- Neu in Weibel.Core (`Llm/LlmReadiness.cs`): eine Prüfung ohne Modellaufruf.
+  - Backend `claude-code`: Die ausführbare Datei aus `ClaudeCodeOptions.Executable` mit `--version` starten, Zeitlimit 5 Sekunden. Ergebnis «bereit» mit Version oder «nicht bereit» mit Grund: nicht gefunden, Zeitlimit, Exit-Code.
+  - Backend `api`: Schlüssel gesetzt (nicht leer). Der Schlüssel wird nicht geprüft und nie angezeigt.
+  - Rückgabe: Zustand, Text für die Nutzerin (Alltagssprache, mit Handlungsanweisung) und technischer Text (für «Technische Angaben» und `/health`).
+- Ob die CLI angemeldet ist, prüft sie nicht. Bietet die Claude-Code-CLI dafür einen Befehl ohne Modellaufruf, wird das im Task anhand der aktuellen Doku geprüft und als Abweichung festgehalten, sonst bleibt es eine offene Frage.
+- Web-UI: Das Ergebnis wird wie der Status der MCP-Server 30 Sekunden zwischengespeichert und nach dem Interaktivwerden der Seite geladen. «Briefing erstellen» ist gesperrt, solange das Sprachmodell nicht bereit ist; der `RunCoordinator` prüft vor dem Start zusätzlich und lehnt ab (zweite Absicherung, Test).
+- `/health`: dritte Prüfung `llm`; nicht bereit ergibt `Degraded` (HTTP 200), wie bei einem MCP-Server (Entscheid aus Spec 002, Task 0.3).
+- Das CLI bleibt unverändert.
+
+### Lokaler Start
+
+- `src/Weibel.Web/Properties/launchSettings.json` setzt für `dotnet run` den Datenordner auf `data/` im Hauptordner des Repos und `OTEL_EXPORTER_OTLP_ENDPOINT` auf `http://127.0.0.1:4317`.
+- Gesetzte Umgebungsvariablen haben Vorrang (AK-6.4). Ob `dotnet run` Werte aus `launchSettings.json` über gesetzte Variablen legt, wird im Task geprüft. Wenn ja, setzt stattdessen die Web-UI diese Standardwerte selbst, nur in der Umgebung `Development`.
+- `.gitignore`: zusätzlich `src/Weibel.Web/data/`, falls dort aus früheren Starts Daten liegen.
+
+## 3. Gestaltung
+
+### Entwürfe (Task 0.2)
+
+- Statische HTML-Seiten in `docs/design/003/`, erzeugt mit derselben Tailwind-CLI (Version aus `tailwind.json`) aus einer eigenen Eingabedatei. Inhalt aus einem echten Lauf (Briefing «Ausbau Bahninfrastruktur» aus `docs/beispiel-briefing.md`).
+- Pro Richtung drei Seiten («Neues Briefing», Briefing zur Freigabe mit einem offenen Mangel, Übersicht), dazu Bildschirmfotos auf 1280 und 360 Pixeln (`docs/design/003/<richtung>-<seite>-<breite>.png`).
+- Die Entwürfe zeigen bereits die neuen Begriffe (Abschnitt 4) und die Startbereitschaft (Abschnitt 2).
+- Zwei Richtungen als Ausgangspunkt, im Task ausgearbeitet:
+
+| | A «Dossier» | B «Arbeitsplatz» |
+|---|---|---|
+| Idee | Ruhig wie ein gut gesetztes Dossier; der Inhalt steht im Vordergrund | Klare App-Oberfläche mit deutlicher Führung |
+| Grund | Warmes Papierweiss, dunkle Tinte, Trennlinien statt Kästen | Weisse Karten auf hellem Grau, deutliche Flächen |
+| Schrift | Serifenschrift für Titel und Briefing, serifenlose für die Bedienung | Durchgehend serifenlos |
+| Akzent | Eine gedeckte Akzentfarbe | Eine kräftige Akzentfarbe, Statusfarben stärker |
+| Fortschritt | Senkrechte Zeitleiste | Schrittanzeige mit Gruppen |
+| Layout | Eine schmale Spalte, Startbereitschaft als Zeile über dem Formular | Zwei Spalten ab 1024 Pixeln, Startbereitschaft als kompakte Karte |
+
+- Für beide gilt AK-1.3: keine Elemente des Corporate Designs von Bund oder Parlament, kein Schweizerkreuz, kein Wappen. Rot als Akzent nur, wenn es nicht als amtliches Bundesrot wirkt.
+
+### Gestaltungsgrundlage (Task 0.3)
+
+- `docs/gestaltung-003.md`: Farben mit Kontrastwerten (jedes verwendete Paar Text/Grund, Bedienelement/Grund, Fokusrahmen), Schrift mit Lizenz und Herkunft, Abstände, Radien, Komponenten mit Zuständen, Symbole, Ton der Sprache, Glossar (Abschnitt 4).
+- `Styles/app.css`: Farben, Schrift, Radien und Schatten in `@theme`. Wiederkehrende Grundformen als Klassen in `@layer components` (z. B. Schaltfläche primär, sekundär und gefährlich; Feld; Abzeichen).
+- Razor-Komponenten für Strukturen in `Components/Ui/`, zum Beispiel:
+  - `Button`
+  - `Card`
+  - `Notice` (Info, Erfolg, Warnung, Fehler)
+  - `StatusBadge`, umgezogen
+  - `TechnicalDetails`, aufklappbar, `data-technisch`
+  - `Stepper` für den Ablauf
+  - `ReadinessLine` für die Startbereitschaft
+- Weiterhin keine zusammengesetzten Klassennamen; Zustände über feste Zuordnungen (Spec 002, Abschnitt 2).
+- Schrift: Dateien `woff2` mit offener Lizenz (z. B. SIL Open Font License) in `wwwroot/fonts/`, mit Lizenzdatei. Eingecheckt, weil klein und unveränderlich. Version und Quelle stehen in `docs/gestaltung-003.md`. Kein Laden von externen Servern; die CSP (`font-src 'self'`) wird im Task geprüft und nur falls nötig ergänzt.
+- Symbole: einfache Inline-SVGs in einer Komponente (`Icon`), keine Symbolschrift und kein Paket.
+
+## 4. Sprache
+
+### Glossar
+
+| Bisher in der Web-UI | Neu |
+|---|---|
+| Neuer Lauf | Neues Briefing |
+| Läufe | Briefings |
+| Lauf starten | Briefing erstellen |
+| Lauf abbrechen | Abbrechen |
+| Recherche | Parlament durchsuchen |
+| Reise | Anreise planen |
+| Autor (Entwurf / nach Ablehnung) | Briefing schreiben / Briefing überarbeiten |
+| Faktencheck | Belege prüfen |
+| Prüf-Agent | Inhalt prüfen |
+| Bereinigung | Unbelegtes entfernen |
+| Freigabe | Deine Freigabe |
+| Ausgabe | Dateien erstellen |
+| Status «läuft» | «in Arbeit» |
+| Status «wartet auf Freigabe» | «wartet auf dich» |
+| Parlament-RAG / Perron | Parlamentsdaten / Fahrplan (Namen der Dienste nur unter «Technische Angaben») |
+| LLM-Backend, Claude-Code-CLI | Sprachmodell (Einzelheiten unter «Technische Angaben») |
+| Kosten, LLM-Aufrufe, Trace, Lauf-ID | nur unter «Technische Angaben» |
+
+- Die Werte im Filter der Adresse (`/runs?status=wartet`) und die Pfade bleiben, damit Links aus Spec 002 gültig bleiben.
+- Statuswerte in `run.json`, im CLI und in den Evals bleiben (AK-5.3).
+- Der endgültige Wortlaut wird in Task 0.2 mit den Entwürfen vorgelegt und in Task 0.3 festgehalten.
+
+### Sperrliste und Test
+
+- Sperrliste (als Wörter, ohne Gross-/Kleinschreibung): `LLM`, `Trace`, `Tool`, `Tools`, `Agent`, `CLI`, `Backend`, `MCP`, `Token`, `Lauf`, `Läufe`, `Run`.
+- Test (bUnit, pro Seite und Zustand): Text der gerenderten Seite ohne die Bereiche mit `data-technisch` und ohne das Briefing selbst (der Inhalt stammt von den Agenten). Kein Wort der Sperrliste darf vorkommen. Ab Task 0.3 für das Layout, danach in jedem Task für die bearbeitete Seite.
+
+## 5. Seiten
+
+| Seite | Was sich ändert |
+|---|---|
+| Kopf und Navigation | Wortmarke «Weibel» mit kurzer Unterzeile, Navigation «Neues Briefing», «Briefings» mit Zähler «wartet auf dich», einheitliche Breite, Fusszeile mit dem Hinweis «Nur öffentliche Daten» und einem Link auf das Repo |
+| `/` Neues Briefing | Gruppen «Wann», «Woher», «Worum es geht»; Startbereitschaft als kompakte Zeile oder Karte; «Technische Angaben» (Budget, Sprachmodell) eingeklappt; letzte Briefings als Liste in der neuen Gestaltung |
+| `/runs/{id}` in Arbeit | Kopf mit Thema, Termin, Status und Zeit; Ablauf mit verständlichen Schritten, Recherche und Anreise parallel; Hinweis zur Wartezeit; «Technische Angaben» mit Kosten, Modellaufrufen, Lauf-ID und Trace-Links; Meldungen in Alltagssprache |
+| `/runs/{id}` zur Freigabe | Satz «Bitte lies das Briefing und entscheide.» mit dem Prüfergebnis; Kommentar zur letzten Ablehnung; Briefing in der Lesesicht; Aktionsleiste |
+| `/runs/{id}` Ergebnis | Downloads als Hauptaktion, Briefing in der Lesesicht, Zusammenfassung; Kosten und Trace unter «Technische Angaben» |
+| `/runs` Briefings | Liste mit Status, Thema, Termin und letzter Änderung; Filter; Hervorhebung von «wartet auf dich»; Kosten und Herkunft unter «Technische Angaben» pro Eintrag oder als Spalte erst ab 1024 Pixeln (im Entwurf entschieden) |
+
+## 6. Tests
+
+- Alle bestehenden Tests bleiben inhaltlich erhalten. Wo sie Texte prüfen, werden sie auf die neuen Begriffe umgestellt, im selben Task wie die Seite. Bevorzugt werden Rollen, Labels und `data-testid`, damit spätere Textänderungen weniger Tests berühren.
+- Neu:
+  - `LlmReadinessTests`: Datei fehlt, Zeitlimit, Exit-Code ungleich 0, Erfolg; `api` mit und ohne Schlüssel. Ausführbare Dateien für die Tests als kleine Skripte bzw. Pfad auf eine nicht vorhandene Datei, ohne die echte CLI.
+  - Formular: Start gesperrt, Meldung, `RunCoordinator` lehnt ohne bereites Sprachmodell ab; `/health` mit drittem Eintrag.
+  - Sperrliste (Abschnitt 4).
+  - Kontrast: ein Test, der die Farbpaare aus `@theme` gegen die Kontrastwerte aus `docs/gestaltung-003.md` rechnet; axe prüft zusätzlich im Browser.
+- `PersonaTests` (Playwright, axe, 1280 und 360 Pixel) laufen nach jedem Task der Phase 1 grün, mit den neuen Texten.
+- Bildschirmfotos für die Abnahme (Task 2.1) erzeugt ein eigener Test, nur auf Wunsch (Umgebungsvariable), in `TestResults/screens/`, nicht eingecheckt.
+- Tests verursachen keine Kosten.
+
+## 7. Usability-Test (Task 2.2)
+
+- Gleiche fünf Aufgaben wie in Spec 002, mit den neuen Begriffen, mit einem echten Lauf über das Abo (etwa 1 USD pro Durchgang, vorher Rückfrage).
+- Testperson: eine Person ohne Kenntnis des Projekts, organisiert von Sandro. Sandro beobachtet und notiert, Claude bereitet Umgebung und Protokoll vor und wertet aus.
+- Protokoll in `docs/usability-003.md`, Befunde in höchstens einer Iteration behoben.
+- Findet sich keine Testperson, entscheidet Sandro, ob der Task entfällt (Entscheidungsprotokoll).
+
+## 8. Docker, CI und Konfiguration
+
+- Docker: keine neuen Services. Im Container meldet die Web-UI mit `claude-code` das Sprachmodell als nicht bereit und sperrt den Start (gewolltes Verhalten, AK-6.2). Der Smoke-Test der CI erwartet für `/health` darum `Degraded` statt `Healthy`, oder er setzt für den Test das Backend `api` mit einem Platzhalter-Schlüssel (im Task entschieden, keine echten Schlüssel in der CI).
+- `.env.example`: keine neuen Variablen geplant.
+- Schriftdateien werden mit dem Projekt veröffentlicht (`wwwroot`), auch im Image.
+
+## 9. Risiken
+
+| Risiko | Massnahme |
+|---|---|
+| Gestaltung ist Geschmackssache, Umbau nach der Umsetzung teuer | Entwürfe mit Bildschirmfotos vor dem Bau, Wahl durch Sandro |
+| Neue Begriffe brechen viele Tests | Seite für Seite; Tests auf Rollen, Labels und `data-testid` umstellen |
+| Barrierefreiheit leidet unter der neuen Gestaltung (Kontraste, Fokus, Zielgrössen) | Kontrastwerte in der Gestaltungsgrundlage, Kontrast-Test, axe in jedem Task |
+| Schriftlizenz unklar | Nur Schriften mit offener Lizenz, Lizenzdatei im Repo, Quelle und Version dokumentiert |
+| Prüfung der CLI ist langsam oder hängt | Zeitlimit 5 Sekunden, Zwischenspeicher 30 Sekunden, Laden erst nach dem Interaktivwerden |
+| Eindruck eines amtlichen Angebots | AK-1.3, Prüfung beim Entwurf |
+| Zu viel Umfang (neue Funktionen «nebenbei») | Nicht-Ziele, Ideen unter «Offene Fragen» |
+
+## 10. Entscheidungsprotokoll
+
+| Datum | Entscheidung | Grund |
+|---|---|---|
+| 2026-12-07 | Spec 003 für Gestaltung, Sprache und Startbereitschaft der Web-UI (Entscheid Sandro) | Erster echter Gebrauch: Oberfläche «ziemlich hässlich», Lauf im Container sicher gescheitert, Fachbegriffe offen aus Spec 002 |
+| 2026-12-07 | Zwei Entwürfe als statische Seiten vor der Umsetzung; Sandro wählt | Gestaltung ist Geschmackssache; Änderungen an Entwürfen kosten wenig |
+| 2026-12-07 | Tailwind CSS v4 bleibt, keine Komponentenbibliothek | Entscheid Sandro aus Spec 002; eigene Razor-Komponenten genügen |
+| 2026-12-07 | Neue Begriffe nur in der Web-UI; CLI, Datenordner und Evals behalten ihre Begriffe | Kein Umbau ausserhalb der Oberfläche; Adressen und Dateien aus Spec 002 bleiben gültig |
+| 2026-12-07 | Startbereitschaft des Sprachmodells ohne Modellaufruf (`--version` bzw. Schlüssel gesetzt) | Keine Kosten bei jedem Seitenaufruf; deckt den häufigsten Fehler (Container ohne CLI) ab |
