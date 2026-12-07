@@ -122,6 +122,7 @@ src/
 prompts/                Instruktionen der Agenten als .md-Dateien
 tests/
   Weibel.*.Tests/
+  Weibel.Browser.Tests/ Durchgang der Web-UI in Chromium (Playwright, axe); lokal ohne Chromium übersprungen
   fixtures/             aufgezeichnete MCP-Antworten, Injection-Fixtures
 evals/
   scenarios/dev.jsonl

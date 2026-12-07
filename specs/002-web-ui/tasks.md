@@ -17,7 +17,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 2 – Qualität
 
-- [ ] 2.1 Barrierefreiheit und kleine Bildschirme: Tastaturbedienung, zugängliche Namen, Live-Regionen, Layout ab 360 Pixeln, fixierte Aktionsleiste; Playwright-Durchgang wie die Persona auf 1280 und 360 Pixeln mit axe, in der CI (AK-7.1 bis AK-7.3)
+- [x] 2.1 Barrierefreiheit und kleine Bildschirme: Tastaturbedienung, zugängliche Namen, Live-Regionen, Layout ab 360 Pixeln, fixierte Aktionsleiste; Playwright-Durchgang wie die Persona auf 1280 und 360 Pixeln mit axe, in der CI (AK-7.1 bis AK-7.3)
 - [ ] 2.2 Usability-Test nach plan.md, Abschnitt 8, mit echtem Lauf über das Abo (Kosten vorher bestätigen lassen), Protokoll in `docs/usability-002.md`, Befunde in höchstens einer Iteration beheben
 
 ## Phase 3 – Portfolio
