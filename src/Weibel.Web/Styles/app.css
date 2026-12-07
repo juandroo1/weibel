@@ -23,6 +23,12 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent-700;
   }
+
+  /* After navigation Blazor puts the focus on the heading for screen readers (FocusOnNavigate); headings are never
+     reached with Tab, so the frame only looked like a selected field (usability task 2.2, B6). */
+  h1:focus-visible {
+    @apply outline-none;
+  }
 }
 
 /* Shown by Blazor (element style) after an unhandled error. */

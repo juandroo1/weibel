@@ -65,6 +65,12 @@ else
 
     <p role="status" aria-live="polite" class="sr-only">@Announcement</p>
 
+    @if (IsWorking)
+    {
+        @* Usability task 2.2, B5: how long to wait and that leaving the page does not stop the run. *@
+        <p class="mt-4 text-slate-700" data-testid="warten">Das dauert meist wenige Minuten. Du kannst die Seite verlassen: Der Lauf geht weiter, du findest ihn unter «Läufe».</p>
+    }
+
     @foreach (var outage in view?.Outages ?? [])
     {
         <p class="mt-4 rounded-md border border-amber-600 bg-amber-50 p-3 text-amber-950">@outage.Server.DisplayName nicht erreichbar: @outage.Reason @ServerOutage.ConsequenceOf(outage.Server, Settings.Weibel.McpSettings)</p>
@@ -216,19 +222,30 @@ else
         _ => "Der Lauf ist mit einem Fehler beendet.",
     };
 
+    /// <summary>
+    /// While the run works: the time since its start or continuation. Otherwise the machine time of the whole run
+    /// (<c>active_seconds</c>), as in the result; usability task 2.2, B3: after an approval it showed 0:00 here.
+    /// </summary>
     private string Elapsed
     {
         get
         {
+            if (!IsWorking && record is { ActiveSeconds: > 0 } done)
+            {
+                return Format(TimeSpan.FromSeconds(done.ActiveSeconds));
+            }
+
             var start = view?.StartedAt ?? record!.CreatedAt;
             var end = view is null
                 ? (RunningElsewhere ? Clock.GetUtcNow() : record!.UpdatedAt)
                 : view.EndedAt ?? Clock.GetUtcNow();
             var span = end - start;
-            if (span < TimeSpan.Zero) span = TimeSpan.Zero;
-            return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+            return Format(span < TimeSpan.Zero ? TimeSpan.Zero : span);
         }
     }
+
+    private static string Format(TimeSpan span) =>
+        span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
 
     /// <summary>What a screen reader hears: the status and, while running, the current step; not every LLM call.</summary>
     private string Announcement

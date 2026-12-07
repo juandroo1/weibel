@@ -94,6 +94,7 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal("läuft", Text(page, "[data-testid=status]"));
         Assert.Matches(@"^\d+ von 40$", Text(page, "[data-testid=aufrufe]"));
         Assert.Equal("Status: läuft, Autor", Text(page, "[role=status]"));
+        Assert.Contains("Du kannst die Seite verlassen", Text(page, "[data-testid=warten]"), StringComparison.Ordinal);
 
         await Click(page, "Lauf abbrechen");
         Assert.Equal("Lauf wirklich abbrechen?", Text(page, "[role=alertdialog] #abbrechen-frage"));
@@ -127,7 +128,22 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal("7 von 40", Text(page, "[data-testid=aufrufe]"));
         Assert.Equal("1:35", Text(page, "[data-testid=zeit]"));
         Assert.Empty(page.FindAll("[data-step]"));
+        Assert.Empty(page.FindAll("[data-testid=warten]"));
         Assert.Empty(page.FindAll("button"));
+    }
+
+    [Fact]
+    public async Task A_run_that_no_longer_works_shows_the_machine_time_of_the_whole_run()
+    {
+        // Usability task 2.2, B3: after an approval the head said 0:00, the result 1:55.
+        var runId = await SaveAsync(RunStatus.Failed, "Abgebrochen.");
+        var record = (await fixture.Store.LoadAsync(runId, Token))!;
+        await fixture.Store.SaveAsync(record with { ActiveSeconds = 115.4 }, Token);
+
+        var page = Render(runId.Value);
+
+        Assert.Equal("Dauer", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
+        Assert.Equal("1:55", Text(page, "[data-testid=zeit]"));
     }
 
     [Fact]
@@ -196,6 +212,8 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal("Ablehnungen bisher: 0 von höchstens 3", Text(page, "[data-testid=ablehnungen]"));
         Assert.StartsWith(
             "Bitte genau prüfen: 2 offene Mängel des Prüf-Agents, 1 Satz ohne Beleg entfernt.", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-testid=geprueft]"));
+        Assert.Empty(page.FindAll("[data-testid=letzter-kommentar]"));
         Assert.Contains("– Satz im Text nicht gefunden", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
         Assert.StartsWith("Briefing:", Text(page, "article h1"), StringComparison.Ordinal);
         var mark = page.Find("article mark");
@@ -247,6 +265,7 @@ public sealed class RunPageTests : IAsyncDisposable
         var runId = await WaitingRunAsync();
         var page = Render(runId.Value);
         Assert.Empty(page.FindAll("[data-testid=hinweis]"));
+        Assert.StartsWith("Geprüft: Faktencheck bestanden, keine offenen Mängel.", Text(page, "[data-testid=geprueft]"), StringComparison.Ordinal);
 
         await Click(page, "Freigeben");
 
@@ -272,6 +291,12 @@ public sealed class RunPageTests : IAsyncDisposable
         page.WaitForAssertion(() => Assert.Equal("Ablehnungen bisher: 1 von höchstens 3", Text(page, "[data-testid=ablehnungen]")), TimeSpan.FromSeconds(20));
         Assert.Contains("nach Ablehnung 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
         Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+
+        // Usability task 2.2, B2: the new version shows the comment it answers.
+        page.WaitForAssertion(() => Assert.StartsWith(
+            "Kommentar zur Ablehnung 1 «Bitte die Position des Bundesrats ergänzen.»",
+            string.Join(' ', page.Find("[data-testid=letzter-kommentar]").Children.Select(child => child.TextContent.Trim())),
+            StringComparison.Ordinal));
         Assert.Equal(1, (await fixture.Store.LoadAsync(runId, Token))!.Rejections);
     }
 
@@ -338,6 +363,7 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal(["briefing.md", "anreise.ics", "run-report.json"], downloads.Select(link => link.GetAttribute("download")));
         Assert.Equal("Briefing (briefing.md)", downloads[0].TextContent);
         Assert.Empty(page.FindAll("[data-testid=fehlend]"));
+        Assert.StartsWith("Öffne die Kalenderdatei nach dem Herunterladen", Text(page, "[data-testid=kalender-hinweis]"), StringComparison.Ordinal);
 
         var article = page.Find("article[aria-label='Freigegebenes Briefing']");
         Assert.Contains("stolzes Eisenbahnland", article.TextContent, StringComparison.Ordinal);
