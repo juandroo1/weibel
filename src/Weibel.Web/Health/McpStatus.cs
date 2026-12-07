@@ -17,6 +17,15 @@ public sealed class McpStatus(WebSettings settings, McpServerCheck check, TimePr
     private readonly SemaphoreSlim gate = new(1, 1);
     private (DateTimeOffset At, IReadOnlyList<McpCheckResult> Results)? cached;
 
+    /// <summary>One line for a server: reachable with its tools, unreachable with the reason, or tools missing.</summary>
+    public static string Describe(McpCheckResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Error is not null ? $"{result.Server.DisplayName} nicht erreichbar: {result.Error}"
+            : result.MissingTools.Count > 0 ? $"{result.Server.DisplayName}: Tools fehlen ({string.Join(", ", result.MissingTools)})"
+            : $"{result.Server.DisplayName} erreichbar, {result.ToolNames.Count} Tools";
+    }
+
     public async Task<IReadOnlyList<McpCheckResult>> GetAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);

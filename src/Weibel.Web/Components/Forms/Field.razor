@@ -1,0 +1,88 @@
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+
+@* One labelled input with its hint and the messages of the intake, linked by id (spec 002, AK-1.2, AK-7.2). *@
+<div class="@Class">
+    <label for="@Id" class="block font-medium">@Label</label>
+    @if (Hint is not null)
+    {
+        <p id="@HintId" class="text-sm text-slate-600">@Hint</p>
+    }
+    @ChildContent(DescribedBy)
+    @if (Messages.Count > 0)
+    {
+        <div id="@ErrorId" class="mt-1 text-sm font-medium text-accent-700">
+            @foreach (var message in Messages)
+            {
+                <p>@message</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private EditContext? subscribed;
+
+    [CascadingParameter]
+    private EditContext EditContext { get; set; } = default!;
+
+    /// <summary>Id of the input; the hint and the messages get ids derived from it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = default!;
+
+    /// <summary>Name of the model property whose messages are shown.</summary>
+    [Parameter, EditorRequired]
+    public string For { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = default!;
+
+    [Parameter]
+    public string? Hint { get; set; }
+
+    /// <summary>Id of a hint outside the field, e.g. of the fieldset, also read with the input.</summary>
+    [Parameter]
+    public string? SharedHintId { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    /// <summary>The input; gets the value for <c>aria-describedby</c>.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<string?> ChildContent { get; set; } = default!;
+
+    private string HintId => $"{Id}-hinweis";
+
+    private string ErrorId => $"{Id}-fehler";
+
+    private IReadOnlyList<string> Messages => [.. EditContext.GetValidationMessages(EditContext.Field(For))];
+
+    private string? DescribedBy
+    {
+        get
+        {
+            List<string> ids = [];
+            if (Hint is not null) ids.Add(HintId);
+            if (SharedHintId is not null) ids.Add(SharedHintId);
+            if (Messages.Count > 0) ids.Add(ErrorId);
+            return ids.Count > 0 ? string.Join(' ', ids) : null;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (EditContext != subscribed)
+        {
+            if (subscribed is not null) subscribed.OnValidationStateChanged -= Changed;
+            subscribed = EditContext;
+            subscribed.OnValidationStateChanged += Changed;
+        }
+    }
+
+    private void Changed(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+
+    public void Dispose()
+    {
+        if (subscribed is not null) subscribed.OnValidationStateChanged -= Changed;
+    }
+}

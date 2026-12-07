@@ -29,6 +29,27 @@ public partial class WebHostTests
     }
 
     [Fact]
+    public async Task The_start_page_renders_the_form_before_it_is_interactive()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        var html = await web.CreateClient().GetStringAsync("/", Token);
+
+        foreach (var id in new[] { "datum", "uhrzeit", "startort", "thema", "geschaeft", "ziel", "sprache", "puffer" })
+        {
+            Assert.Contains($"<label for=\"{id}\"", html, StringComparison.Ordinal);
+            Assert.Matches($"<(input|select) id=\"{id}\"", html);
+        }
+
+        Assert.Contains("name=\"__RequestVerificationToken\"", html, StringComparison.Ordinal);
+        Assert.Contains("novalidate", html, StringComparison.Ordinal);
+        // The prerendered page does not wait for the servers; the interactive page checks them.
+        Assert.Contains("Prüfe Parlament-RAG und Perron …", html, StringComparison.Ordinal);
+        Assert.Contains("höchstens 1.50 USD und 40 LLM-Aufrufe", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Every_page_sends_the_security_headers_and_has_no_inline_script()
     {
         await using var fixture = new RunFixture();

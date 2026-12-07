@@ -10,7 +10,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 1 – Funktionen
 
-- [ ] 1.1 Seite «Neuer Lauf»: Formular mit Feldern und Standardwerten, Prüfung mit dem Intake und Meldungen beim Feld, Status der MCP-Server, Budget und Backend vor dem Start (AK-1.1 bis AK-1.4)
+- [x] 1.1 Seite «Neuer Lauf»: Formular mit Feldern und Standardwerten, Prüfung mit dem Intake und Meldungen beim Feld, Status der MCP-Server, Budget und Backend vor dem Start (AK-1.1 bis AK-1.4)
 - [ ] 1.2 `RunCoordinator` und Seite «Lauf» mit Fortschritt: Läufe im Hintergrund, Höchstzahl aktiver Läufe, Fortschritt live mit Kosten, Aufrufen und Zeit, Abbruch mit Rückfrage, Meldungen bei Fehler, Budget und Abbruch, CLI-Läufe mit Abfrage von `run.json`, Herunterfahren (AK-1.5, AK-2.1 bis AK-2.5, AK-6.1)
 - [ ] 1.3 Freigabe im Browser: sichere Darstellung mit Markdig, Quellen als Links und Anker, Hinweisbox und Markierung offener Mängel, Freigeben mit Bestätigung bei Mängeln, Ablehnen mit Pflichtkommentar, Später; Fortsetzen über `GivenApproval`, auch für CLI-Läufe; Test mit Injection-Fixture (AK-3.1 bis AK-3.7, AK-5.3)
 - [ ] 1.4 Seite «Läufe» und Ergebnis: Liste mit Filter und Hervorhebung, Zähler in der Navigation, Ergebnis mit Zusammenfassung, Download-Endpunkt mit Prüfung von Lauf, Name und Status, Links zum Trace, Anzeige «unterbrochen» für verwaiste Läufe, leere Zustände (AK-4.1 bis AK-4.4, AK-7.4)

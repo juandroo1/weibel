@@ -48,12 +48,7 @@ public static class HealthEndpoint
         {
             var results = await status.GetAsync(cancellationToken);
             var result = typeof(TServer) == typeof(Parlament) ? results[0] : results[1];
-            return result.IsOk ? HealthCheckResult.Healthy(Describe(result)) : HealthCheckResult.Degraded(Describe(result));
+            return result.IsOk ? HealthCheckResult.Healthy(McpStatus.Describe(result)) : HealthCheckResult.Degraded(McpStatus.Describe(result));
         }
-
-        private static string Describe(McpCheckResult result) =>
-            result.Error is not null ? $"{result.Server.DisplayName} nicht erreichbar: {result.Error}"
-            : result.MissingTools.Count > 0 ? $"{result.Server.DisplayName}: Tools fehlen ({string.Join(", ", result.MissingTools)})"
-            : $"{result.Server.DisplayName} erreichbar, {result.ToolNames.Count} Tools";
     }
 }
