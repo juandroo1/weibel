@@ -31,6 +31,27 @@ public sealed record StartResult(
     RunId? ActiveRun = null,
     IReadOnlyList<ServerOutage>? Outages = null);
 
+public enum DecideOutcome
+{
+    /// <summary>The run continues in the background with the decision.</summary>
+    Started,
+
+    /// <summary>The run does not wait for approval (any more); nothing changed.</summary>
+    NotWaiting,
+
+    /// <summary>Another place holds the run, e.g. the CLI asking in its terminal (AK-3.6); <see cref="DecideResult.Message"/>.</summary>
+    Locked,
+
+    /// <summary>The allowed number of runs is working (AK-1.5); <see cref="DecideResult.ActiveRun"/> names one.</summary>
+    Busy,
+
+    /// <summary>A rejection without a comment (AK-3.3).</summary>
+    Invalid,
+}
+
+/// <summary>What <see cref="RunCoordinator.DecideAsync"/> did.</summary>
+public sealed record DecideResult(DecideOutcome Outcome, string? Message = null, RunId? ActiveRun = null);
+
 /// <summary>Last reported state of one step, with the version and round it belongs to.</summary>
 public sealed record StepView(RunStep Step, StepState State, int Version, int Round);
 
@@ -45,7 +66,8 @@ public sealed record RunView(
     IReadOnlyList<ServerOutage> Outages,
     string? TraceId,
     RunResult? Result,
-    DateTimeOffset? EndedAt)
+    DateTimeOffset? EndedAt,
+    bool Resumed = false)
 {
     /// <summary>Still working in this process.</summary>
     public bool IsActive => Result is null;
@@ -61,6 +83,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 {
     public const string StartSpan = "weibel.web.start";
     public const string CancelSpan = "weibel.web.cancel";
+    public const string ResumeSpan = "weibel.web.resume";
     public const string ShutdownMessage = "Abgebrochen: Web-UI beendet.";
 
     /// <summary>Ended runs kept in memory for their pages; older ones are read from run.json.</summary>
@@ -120,6 +143,10 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
                 lock (gate)
                 {
                     entry.Subscribers.Remove(callback);
+                    if (runs.TryGetValue(runId, out var current))
+                    {
+                        current.Subscribers.Remove(callback);
+                    }
                 }
             });
         }
@@ -175,14 +202,21 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
                 return new StartResult(StartOutcome.NoServer, Outages: outages);
             }
 
-            var entry = new Entry(prepared, clock.GetUtcNow());
+            var entry = new Entry(prepared.RunId, prepared.Request.Subject, prepared.Request.Appointment, clock.GetUtcNow(), NoUsage)
+            {
+                Outages = prepared.Outages,
+                TraceId = prepared.TraceId,
+                Context = prepared.Context,
+            };
             lock (gate)
             {
-                runs.Add(entry.RunId, entry);
+                runs[entry.RunId] = entry;
                 reserved--;
                 released = true;
                 Trim();
-                entry.Work = Task.Run(() => ExecuteAsync(entry, prepared), CancellationToken.None);
+                entry.Work = Task.Run(
+                    () => ExecuteAsync(entry, token => prepared.RunAsync(NoApprovalPrompt.Instance, token, progress => Report(entry, progress)), prepared.DisposeAsync),
+                    CancellationToken.None);
             }
 
             LogStarted(logger, entry.RunId.Value);
@@ -200,6 +234,88 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             }
         }
     }
+
+    /// <summary>
+    /// The human's decision on a run that waits for approval (AK-3.3, AK-3.6), from wherever it was started: continues
+    /// the run in the background like <c>weibel resume --approve</c> or <c>--reject</c>. After a rejection the run
+    /// reports author and fact check again and then waits for the next decision (AK-3.5). Its own trace, with the root
+    /// span <c>weibel.web.resume</c>.
+    /// </summary>
+    public async Task<DecideResult> DecideAsync(RunId runId, ApprovalDecision decision, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runId);
+        ArgumentNullException.ThrowIfNull(decision);
+        if (!decision.Approved && string.IsNullOrWhiteSpace(decision.Comment))
+        {
+            return new DecideResult(DecideOutcome.Invalid, "Für eine Ablehnung braucht es einen Kommentar.");
+        }
+
+        var record = await launcher.Store.LoadAsync(runId, cancellationToken);
+        if (record is not { Status: RunStatus.AwaitingApproval })
+        {
+            return new DecideResult(DecideOutcome.NotWaiting, "Der Lauf wartet nicht auf eine Freigabe.");
+        }
+
+        if (launcher.Store.IsLocked(runId))
+        {
+            return new DecideResult(DecideOutcome.Locked, BusyMessage(runId));
+        }
+
+        Entry entry;
+        lock (gate)
+        {
+            var active = runs.Values.Where(other => other.Result is null).OrderBy(other => other.StartedAt).ToList();
+            if (active.Any(other => other.RunId == runId))
+            {
+                return new DecideResult(DecideOutcome.Locked, BusyMessage(runId));
+            }
+
+            if (stopping || active.Count + reserved >= MaxActiveRuns)
+            {
+                return new DecideResult(DecideOutcome.Busy, ActiveRun: active.FirstOrDefault()?.RunId);
+            }
+
+            // The continued run is its own trace (as weibel resume), not a child of the click that decided.
+            var previous = Activity.Current;
+            Activity.Current = null;
+            var span = WeibelTelemetry.Source.StartActivity(ResumeSpan);
+            span?.SetTag("weibel.run_id", runId.Value);
+            span?.SetTag("weibel.surface", "web");
+            span?.SetTag("weibel.approval.approved", decision.Approved);
+            entry = new Entry(runId, record.Subject, record.Appointment, clock.GetUtcNow(), record.Usage)
+            {
+                TraceId = span?.TraceId.ToString(),
+                Context = span?.Context,
+                Resumed = true,
+            };
+            if (runs.TryGetValue(runId, out var earlier))
+            {
+                // Pages that show the waiting run follow the continued one.
+                entry.Subscribers.AddRange(earlier.Subscribers);
+            }
+
+            runs[runId] = entry;
+            Trim();
+            entry.Work = Task.Run(
+                () => ExecuteAsync(
+                    entry,
+                    token => launcher.ResumeAsync(runId, new GivenApproval(decision), "weibel.resume", token, progress => Report(entry, progress)),
+                    () =>
+                    {
+                        span?.Dispose();
+                        return ValueTask.CompletedTask;
+                    }),
+                CancellationToken.None);
+            Activity.Current = previous;
+        }
+
+        LogDecided(logger, runId.Value, decision.Approved);
+        ActiveRunsChanged?.Invoke();
+        Notify(entry);
+        return new DecideResult(DecideOutcome.Started);
+    }
+
+    private static string BusyMessage(RunId runId) => $"Lauf {runId} wird gerade an anderer Stelle ausgeführt.";
 
     /// <summary>Cancels a run of this process (AK-2.4): a span in its trace, then its token. False if not active here.</summary>
     public bool Cancel(RunId runId)
@@ -262,21 +378,23 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
         }
     }
 
-    private async Task ExecuteAsync(Entry entry, PreparedRun prepared)
+    /// <summary>Runs <paramref name="work"/> with the entry's token, then <paramref name="end"/>, and records the result.</summary>
+    private async Task ExecuteAsync(Entry entry, Func<CancellationToken, Task<RunResult>> work, Func<ValueTask> end)
     {
         RunResult result;
-        await using (prepared)
+        try
         {
-            try
-            {
-                result = await prepared.RunAsync(NoApprovalPrompt.Instance, entry.Cancellation.Token, progress => Report(entry, progress));
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                // The runner saves errors itself; this only happens if it could not, e.g. a locked run directory.
-                LogUnexpected(logger, entry.RunId.Value, exception.GetType().Name);
-                result = new RunResult(entry.RunId, RunStatus.Failed, exception.Message);
-            }
+            result = await work(entry.Cancellation.Token);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The runner saves errors itself; this only happens if it could not, e.g. a locked run directory.
+            LogUnexpected(logger, entry.RunId.Value, exception.GetType().Name);
+            result = new RunResult(entry.RunId, RunStatus.Failed, exception.Message);
+        }
+        finally
+        {
+            await end();
         }
 
         if (entry.ShuttingDown && result.Status == RunStatus.Cancelled)
@@ -382,19 +500,20 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
         lifetime.Cancel();
     }
 
-    private sealed class Entry(PreparedRun prepared, DateTimeOffset startedAt)
+    private sealed class Entry(RunId runId, string subject, DateTimeOffset appointment, DateTimeOffset startedAt, BudgetUsage usage)
     {
-        public RunId RunId { get; } = prepared.RunId;
-
-        public BriefingRequest Request { get; } = prepared.Request;
-
-        public IReadOnlyList<ServerOutage> Outages { get; } = prepared.Outages;
-
-        public string? TraceId { get; } = prepared.TraceId;
-
-        public ActivityContext? Context { get; } = prepared.Context;
+        public RunId RunId { get; } = runId;
 
         public DateTimeOffset StartedAt { get; } = startedAt;
+
+        public IReadOnlyList<ServerOutage> Outages { get; init; } = [];
+
+        public string? TraceId { get; init; }
+
+        public ActivityContext? Context { get; init; }
+
+        /// <summary>Continued after a decision: research and travel belong to the earlier part.</summary>
+        public bool Resumed { get; init; }
 
         public CancellationTokenSource Cancellation { get; } = new();
 
@@ -402,7 +521,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 
         public List<Action<RunView>> Subscribers { get; } = [];
 
-        public BudgetUsage Usage { get; set; } = NoUsage;
+        public BudgetUsage Usage { get; set; } = usage;
 
         public RunResult? Result { get; set; }
 
@@ -412,7 +531,8 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 
         public Task? Work { get; set; }
 
-        public RunView View() => new(RunId, Request.Subject, Request.Appointment, StartedAt, new Dictionary<RunStep, StepView>(Steps), Usage, Outages, TraceId, Result, EndedAt);
+        public RunView View() =>
+            new(RunId, subject, appointment, StartedAt, new Dictionary<RunStep, StepView>(Steps), Usage, Outages, TraceId, Result, EndedAt, Resumed);
     }
 
     private sealed class Subscription(Action dispose) : IDisposable
@@ -427,6 +547,9 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Lauf {RunId} beendet: {Status}")]
     private static partial void LogEnded(ILogger logger, string runId, RunStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Lauf {RunId}: entschieden, freigegeben {Approved}")]
+    private static partial void LogDecided(ILogger logger, string runId, bool approved);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Lauf {RunId}: Abbruch angefordert")]
     private static partial void LogCancelRequested(ILogger logger, string runId);

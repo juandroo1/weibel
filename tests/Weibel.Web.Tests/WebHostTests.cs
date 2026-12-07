@@ -160,7 +160,8 @@ public partial class WebHostTests
         var css = await client.GetStringAsync(href, Token);
 
         Assert.StartsWith("css/app.", href, StringComparison.Ordinal);
-        foreach (var name in (string[])[".bg-accent-50", ".text-accent-700", ".sr-only", ".max-w-5xl"])
+        // .bg-amber-100 and .text-amber-950 come only from the briefing renderer (Briefing/), .prose from the typography plugin.
+        foreach (var name in (string[])[".bg-accent-50", ".text-accent-700", ".sr-only", ".max-w-5xl", ".prose", ".bg-amber-100", ".text-inherit", ".bg-emerald-800"])
         {
             Assert.Contains(name, css, StringComparison.Ordinal);
         }

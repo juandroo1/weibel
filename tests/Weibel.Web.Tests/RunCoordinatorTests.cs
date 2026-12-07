@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -6,6 +8,7 @@ using Weibel.Tests.Shared;
 using Weibel.Web.Hosting;
 using Weibel.Web.Runs;
 using Weibel.Workflow.Intake;
+using Weibel.Workflow.Output;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Tests;
@@ -225,6 +228,164 @@ public sealed class RunCoordinatorTests
     }
 }
 
+/// <summary>Decisions in the browser (spec 002, task 1.3, AK-3.3, AK-3.5, AK-3.6) with fake models and the mocks.</summary>
+public sealed class RunCoordinatorDecisionTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static RunLauncher Cli(RunFixture fixture) =>
+        new(fixture.Configuration(), new FixedTimeProvider(RunFixture.Now), RunFixture.Backends(), fixture.Http, RunSurface.Cli);
+
+    /// <summary>A run of the CLI that chose «later»: it waits for approval and nobody holds it.</summary>
+    internal static async Task<RunId> WaitingCliRunAsync(RunFixture fixture)
+    {
+        await using var prepared = await Cli(fixture).PrepareAsync(RunFixture.Request, "weibel.brief", Token);
+        var result = await prepared.RunAsync(NoApprovalPrompt.Instance, Token);
+        Assert.Equal(RunStatus.AwaitingApproval, result.Status);
+        return prepared.RunId;
+    }
+
+    private static async Task<RunId> WaitingWebRunAsync(RunCoordinator coordinator)
+    {
+        var runId = (await coordinator.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
+        Assert.Equal(RunStatus.AwaitingApproval, (await RunCoordinatorTests.EndOf(coordinator, runId)).Result!.Status);
+        return runId;
+    }
+
+    private static string[] Vias(RunFixture fixture, RunId runId)
+    {
+        using var report = JsonDocument.Parse(File.ReadAllText(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.ReportFile)));
+        return [.. report.RootElement.GetProperty("approvals").EnumerateArray().Select(approval => approval.GetProperty("via").GetString()!)];
+    }
+
+    [Fact]
+    public async Task Approving_continues_the_run_and_writes_the_output()
+    {
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+        var runId = await WaitingWebRunAsync(coordinator);
+        Assert.NotNull(await fixture.Store.LoadApprovalAsync(runId, Token));
+
+        var decided = await coordinator.DecideAsync(runId, ApprovalDecision.Approve(), Token);
+
+        Assert.Equal(DecideOutcome.Started, decided.Outcome);
+        var end = await RunCoordinatorTests.EndOf(coordinator, runId);
+        Assert.Equal(RunStatus.Approved, end.Result!.Status);
+        Assert.True(end.Resumed);
+        Assert.Equal(StepState.Completed, end.Steps[RunStep.Output].State);
+        Assert.False(end.Steps.ContainsKey(RunStep.Research));
+        var directory = fixture.Store.RunDirectory(runId);
+        Assert.True(File.Exists(Path.Combine(directory, RunOutput.BriefingFile)));
+        Assert.True(File.Exists(Path.Combine(directory, RunOutput.CalendarFile)));
+        Assert.Null(await fixture.Store.LoadApprovalAsync(runId, Token));
+        Assert.Equal(["web"], Vias(fixture, runId));
+    }
+
+    [Fact]
+    public async Task A_rejection_needs_a_comment_and_brings_the_run_back_with_a_new_version()
+    {
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+        var runId = await WaitingWebRunAsync(coordinator);
+
+        var empty = await coordinator.DecideAsync(runId, ApprovalDecision.Reject("  "), Token);
+        Assert.Equal(DecideOutcome.Invalid, empty.Outcome);
+        Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
+
+        var views = new List<RunView>();
+        using var subscription = coordinator.Subscribe(runId, views.Add);
+        var decided = await coordinator.DecideAsync(runId, ApprovalDecision.Reject("Bitte die Position des Bundesrats ergänzen."), Token);
+
+        Assert.Equal(DecideOutcome.Started, decided.Outcome);
+        var end = await RunCoordinatorTests.EndOf(coordinator, runId);
+        Assert.Equal(RunStatus.AwaitingApproval, end.Result!.Status);
+        Assert.Equal(new StepView(RunStep.Author, StepState.Completed, 1, 0), end.Steps[RunStep.Author]);
+        Assert.Equal(1, end.Steps[RunStep.FactCheck].Version);
+        Assert.Contains(views, view => view.IsActive && view.Steps.GetValueOrDefault(RunStep.Author) is { State: StepState.Started });
+        Assert.Equal(1, (await fixture.Store.LoadAsync(runId, Token))!.Rejections);
+        Assert.Equal(1, (await fixture.Store.LoadApprovalAsync(runId, Token))!.Rejections);
+        Assert.False(File.Exists(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.BriefingFile)));
+    }
+
+    [Fact]
+    public async Task After_the_last_allowed_rejection_the_run_ends_rejected_without_output()
+    {
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+        var runId = await WaitingWebRunAsync(coordinator);
+
+        RunView end = null!;
+        for (var rejection = 1; rejection <= 3; rejection++)
+        {
+            Assert.Equal(DecideOutcome.Started, (await coordinator.DecideAsync(runId, ApprovalDecision.Reject($"Ablehnung {rejection}"), Token)).Outcome);
+            end = await RunCoordinatorTests.EndOf(coordinator, runId);
+        }
+
+        Assert.Equal(RunStatus.Rejected, end.Result!.Status);
+        Assert.False(File.Exists(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.BriefingFile)));
+        Assert.Equal(DecideOutcome.NotWaiting, (await coordinator.DecideAsync(runId, ApprovalDecision.Approve(), Token)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_run_that_does_not_wait_or_that_another_place_holds_is_not_continued()
+    {
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+
+        Assert.Equal(DecideOutcome.NotWaiting, (await coordinator.DecideAsync(RunId.New(TimeProvider.System), ApprovalDecision.Approve(), Token)).Outcome);
+
+        var runId = await WaitingCliRunAsync(fixture);
+        var before = await File.ReadAllTextAsync(Path.Combine(fixture.Store.RunDirectory(runId), "run.json"), Token);
+        using (fixture.Store.TryLock(runId))
+        {
+            var locked = await coordinator.DecideAsync(runId, ApprovalDecision.Approve(), Token);
+
+            Assert.Equal(DecideOutcome.Locked, locked.Outcome);
+            Assert.Equal($"Lauf {runId} wird gerade an anderer Stelle ausgeführt.", locked.Message);
+        }
+
+        Assert.Equal(before, await File.ReadAllTextAsync(Path.Combine(fixture.Store.RunDirectory(runId), "run.json"), Token));
+        Assert.Null(coordinator.Get(runId));
+    }
+
+    [Fact]
+    public async Task While_the_allowed_number_of_runs_works_a_decision_waits()
+    {
+        await using var fixture = new RunFixture();
+        var gate = new GateChatClient(RunFixture.Author());
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture, RunCoordinatorTests.Waiting(gate));
+        var waiting = await WaitingCliRunAsync(fixture);
+        var active = (await coordinator.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
+
+        var busy = await coordinator.DecideAsync(waiting, ApprovalDecision.Approve(), Token);
+
+        Assert.Equal(DecideOutcome.Busy, busy.Outcome);
+        Assert.Equal(active, busy.ActiveRun);
+        Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(waiting, Token))!.Status);
+        gate.Open();
+        await RunCoordinatorTests.EndOf(coordinator, active);
+    }
+
+    [Fact]
+    public async Task A_run_of_the_cli_can_be_approved_in_the_browser_and_one_of_the_browser_in_the_cli()
+    {
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+
+        var cliRun = await WaitingCliRunAsync(fixture);
+        Assert.Equal(DecideOutcome.Started, (await coordinator.DecideAsync(cliRun, ApprovalDecision.Approve(), Token)).Outcome);
+        Assert.Equal(RunStatus.Approved, (await RunCoordinatorTests.EndOf(coordinator, cliRun)).Result!.Status);
+        Assert.Equal(RunSurface.Cli, (await fixture.Store.LoadAsync(cliRun, Token))!.Origin);
+        Assert.Equal(["web"], Vias(fixture, cliRun));
+
+        var webRun = await WaitingWebRunAsync(coordinator);
+        var resumed = await Cli(fixture).ResumeAsync(webRun, new GivenApproval(ApprovalDecision.Approve()), "weibel.resume", Token);
+        Assert.Equal(RunStatus.Approved, resumed.Status);
+        Assert.Equal(RunSurface.Web, (await fixture.Store.LoadAsync(webRun, Token))!.Origin);
+        Assert.Equal(["cli"], Vias(fixture, webRun));
+    }
+}
+
 /// <summary>Spans of start and cancel in the trace of the run (spec 002, AK-6.1); alone, so no other test adds spans.</summary>
 [Collection(nameof(ActivityTests))]
 public sealed class RunCoordinatorSpanTests
@@ -251,6 +412,33 @@ public sealed class RunCoordinatorSpanTests
         Assert.Equal(start.SpanId, cancel.ParentSpanId);
         Assert.Equal(runId.Value, cancel.GetTagItem("weibel.run_id"));
         Assert.Contains(recorder.Completed, activity => activity.TraceId == start.TraceId && activity.OperationName.StartsWith("research", StringComparison.Ordinal));
+    }
+}
+
+/// <summary>The decision is the root of the continued run's trace (spec 002, AK-6.1); alone, so no other test adds spans.</summary>
+[Collection(nameof(ActivityTests))]
+public sealed class RunCoordinatorResumeSpanTests
+{
+    [Fact]
+    public async Task A_decision_is_the_root_span_of_the_continued_run()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var fixture = new RunFixture();
+        using var coordinator = RunCoordinatorTests.Coordinator(fixture);
+        var runId = await RunCoordinatorDecisionTests.WaitingCliRunAsync(fixture);
+        using var recorder = new ActivityRecorder();
+
+        await coordinator.DecideAsync(runId, ApprovalDecision.Reject("Bitte kürzer."), token);
+        var end = await RunCoordinatorTests.EndOf(coordinator, runId);
+
+        var root = Assert.Single(recorder.Completed, activity => activity.OperationName == RunCoordinator.ResumeSpan);
+        Assert.Equal(default, root.ParentSpanId);
+        Assert.Equal(end.TraceId, root.TraceId.ToString());
+        Assert.Equal(runId.Value, root.GetTagItem("weibel.run_id"));
+        var resume = Assert.Single(recorder.Completed, activity => activity.OperationName == "weibel.resume");
+        Assert.Equal(root.SpanId, resume.ParentSpanId);
+        Assert.Contains(recorder.Completed, activity => activity.TraceId == root.TraceId && activity.OperationName.StartsWith("author", StringComparison.Ordinal));
+        Assert.Contains(root.TraceId.ToString(), (await fixture.Store.LoadAsync(runId, token))!.TraceIds);
     }
 }
 

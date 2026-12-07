@@ -2,6 +2,7 @@
 @using System.Globalization
 @using Weibel.Core.Budget
 @using Weibel.Core.Requests
+@using Weibel.Web.Components.Runs
 @using Weibel.Web.Hosting
 @using Weibel.Web.Runs
 @implements IDisposable
@@ -62,31 +63,44 @@ else
         <section aria-labelledby="schritte" class="mt-6">
             <h2 id="schritte" class="text-lg font-semibold">Schritte</h2>
             <ol class="mt-3 space-y-2">
-                <li class="grid gap-2 sm:grid-cols-2">
-                    @StepItem(RunStep.Research)
-                    @StepItem(RunStep.Travel)
-                </li>
+                @if (!view.Resumed)
+                {
+                    <li class="grid gap-2 sm:grid-cols-2">
+                        @StepItem(RunStep.Research)
+                        @StepItem(RunStep.Travel)
+                    </li>
+                }
                 @if (view.Steps.ContainsKey(RunStep.Single))
                 {
                     <li>@StepItem(RunStep.Single)</li>
                 }
                 @foreach (var step in SequentialSteps)
                 {
-                    <li>@StepItem(step)</li>
+                    @* A continued run shows what it does: after an approval only approval and output. *@
+                    @if (!view.Resumed || view.Steps.ContainsKey(step))
+                    {
+                        <li>@StepItem(step)</li>
+                    }
                 }
             </ol>
         </section>
     }
-    else if (RunningElsewhere)
+    @if (RunningElsewhere)
     {
         <p class="mt-6 rounded-md border border-slate-300 bg-slate-50 p-3">Der Lauf läuft im CLI. Die Schritte zeigt nur das Terminal; diese Seite liest den Stand alle 5 Sekunden neu.</p>
     }
 
     @if (Status == RunStatus.AwaitingApproval)
     {
-        <p class="mt-6 rounded-md border border-sky-700 bg-sky-50 p-3 text-sky-950">
-            Der Lauf wartet auf deine Freigabe. Im Browser ist das noch nicht möglich; im Terminal: <code>weibel resume @runId</code>
-        </p>
+        <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Locked="LockedElsewhere" OnDecided="Decided" />
+    }
+    else if (Status == RunStatus.Approved)
+    {
+        <p class="mt-6 rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind geschrieben.</p>
+    }
+    else if (Status == RunStatus.Rejected)
+    {
+        <p class="mt-6 rounded-md border border-slate-400 bg-slate-50 p-3" data-testid="ergebnis">Der Lauf endet mit Status «abgelehnt», ohne Briefing: Die höchste Zahl an Ablehnungen ist erreicht.</p>
     }
     else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
     {
@@ -141,11 +155,13 @@ else
     [Parameter]
     public string Id { get; set; } = "";
 
+    /// <summary>Working here: running; otherwise run.json, which the CLI may have changed since (AK-3.6).</summary>
     private RunStatus Status => view switch
     {
+        { IsActive: true } => RunStatus.Running,
+        _ when record is not null => record.Status,
         { Result: { } result } => result.Status,
-        { } => RunStatus.Running,
-        _ => record!.Status,
+        _ => RunStatus.Running,
     };
 
     private string? Subject => view?.Subject ?? record?.Subject;
@@ -156,12 +172,15 @@ else
 
     private string? TraceId => view?.TraceId ?? record?.TraceIds.LastOrDefault();
 
-    private string? Message => view?.Result?.Message ?? record?.Message;
+    private string? Message => view?.IsActive == true ? null : record?.Message ?? view?.Result?.Message;
+
+    /// <summary>A waiting run that another process holds: the CLI asks in its terminal (AK-3.6).</summary>
+    private bool LockedElsewhere => view?.IsActive != true && Store.IsLocked(runId!);
 
     /// <summary>A running run whose lock another process holds: the CLI (AK-3.6).</summary>
-    private bool RunningElsewhere => view is null && record is { Status: RunStatus.Running } && Store.IsLocked(runId!);
+    private bool RunningElsewhere => view?.IsActive != true && record is { Status: RunStatus.Running } && Store.IsLocked(runId!);
 
-    private bool IsWorking => view?.IsActive ?? RunningElsewhere;
+    private bool IsWorking => view?.IsActive == true || RunningElsewhere;
 
     private string StatusText => RunStatusText.German(Status);
 
@@ -230,17 +249,33 @@ else
         }
     }
 
-    private void Changed(RunView changed) => _ = InvokeAsync(() =>
+    private void Changed(RunView changed) => _ = InvokeAsync(async () =>
     {
         view = changed;
+        if (!changed.IsActive)
+        {
+            record = await Store.LoadAsync(runId!) ?? record;
+        }
+
         StateHasChanged();
     });
+
+    /// <summary>
+    /// The run continues with the decision: follow its progress (AK-3.5). A run of the CLI or an older run was not
+    /// known here when the page opened, so the page subscribes again; the view is read after that, so no end is missed.
+    /// </summary>
+    private void Decided()
+    {
+        subscription?.Dispose();
+        subscription = Coordinator.Subscribe(runId!, Changed);
+        view = Coordinator.Get(runId!) ?? view;
+    }
 
     /// <summary>Every second while the run works: the clock; every 5 seconds run.json of a run of another process.</summary>
     private async Task TickAsync()
     {
         ticks++;
-        if (view is null && record is { Status: RunStatus.Running } && ticks % 5 == 0)
+        if (view?.IsActive != true && record is { Status: RunStatus.Running or RunStatus.AwaitingApproval } && ticks % 5 == 0)
         {
             record = await Store.LoadAsync(runId!) ?? record;
         }
