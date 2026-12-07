@@ -12,6 +12,7 @@ using Weibel.Tests.Shared;
 using Weibel.Web.Components.Pages;
 using Weibel.Web.Health;
 using Weibel.Web.Hosting;
+using Weibel.Web.Runs;
 using Weibel.Workflow.Intake;
 using Weibel.Workflow.Runs;
 
@@ -25,16 +26,27 @@ public sealed class NewRunPageTests : IAsyncDisposable
 
     private readonly RunFixture fixture = new();
     private readonly BunitContext context = new();
+    private RunCoordinator? coordinator;
 
     public async ValueTask DisposeAsync()
     {
         await context.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.StopAsync(CancellationToken.None);
+            coordinator.Dispose();
+        }
+
         await fixture.DisposeAsync();
     }
 
-    private IRenderedComponent<NewRun> Render(params (string Name, string? Value)[] variables)
+    private IRenderedComponent<NewRun> Render(params (string Name, string? Value)[] variables) => Render(null, variables);
+
+    private IRenderedComponent<NewRun> Render(AgentBackends? backends, params (string Name, string? Value)[] variables)
     {
         var settings = WebSettings.Load(TestConfiguration.From(fixture.Variables(variables)), inContainer: false);
+        coordinator ??= RunCoordinatorTests.Coordinator(fixture, backends, variables);
+        context.Services.AddSingleton(coordinator);
         context.Services.AddSingleton(settings);
         context.Services.AddSingleton<TimeProvider>(Clock);
         context.Services.AddSingleton(new McpServerCheck(fixture.Http));
@@ -50,8 +62,12 @@ public sealed class NewRunPageTests : IAsyncDisposable
         return page;
     }
 
+    /// <summary>Find and change in one step on the renderer: the server status may render the page in between.</summary>
     private static Task Set(IRenderedComponent<NewRun> page, string id, string value) =>
-        page.Find($"#{id}").ChangeAsync(new ChangeEventArgs { Value = value });
+        page.InvokeAsync(() => page.Find($"#{id}").ChangeAsync(new ChangeEventArgs { Value = value }));
+
+    private static Task Submit(IRenderedComponent<NewRun> page) =>
+        page.InvokeAsync(() => page.Find("form").SubmitAsync());
 
     /// <summary>Id of the input that got the focus (bUnit does not write the references of inputs into the markup).</summary>
     private string? FocusedInput(IRenderedComponent<NewRun> page)
@@ -101,7 +117,7 @@ public sealed class NewRunPageTests : IAsyncDisposable
         await Set(page, "datum", "2026-12-01");
         await Set(page, "startort", "bern");
         await Set(page, "geschaeft", "1234");
-        await page.Find("form").SubmitAsync();
+        await Submit(page);
 
         var expected = Intake(new BriefingInput { Date = "2026-12-01", Time = "10:00", From = "bern", BusinessNumber = "1234", Language = "de", BufferMinutes = 30 });
         Assert.Equal(3, expected.FieldErrors.Count);
@@ -124,7 +140,7 @@ public sealed class NewRunPageTests : IAsyncDisposable
         var page = Render();
 
         await Set(page, "startort", "Muri bei Bern");
-        await page.Find("form").SubmitAsync();
+        await Submit(page);
 
         Assert.Equal("Thema oder Geschäftsnummer angeben.", ErrorAt(page, "thema"));
         Assert.Null(ErrorAt(page, "geschaeft"));
@@ -165,7 +181,7 @@ public sealed class NewRunPageTests : IAsyncDisposable
         await Set(page, "startort", "Muri bei Bern");
         await Set(page, "thema", "Ausbau Bahninfrastruktur");
         await Set(page, "puffer", "12.5");
-        await page.Find("form").SubmitAsync();
+        await Submit(page);
 
         Assert.Equal("Puffer muss eine ganze Zahl von 0 bis 180 Minuten sein.", ErrorAt(page, "puffer"));
         Assert.NotNull(page.Find("details").GetAttribute("open"));
@@ -176,22 +192,40 @@ public sealed class NewRunPageTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Valid_inputs_are_confirmed_with_the_appointment_in_zurich()
+    public async Task Valid_inputs_start_a_run_and_lead_to_its_page()
     {
         var page = Render();
 
-        await Set(page, "datum", "2027-03-02");
         await Set(page, "startort", "Muri bei Bern");
-        await Set(page, "geschaeft", "24.012");
-        await page.Find("form").SubmitAsync();
+        await Set(page, "thema", "Ausbau Bahninfrastruktur");
+        await Submit(page);
 
-        var status = page.Find("[role=status]").TextContent;
-        Assert.Contains("Eingaben geprüft: Termin am 02.03.2027 10:00, ab Muri bei Bern nach Bern, Geschäft 24.012.", status, StringComparison.Ordinal);
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        var match = System.Text.RegularExpressions.Regex.Match(navigation.Uri, "/runs/(?<id>[^/]+)$");
+        Assert.True(match.Success, navigation.Uri);
+        Assert.True(RunId.TryParse(match.Groups["id"].Value, out var runId));
+        Assert.NotNull(coordinator!.Get(runId));
         Assert.Empty(page.FindAll("[aria-invalid=true]"));
+        await RunCoordinatorTests.EndOf(coordinator, runId);
+    }
 
-        await Set(page, "startort", "Bern");
+    [Fact]
+    public async Task While_the_allowed_number_of_runs_works_the_form_names_the_run_and_cannot_start()
+    {
+        var gate = new GateChatClient(RunFixture.Author());
+        var page = Render(RunCoordinatorTests.Waiting(gate));
+        var runId = (await coordinator!.StartAsync(RunCoordinatorTests.Input, Xunit.TestContext.Current.CancellationToken)).RunId!;
 
-        Assert.Empty(page.Find("[role=status]").TextContent.Trim());
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("button[type=submit]").GetAttribute("disabled")));
+        Assert.Contains("Es läuft schon ein Lauf", page.Find("#kein-lauf").TextContent, StringComparison.Ordinal);
+        Assert.Equal($"runs/{runId}", page.Find("#kein-lauf a").GetAttribute("href"));
+        Assert.Equal("kein-lauf", page.Find("button[type=submit]").GetAttribute("aria-describedby"));
+
+        gate.Open();
+        await RunCoordinatorTests.EndOf(coordinator, runId);
+
+        page.WaitForAssertion(() => Assert.Null(page.Find("button[type=submit]").GetAttribute("disabled")));
+        Assert.Empty(page.FindAll("#kein-lauf"));
     }
 
     [Fact]

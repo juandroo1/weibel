@@ -50,6 +50,18 @@ public partial class WebHostTests
     }
 
     [Fact]
+    public async Task The_page_of_an_unknown_run_says_it_is_not_found()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+
+        var html = await web.CreateClient().GetStringAsync("/runs/20261203-090000-abcd", Token);
+
+        Assert.Contains("<h1 class=\"text-2xl font-semibold\">Lauf nicht gefunden</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Lauf – Weibel</title>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Every_page_sends_the_security_headers_and_has_no_inline_script()
     {
         await using var fixture = new RunFixture();

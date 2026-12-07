@@ -4,9 +4,12 @@
 @using Weibel.Web.Components.Forms
 @using Weibel.Web.Forms
 @using Weibel.Web.Health
+@using Weibel.Web.Runs
 @implements IDisposable
 @inject TimeProvider Clock
 @inject McpStatus Status
+@inject RunCoordinator Coordinator
+@inject NavigationManager Navigation
 
 <PageTitle>Neuer Lauf – Weibel</PageTitle>
 
@@ -15,7 +18,7 @@
 
 <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
     <EditForm EditContext="editContext" OnValidSubmit="Submitted" OnInvalidSubmit="Rejected" class="space-y-5" aria-label="Angaben zum Termin" novalidate>
-        <IntakeValidator @ref="validator" />
+        <IntakeValidator />
 
         <div class="grid gap-5 sm:grid-cols-2">
             <Field Id="datum" For="@nameof(NewRunForm.Date)" Label="Datum" Context="describedBy">
@@ -62,20 +65,25 @@
         </details>
 
         <div class="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled="@StartConditions.NoServerIn(servers)" aria-describedby="@(StartConditions.NoServerIn(servers) ? "kein-lauf" : null)" class="rounded-md bg-accent-700 px-5 py-2.5 font-semibold text-white hover:bg-accent-800 disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
+            <button type="submit" disabled="@(CannotStart || starting)" aria-describedby="@StartBlockedId" class="rounded-md bg-accent-700 px-5 py-2.5 font-semibold text-white hover:bg-accent-800 disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
             @if (StartConditions.NoServerIn(servers))
             {
                 <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
             }
+            else if (Busy is { } active)
+            {
+                <p id="kein-lauf" class="font-medium text-accent-800">Es läuft schon ein Lauf: <a href="@($"runs/{active}")" class="underline">Lauf @active</a>. Ein neuer Lauf ist möglich, sobald er wartet oder fertig ist.</p>
+            }
         </div>
 
         <div role="status" aria-live="polite">
-            @if (checkedRequest is { } request)
+            @if (starting)
             {
-                <p class="rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950">
-                    Eingaben geprüft: Termin am @SwissTime.Format(request.Appointment), ab @request.From nach @request.To, @(request.BusinessNumber is { } number ? $"Geschäft {number}" : $"Thema «{request.Topic}»").
-                    Das Starten eines Laufs ist in der Web-UI noch nicht eingebaut.
-                </p>
+                <p>Verbinde mit Parlament-RAG und Perron …</p>
+            }
+            else if (startError is not null)
+            {
+                <p class="font-medium text-accent-800">@startError</p>
             }
         </div>
     </EditForm>
@@ -100,9 +108,10 @@
     private readonly CancellationTokenSource disposed = new();
     private NewRunForm form = default!;
     private EditContext editContext = default!;
-    private IntakeValidator? validator;
     private IReadOnlyList<McpCheckResult>? servers;
-    private BriefingRequest? checkedRequest;
+    private bool starting;
+    private string? startError;
+    private RunId? busyRun;
     private bool optionsOpen;
     private string? focusPending;
 
@@ -113,7 +122,20 @@
     {
         form = NewRunForm.WithSuggestion(Clock);
         editContext = new EditContext(form);
-        editContext.OnFieldChanged += (_, _) => checkedRequest = null;
+        Coordinator.ActiveRunsChanged += ActiveRunsChanged;
+    }
+
+    /// <summary>A run that blocks a new start (AK-1.5): known from the coordinator or from a refused start.</summary>
+    private RunId? Busy => Coordinator.ActiveRuns.Count >= Coordinator.MaxActiveRuns ? Coordinator.ActiveRuns[0] : busyRun;
+
+    private bool CannotStart => StartConditions.NoServerIn(servers) || Busy is not null;
+
+    private string? StartBlockedId => CannotStart ? "kein-lauf" : null;
+
+    private void ActiveRunsChanged()
+    {
+        busyRun = null;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -141,11 +163,47 @@
         }
     }
 
-    private void Submitted() => checkedRequest = validator?.Request;
+    private async Task Submitted()
+    {
+        if (form.ToInput().Input is not { } input || starting)
+        {
+            return;
+        }
+
+        starting = true;
+        startError = null;
+        try
+        {
+            var result = await Coordinator.StartAsync(input, disposed.Token);
+            switch (result.Outcome)
+            {
+                case StartOutcome.Started:
+                    Navigation.NavigateTo($"runs/{result.RunId}");
+                    break;
+                case StartOutcome.Busy:
+                    busyRun = result.ActiveRun;
+                    startError = result.ActiveRun is null ? "Es läuft schon die erlaubte Zahl von Läufen. Versuche es später noch einmal." : null;
+                    break;
+                case StartOutcome.NoServer:
+                    startError = $"{ServerOutage.NoBriefing} Starte mindestens einen der beiden Server und versuche es noch einmal.";
+                    break;
+                default:
+                    // The intake of the form and of the coordinator are the same; differences only by the clock.
+                    startError = string.Join(" ", result.Errors?.Select(error => error.Message) ?? []);
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (disposed.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            starting = false;
+        }
+    }
 
     private void Rejected()
     {
-        checkedRequest = null;
         var first = FieldOrder.FirstOrDefault(field => editContext.GetValidationMessages(editContext.Field(field)).Any());
         if (first is not null)
         {
@@ -169,6 +227,7 @@
 
     public void Dispose()
     {
+        Coordinator.ActiveRunsChanged -= ActiveRunsChanged;
         disposed.Cancel();
         disposed.Dispose();
     }
