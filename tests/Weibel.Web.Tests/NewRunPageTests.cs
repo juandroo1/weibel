@@ -47,6 +47,8 @@ public sealed class NewRunPageTests : IAsyncDisposable
         var settings = WebSettings.Load(TestConfiguration.From(fixture.Variables(variables)), inContainer: false);
         coordinator ??= RunCoordinatorTests.Coordinator(fixture, backends, variables);
         context.Services.AddSingleton(coordinator);
+        context.Services.AddSingleton(fixture.Store);
+        context.Services.AddSingleton(new RunOverview(fixture.Store, coordinator));
         context.Services.AddSingleton(settings);
         context.Services.AddSingleton<TimeProvider>(Clock);
         context.Services.AddSingleton(new McpServerCheck(fixture.Http));

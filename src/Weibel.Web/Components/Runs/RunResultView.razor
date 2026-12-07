@@ -1,0 +1,105 @@
+@using System.Globalization
+@using Weibel.Core.Requests
+@using Weibel.Web.Briefing
+@using Weibel.Web.Runs
+@using Weibel.Workflow.Output
+@inject RunStore Store
+
+@* Result of an approved run (spec 002, AK-4.2): summary from run-report.json, downloads and the briefing. *@
+
+@if (!loaded)
+{
+    <p class="mt-6">Lade Ergebnis …</p>
+}
+else
+{
+    <section aria-labelledby="ergebnis-titel" class="mt-6">
+        <h2 id="ergebnis-titel" class="text-lg font-semibold">Ergebnis</h2>
+        <p class="mt-2 rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind geschrieben.</p>
+
+        @if (summary is not null)
+        {
+            <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3" data-testid="zusammenfassung">
+                @Entry("Dauer", Duration(summary.DurationSeconds), "dauer")
+                @Entry("Kosten", RunListItem.FormatCost(summary.CostUsd, summary.CostEstimated), "kosten-bericht")
+                @Entry("LLM-Aufrufe", summary.LlmCalls.ToString(CultureInfo.InvariantCulture), "aufrufe-bericht")
+                @Entry("Revisionsrunden", summary.RevisionRounds.ToString(CultureInfo.InvariantCulture), "revisionen")
+                @Entry("Ablehnungen", summary.Rejections.ToString(CultureInfo.InvariantCulture), "ablehnungen")
+                @Entry("Gestartet im", RunListItem.Origin(summary.Origin), "gestartet")
+                @if (summary.ApprovedAt is { } at)
+                {
+                    @Entry("Freigegeben", $"{SwissTime.Format(at)} im {RunListItem.Origin(summary.ApprovedVia ?? RunSurface.Cli)}", "freigegeben")
+                }
+            </dl>
+        }
+        else
+        {
+            <p class="mt-4 text-sm" data-testid="ohne-bericht">Der Bericht des Laufs (run-report.json) fehlt oder ist nicht lesbar; deshalb gibt es keine Zusammenfassung.</p>
+        }
+
+        <h3 class="mt-6 font-semibold">Herunterladen</h3>
+        @if (present.Count > 0)
+        {
+            <ul class="mt-2 flex flex-wrap gap-3" data-testid="downloads">
+                @foreach (var file in present)
+                {
+                    @* download: the browser saves the file; the router of Blazor leaves the link alone. *@
+                    <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="inline-block rounded-md border border-slate-400 bg-white px-3 py-2 font-medium hover:bg-slate-100">@file.Label <span class="font-mono text-sm text-slate-600">(@file.Name)</span></a></li>
+                }
+            </ul>
+        }
+        @if (missing.Count > 0)
+        {
+            <p class="mt-2 text-sm" data-testid="fehlend">Nicht im Datenordner: @string.Join(", ", missing). Was fehlt, lässt sich nicht herunterladen; das kommt bei Läufen aus älteren Versionen von Weibel vor.</p>
+        }
+
+        @if (rendered is not null)
+        {
+            <article class="prose prose-slate prose-h1:text-2xl wrap-break-word mt-6 max-w-none rounded-md border border-slate-300 bg-white p-4 sm:p-6" aria-label="Freigegebenes Briefing">
+                @((MarkupString)rendered.Html)
+            </article>
+        }
+    </section>
+}
+
+@code {
+    private bool loaded;
+    private RunSummary? summary;
+    private RenderedBriefing? rendered;
+    private IReadOnlyList<RunFile> present = [];
+    private IReadOnlyList<string> missing = [];
+
+    [Parameter, EditorRequired]
+    public RunId RunId { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (present, missing) = RunFiles.Of(Store, RunId);
+        var directory = Store.RunDirectory(RunId);
+        if (present.Any(file => file.Name == RunOutput.ReportFile))
+        {
+            summary = RunSummary.Parse(await File.ReadAllTextAsync(Path.Combine(directory, RunOutput.ReportFile)));
+        }
+
+        if (present.Any(file => file.Name == RunOutput.BriefingFile))
+        {
+            rendered = BriefingRenderer.Render(await File.ReadAllTextAsync(Path.Combine(directory, RunOutput.BriefingFile)));
+        }
+
+        loaded = true;
+    }
+
+    private static RenderFragment Entry(string term, string value, string testId) => __builder =>
+    {
+        <div>
+            <dt class="text-sm text-slate-600">@term</dt>
+            <dd data-testid="@testId">@value</dd>
+        </div>
+    };
+
+    public static string Duration(double seconds)
+    {
+        var span = TimeSpan.FromSeconds(Math.Max(0, Math.Round(seconds)));
+        return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+    }
+}

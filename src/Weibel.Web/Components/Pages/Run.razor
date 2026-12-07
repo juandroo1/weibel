@@ -8,6 +8,7 @@
 @implements IDisposable
 @inject RunCoordinator Coordinator
 @inject RunStore Store
+@inject RunOverview Overview
 @inject WebSettings Settings
 @inject TimeProvider Clock
 
@@ -46,9 +47,20 @@ else
         </div>
     </dl>
 
-    @if (TraceId is { } trace)
+    @if (TraceIds.Count == 1)
     {
-        <p class="mt-3 text-sm"><a href="@($"{Settings.Web.TraceUiUrl.TrimEnd('/')}/traces/detail/{trace}")" target="_blank" rel="noopener noreferrer" class="underline">Trace im Aspire Dashboard</a></p>
+        <p class="mt-3 text-sm" data-testid="traces"><a href="@TraceUrl(TraceIds[0])" target="_blank" rel="noopener noreferrer" class="underline">Trace im Aspire Dashboard</a></p>
+    }
+    else if (TraceIds.Count > 1)
+    {
+        @* One link per trace of the run (AK-4.3): the start and every continuation after a decision. *@
+        <p class="mt-3 text-sm" data-testid="traces">
+            Traces im Aspire Dashboard:
+            @for (var i = 0; i < TraceIds.Count; i++)
+            {
+                @(i > 0 ? ", " : " ")<a href="@TraceUrl(TraceIds[i])" target="_blank" rel="noopener noreferrer" class="underline">@(i == 0 ? "Start" : $"Fortsetzung {i}")</a>
+            }
+        </p>
     }
 
     <p role="status" aria-live="polite" class="sr-only">@Announcement</p>
@@ -90,13 +102,20 @@ else
         <p class="mt-6 rounded-md border border-slate-300 bg-slate-50 p-3">Der Lauf läuft im CLI. Die Schritte zeigt nur das Terminal; diese Seite liest den Stand alle 5 Sekunden neu.</p>
     }
 
-    @if (Status == RunStatus.AwaitingApproval)
+    @if (interrupted)
+    {
+        <div class="mt-6 rounded-md border border-amber-600 bg-amber-50 p-3 text-amber-950" data-testid="meldung">
+            <p class="font-semibold">Der Lauf wurde unterbrochen.</p>
+            <p class="mt-1">Der Prozess, der ihn ausführte, wurde beendet, zum Beispiel durch einen Absturz oder ein geschlossenes Terminal. Fortsetzen lässt sich der Lauf nicht. <a href="" class="font-medium underline">Starte einen neuen Lauf.</a></p>
+        </div>
+    }
+    else if (Status == RunStatus.AwaitingApproval)
     {
         <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Locked="LockedElsewhere" OnDecided="Decided" />
     }
     else if (Status == RunStatus.Approved)
     {
-        <p class="mt-6 rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind geschrieben.</p>
+        <RunResultView RunId="runId" />
     }
     else if (Status == RunStatus.Rejected)
     {
@@ -143,6 +162,7 @@ else
     private RunView? view;
     private RunRecord? record;
     private bool loaded;
+    private bool interrupted;
     private bool confirming;
     private bool focusConfirmation;
     private bool focusCancelButton;
@@ -172,6 +192,11 @@ else
 
     private string? TraceId => view?.TraceId ?? record?.TraceIds.LastOrDefault();
 
+    /// <summary>Every trace of the run, in order (AK-4.3); a run working here adds its current one.</summary>
+    private IReadOnlyList<string> TraceIds => [.. (record?.TraceIds ?? []).Concat(view?.TraceId is { } current ? [current] : []).Distinct()];
+
+    private string TraceUrl(string trace) => $"{Settings.Web.TraceUiUrl.TrimEnd('/')}/traces/detail/{trace}";
+
     private string? Message => view?.IsActive == true ? null : record?.Message ?? view?.Result?.Message;
 
     /// <summary>A waiting run that another process holds: the CLI asks in its terminal (AK-3.6).</summary>
@@ -182,7 +207,7 @@ else
 
     private bool IsWorking => view?.IsActive == true || RunningElsewhere;
 
-    private string StatusText => RunStatusText.German(Status);
+    private string StatusText => interrupted ? "unterbrochen" : RunStatusText.German(Status);
 
     private string EndTitle => Status switch
     {
@@ -224,7 +249,7 @@ else
             runId = parsed;
             view = Coordinator.Get(parsed);
             subscription = Coordinator.Subscribe(parsed, Changed);
-            record = await Store.LoadAsync(parsed);
+            await LoadRecordAsync();
         }
 
         loaded = true;
@@ -254,7 +279,7 @@ else
         view = changed;
         if (!changed.IsActive)
         {
-            record = await Store.LoadAsync(runId!) ?? record;
+            await LoadRecordAsync();
         }
 
         StateHasChanged();
@@ -275,14 +300,24 @@ else
     private async Task TickAsync()
     {
         ticks++;
-        if (view?.IsActive != true && record is { Status: RunStatus.Running or RunStatus.AwaitingApproval } && ticks % 5 == 0)
+        if (view?.IsActive != true && !interrupted && record is { Status: RunStatus.Running or RunStatus.AwaitingApproval } && ticks % 5 == 0)
         {
-            record = await Store.LoadAsync(runId!) ?? record;
+            await LoadRecordAsync();
         }
 
         if (IsWorking || ticks % 5 == 0)
         {
             StateHasChanged();
+        }
+    }
+
+    /// <summary>run.json, and whether the run was interrupted: «läuft», but no process works on it (plan.md, section 3.5).</summary>
+    private async Task LoadRecordAsync()
+    {
+        if (await Overview.LoadAsync(runId!) is { } item)
+        {
+            record = item.Record;
+            interrupted = item.Interrupted && view?.IsActive != true;
         }
     }
 

@@ -1,0 +1,12 @@
+@using Weibel.Web.Components.Runs
+@inherits RunListBase
+
+@* Next to «Läufe» in the navigation: how many runs wait for an approval (plan.md of spec 002, section 3). *@
+@if (Count > 0)
+{
+    <span class="ml-1.5 inline-block min-w-5 rounded-full bg-sky-800 px-1.5 text-center text-xs font-semibold text-white" data-testid="wartende">@Count<span class="sr-only">@($" {(Count == 1 ? "wartet" : "warten")} auf Freigabe")</span></span>
+}
+
+@code {
+    private int Count => Items?.Count(item => item.Waiting) ?? 0;
+}
