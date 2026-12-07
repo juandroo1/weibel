@@ -108,6 +108,11 @@ Navigation oben: «Neuer Lauf», «Läufe». Ein Zähler bei «Läufe» zeigt, w
 - `Cancel(runId)`: bricht über das Token ab (AK-2.4).
 - Beim Herunterfahren der Web-UI werden aktive Läufe abgebrochen (Status «abgebrochen», Meldung «Web-UI beendet»).
 - Komponenten melden sich mit `Subscribe(runId, callback)` an und aktualisieren sich mit `InvokeAsync(StateHasChanged)`; abgemeldet wird in `Dispose`.
+- Umsetzung (Task 1.2):
+  - `RunCoordinator` in `Weibel.Web/Runs`: `StartAsync(BriefingInput)` → `StartResult` (`Started`, `Invalid` mit den Fehlern pro Feld, `Busy` mit dem aktiven Lauf, `NoServer` mit den Ausfällen). Der Platz wird vor der Verbindung zu den MCP-Servern reserviert; `StartAsync` wartet auf `PrepareAsync`, damit die Seite die `run-id` sofort hat. Der Lauf ist ein eigener Trace mit dem Wurzel-Span `weibel.web.start` (nicht unter dem Browser-Ereignis); `Cancel` erzeugt `weibel.web.cancel` im selben Trace (`PreparedRun.Context`, `PreparedRun.TraceId`).
+  - Pro Lauf im Speicher: Schritte (letzter Zustand mit Fassung und Runde), Verbrauch, Ausfälle, Trace, Ergebnis; beendete Läufe bleiben als Ansicht, höchstens 50. `Subscribe` liefert nach jeder Änderung eine neue `RunView`; ein fehlerhafter Abonnent stört den Lauf nicht. `ActiveRunsChanged` aktualisiert das Formular.
+  - `StopAsync` (Herunterfahren) bricht aktive Läufe ab, wartet auf ihr Speichern und schreibt «Abgebrochen: Web-UI beendet.» in `run.json`. `Dispose` bricht ebenfalls ab, ohne zu warten, und entsorgt die Token-Quellen nicht: Der Host kann die Dienste vor oder ohne `StopAsync` entsorgen (in Tests beobachtet).
+  - Seite «Lauf» (`/runs/{run-id}`): Kopf mit Status, Kosten, LLM-Aufrufen im Verhältnis zum Budget, Zeit (sekündlich, solange der Lauf arbeitet) und Trace-Link; Schritte mit Symbol und Text; Live-Region nur mit Status und aktuellem Schritt; Abbruch mit Rückfrage auf der Seite (`role="alertdialog"`, Fokus darauf). Läufe des CLI (Sperre belegt): Hinweis, `run.json` alle 5 Sekunden neu. «Wartet auf Freigabe» verweist bis Task 1.3 auf `weibel resume`.
 
 ### Endpunkte
 
@@ -212,3 +217,7 @@ Nicht umgesetzt (Nicht-Ziel), aber der Weg bleibt offen:
 | 2026-12-07 | Task 1.1: Bis Task 1.2 bestätigt ein gültiges Absenden nur die geprüften Eingaben (Entscheid Sandro) | Der Start gehört mit dem `RunCoordinator` zu Task 1.2; immer nur ein Task |
 | 2026-12-07 | Task 1.1: Eigene Meldung für einen Puffer, der keine ganze Zahl ist («Puffer muss eine ganze Zahl von 0 bis 180 Minuten sein.») | Das CLI parst die Option selbst, das Formular schickt Text; der Intake kennt nur Zahlen |
 | 2026-12-07 | Task 1.1: Testpaket bUnit 2.15.2; Ereignisse in Tests nur mit `ChangeAsync` und `SubmitAsync` | Die synchronen Varianten warten nicht, solange der Renderer beschäftigt ist (Laden des Server-Status), und machten die Tests zufällig rot |
+| 2026-12-07 | Task 1.2: Die Höchstzahl aktiver Läufe zählt nur Läufe der Web-UI selbst, nicht die des CLI (Entscheid Sandro) | Die Web-UI steuert CLI-Läufe nicht; die Grenze schützt das Kontingent der Web-UI |
+| 2026-12-07 | Task 1.2: Spans `weibel.web.start` (Wurzel eines eigenen Traces) und `weibel.web.cancel`, ab Task 1.3 `weibel.web.resume` (Entscheid Sandro) | Wie `weibel.brief` ein Trace pro Lauf, unabhängig vom Browser-Ereignis |
+| 2026-12-07 | Task 1.2: Beim Herunterfahren abgebrochene Läufe erhalten nachträglich die Meldung «Abgebrochen: Web-UI beendet.»; ein Abbruch im Browser behält «Abgebrochen.» (Entscheid Sandro) | Unterscheidet die Ursache, ohne den Runner zu ändern |
+| 2026-12-07 | Task 1.2: In bUnit-Tests Suchen und Auslösen eines Ereignisses gemeinsam in `InvokeAsync` | Das Laden des Server-Status rendert die Seite zwischen `Find` und dem Ereignis neu (zufällige `UnknownEventHandlerIdException`) |
