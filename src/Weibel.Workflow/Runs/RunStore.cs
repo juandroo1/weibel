@@ -43,7 +43,8 @@ public sealed record ApprovalView(
     int MaxRejections,
     IReadOnlyList<ReviewIssue> OpenReviewIssues,
     int RemovedSentences,
-    DateTimeOffset RequestedAt);
+    DateTimeOffset RequestedAt,
+    string? LastRejectionComment = null);
 
 /// <summary>
 /// Runs under <c>WEIBEL_DATA_DIR</c>: <c>runs/&lt;run-id&gt;/run.json</c> and the checkpoints of the run in

@@ -320,7 +320,14 @@ public static class BriefingWorkflow
             var maxRejections = current.WithoutResearch ? current.Rejections + 1 : services.Configuration.Workflow.MaxRejections;
             var note = current.Checked.Note;
             await context.SendMessageAsync(
-                new ApprovalRequest(markdown, note.Passed, current.Rejections, maxRejections, note.OpenReviewIssues, note.RemovedSentences.Count),
+                new ApprovalRequest(
+                    markdown,
+                    note.Passed,
+                    current.Rejections,
+                    maxRejections,
+                    note.OpenReviewIssues,
+                    note.RemovedSentences.Count,
+                    current.Approvals.LastOrDefault(decision => !decision.Approved)?.Comment),
                 cancellationToken: cancellationToken);
         }
 

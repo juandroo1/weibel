@@ -188,7 +188,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
             await store.SaveAsync(record, CancellationToken.None);
             await store.SaveApprovalAsync(
                 Id(record),
-                new ApprovalView(request.Markdown, request.Passed, request.Rejections, request.MaxRejections, request.OpenReviewIssues ?? [], request.RemovedSentences, clock.GetUtcNow()),
+                new ApprovalView(request.Markdown, request.Passed, request.Rejections, request.MaxRejections, request.OpenReviewIssues ?? [], request.RemovedSentences, clock.GetUtcNow(), request.LastRejectionComment),
                 CancellationToken.None);
 
             var choice = await prompt.AskAsync(record.RunId, request, cancellationToken);

@@ -67,8 +67,15 @@ public sealed record ApprovalRecord(bool Approved, string? Comment, DateTimeOffs
 /// <param name="Rejections">Rejections so far in this run.</param>
 /// <param name="OpenReviewIssues">Defects the reviewer left open in the text (AK-5.4), for marking them (spec 002, AK-3.2).</param>
 /// <param name="RemovedSentences">Sentences the cleanup removed (AK-5.4).</param>
+/// <param name="LastRejectionComment">The comment of the last rejection, which this version answers (spec 002, task 2.2).</param>
 public sealed record ApprovalRequest(
-    string Markdown, bool Passed, int Rejections, int MaxRejections, IReadOnlyList<ReviewIssue>? OpenReviewIssues = null, int RemovedSentences = 0);
+    string Markdown,
+    bool Passed,
+    int Rejections,
+    int MaxRejections,
+    IReadOnlyList<ReviewIssue>? OpenReviewIssues = null,
+    int RemovedSentences = 0,
+    string? LastRejectionComment = null);
 
 /// <summary>The human's decision (AK-6.2); a rejection needs a comment.</summary>
 public sealed record ApprovalDecision(bool Approved, string? Comment)
