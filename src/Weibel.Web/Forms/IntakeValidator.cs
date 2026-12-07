@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 
-using Weibel.Core.Requests;
 using Weibel.Web.Hosting;
 using Weibel.Workflow.Intake;
 
@@ -25,9 +24,6 @@ public sealed class IntakeValidator : ComponentBase, IDisposable
 
     [Inject]
     private WebSettings Settings { get; set; } = default!;
-
-    /// <summary>The checked request after the last validation, or null while an input is invalid.</summary>
-    public BriefingRequest? Request { get; private set; }
 
     protected override void OnParametersSet()
     {
@@ -64,16 +60,13 @@ public sealed class IntakeValidator : ComponentBase, IDisposable
 
         var (input, bufferError) = form.ToInput();
         List<IntakeError> errors = [];
-        Request = null;
         if (input is null)
         {
             errors.Add(new IntakeError(IntakeField.Buffer, bufferError!));
         }
         else
         {
-            var result = new Intake(Clock, Settings.Weibel.Workflow).Validate(input);
-            Request = result.Request;
-            errors.AddRange(result.FieldErrors);
+            errors.AddRange(new Intake(Clock, Settings.Weibel.Workflow).Validate(input).FieldErrors);
         }
 
         foreach (var error in errors)

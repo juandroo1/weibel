@@ -1,0 +1,334 @@
+@page "/runs/{Id}"
+@using System.Globalization
+@using Weibel.Core.Budget
+@using Weibel.Core.Requests
+@using Weibel.Web.Hosting
+@using Weibel.Web.Runs
+@implements IDisposable
+@inject RunCoordinator Coordinator
+@inject RunStore Store
+@inject WebSettings Settings
+@inject TimeProvider Clock
+
+<PageTitle>@(Subject ?? "Lauf") – Weibel</PageTitle>
+
+@if (!loaded)
+{
+    <p>Lade Lauf …</p>
+}
+else if (runId is null || (view is null && record is null))
+{
+    <h1 class="text-2xl font-semibold">Lauf nicht gefunden</h1>
+    <p class="mt-3">Einen Lauf mit der Kennung «@Id» gibt es nicht. <a href="" class="underline">Starte einen neuen Lauf.</a></p>
+}
+else
+{
+    <h1 class="text-2xl font-semibold">@Subject</h1>
+    <p class="mt-1 text-slate-700">Termin am @SwissTime.Format(Appointment) · Lauf <span class="font-mono text-sm">@runId</span></p>
+
+    <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+        <div>
+            <dt class="text-sm text-slate-600">Status</dt>
+            <dd class="font-semibold" data-testid="status">@StatusText</dd>
+        </div>
+        <div>
+            <dt class="text-sm text-slate-600">Kosten</dt>
+            <dd data-testid="kosten">@Usage.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD@(Usage.CostEstimated ? " (geschätzt)" : "")</dd>
+        </div>
+        <div>
+            <dt class="text-sm text-slate-600">LLM-Aufrufe</dt>
+            <dd data-testid="aufrufe">@Usage.LlmCalls von @Settings.Weibel.Budget.MaxLlmCalls</dd>
+        </div>
+        <div>
+            <dt class="text-sm text-slate-600">@(IsWorking ? "Verstrichen" : "Dauer")</dt>
+            <dd data-testid="zeit">@Elapsed</dd>
+        </div>
+    </dl>
+
+    @if (TraceId is { } trace)
+    {
+        <p class="mt-3 text-sm"><a href="@($"{Settings.Web.TraceUiUrl.TrimEnd('/')}/traces/detail/{trace}")" target="_blank" rel="noopener noreferrer" class="underline">Trace im Aspire Dashboard</a></p>
+    }
+
+    <p role="status" aria-live="polite" class="sr-only">@Announcement</p>
+
+    @foreach (var outage in view?.Outages ?? [])
+    {
+        <p class="mt-4 rounded-md border border-amber-600 bg-amber-50 p-3 text-amber-950">@outage.Server.DisplayName nicht erreichbar: @outage.Reason @ServerOutage.ConsequenceOf(outage.Server, Settings.Weibel.McpSettings)</p>
+    }
+
+    @if (view is not null)
+    {
+        <section aria-labelledby="schritte" class="mt-6">
+            <h2 id="schritte" class="text-lg font-semibold">Schritte</h2>
+            <ol class="mt-3 space-y-2">
+                <li class="grid gap-2 sm:grid-cols-2">
+                    @StepItem(RunStep.Research)
+                    @StepItem(RunStep.Travel)
+                </li>
+                @if (view.Steps.ContainsKey(RunStep.Single))
+                {
+                    <li>@StepItem(RunStep.Single)</li>
+                }
+                @foreach (var step in SequentialSteps)
+                {
+                    <li>@StepItem(step)</li>
+                }
+            </ol>
+        </section>
+    }
+    else if (RunningElsewhere)
+    {
+        <p class="mt-6 rounded-md border border-slate-300 bg-slate-50 p-3">Der Lauf läuft im CLI. Die Schritte zeigt nur das Terminal; diese Seite liest den Stand alle 5 Sekunden neu.</p>
+    }
+
+    @if (Status == RunStatus.AwaitingApproval)
+    {
+        <p class="mt-6 rounded-md border border-sky-700 bg-sky-50 p-3 text-sky-950">
+            Der Lauf wartet auf deine Freigabe. Im Browser ist das noch nicht möglich; im Terminal: <code>weibel resume @runId</code>
+        </p>
+    }
+    else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
+    {
+        <div class="mt-6 rounded-md border border-accent-700 bg-accent-50 p-3 text-accent-800" data-testid="meldung">
+            <p class="font-semibold">@EndTitle</p>
+            @if (Message is { Length: > 0 } message)
+            {
+                <p class="mt-1">@message</p>
+            }
+            <p class="mt-1 text-sm">@(TraceId is null ? "Einen Trace gibt es zu diesem Lauf nicht." : "Die Einzelheiten stehen im Trace (Link oben).")</p>
+        </div>
+    }
+
+    @if (view?.IsActive == true)
+    {
+        <div class="mt-6">
+            @if (!confirming)
+            {
+                <button type="button" @ref="cancelButton" @onclick="AskCancel" class="rounded-md border border-accent-700 px-4 py-2 font-semibold text-accent-700 hover:bg-accent-50">Lauf abbrechen</button>
+            }
+            else
+            {
+                <div role="alertdialog" aria-labelledby="abbrechen-frage" aria-describedby="abbrechen-folge" tabindex="-1" @ref="confirmation" class="rounded-md border border-accent-700 p-4">
+                    <p id="abbrechen-frage" class="font-semibold">Lauf wirklich abbrechen?</p>
+                    <p id="abbrechen-folge" class="mt-1">Es entsteht kein Briefing. Die bisherigen Kosten bleiben, und der Lauf lässt sich nicht fortsetzen.</p>
+                    <div class="mt-3 flex flex-wrap gap-3">
+                        <button type="button" @onclick="ConfirmCancel" class="rounded-md bg-accent-700 px-4 py-2 font-semibold text-white hover:bg-accent-800">Ja, abbrechen</button>
+                        <button type="button" @onclick="KeepRunning" class="rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-100">Weiterlaufen lassen</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private static readonly RunStep[] SequentialSteps = [RunStep.Author, RunStep.FactCheck, RunStep.Reviewer, RunStep.Cleanup, RunStep.Approval, RunStep.Output];
+
+    private RunId? runId;
+    private RunView? view;
+    private RunRecord? record;
+    private bool loaded;
+    private bool confirming;
+    private bool focusConfirmation;
+    private bool focusCancelButton;
+    private IDisposable? subscription;
+    private ITimer? timer;
+    private int ticks;
+    private ElementReference confirmation;
+    private ElementReference cancelButton;
+
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    private RunStatus Status => view switch
+    {
+        { Result: { } result } => result.Status,
+        { } => RunStatus.Running,
+        _ => record!.Status,
+    };
+
+    private string? Subject => view?.Subject ?? record?.Subject;
+
+    private DateTimeOffset Appointment => view?.Appointment ?? record!.Appointment;
+
+    private BudgetUsage Usage => view?.Usage ?? record!.Usage;
+
+    private string? TraceId => view?.TraceId ?? record?.TraceIds.LastOrDefault();
+
+    private string? Message => view?.Result?.Message ?? record?.Message;
+
+    /// <summary>A running run whose lock another process holds: the CLI (AK-3.6).</summary>
+    private bool RunningElsewhere => view is null && record is { Status: RunStatus.Running } && Store.IsLocked(runId!);
+
+    private bool IsWorking => view?.IsActive ?? RunningElsewhere;
+
+    private string StatusText => RunStatusText.German(Status);
+
+    private string EndTitle => Status switch
+    {
+        RunStatus.BudgetExceeded => "Der Lauf wurde abgebrochen: Budget erreicht.",
+        RunStatus.Cancelled => "Der Lauf wurde abgebrochen.",
+        _ => "Der Lauf ist mit einem Fehler beendet.",
+    };
+
+    private string Elapsed
+    {
+        get
+        {
+            var start = view?.StartedAt ?? record!.CreatedAt;
+            var end = view is null
+                ? (RunningElsewhere ? Clock.GetUtcNow() : record!.UpdatedAt)
+                : view.EndedAt ?? Clock.GetUtcNow();
+            var span = end - start;
+            if (span < TimeSpan.Zero) span = TimeSpan.Zero;
+            return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>What a screen reader hears: the status and, while running, the current step; not every LLM call.</summary>
+    private string Announcement
+    {
+        get
+        {
+            var current = view?.IsActive == true
+                ? view.Steps.Values.Where(step => step.State == StepState.Started).Select(step => StepName(step.Step)).LastOrDefault()
+                : null;
+            return current is null ? $"Status: {StatusText}" : $"Status: {StatusText}, {current}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RunId.TryParse(Id, out var parsed))
+        {
+            runId = parsed;
+            view = Coordinator.Get(parsed);
+            subscription = Coordinator.Subscribe(parsed, Changed);
+            record = await Store.LoadAsync(parsed);
+        }
+
+        loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && runId is not null)
+        {
+            timer = Clock.CreateTimer(_ => _ = InvokeAsync(TickAsync), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
+
+        if (focusConfirmation)
+        {
+            focusConfirmation = false;
+            await confirmation.FocusAsync();
+        }
+        else if (focusCancelButton)
+        {
+            focusCancelButton = false;
+            await cancelButton.FocusAsync();
+        }
+    }
+
+    private void Changed(RunView changed) => _ = InvokeAsync(() =>
+    {
+        view = changed;
+        StateHasChanged();
+    });
+
+    /// <summary>Every second while the run works: the clock; every 5 seconds run.json of a run of another process.</summary>
+    private async Task TickAsync()
+    {
+        ticks++;
+        if (view is null && record is { Status: RunStatus.Running } && ticks % 5 == 0)
+        {
+            record = await Store.LoadAsync(runId!) ?? record;
+        }
+
+        if (IsWorking || ticks % 5 == 0)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private void AskCancel()
+    {
+        confirming = true;
+        focusConfirmation = true;
+    }
+
+    private void KeepRunning()
+    {
+        confirming = false;
+        focusCancelButton = true;
+    }
+
+    private void ConfirmCancel()
+    {
+        confirming = false;
+        Coordinator.Cancel(runId!);
+    }
+
+    private static string StepName(RunStep step) => step switch
+    {
+        RunStep.Research => "Recherche",
+        RunStep.Travel => "Reise",
+        RunStep.Single => "Single-Agent",
+        RunStep.Author => "Autor",
+        RunStep.FactCheck => "Faktencheck",
+        RunStep.Reviewer => "Prüf-Agent",
+        RunStep.Cleanup => "Bereinigung",
+        RunStep.Approval => "Freigabe",
+        RunStep.Output => "Ausgabe",
+        _ => step.ToString(),
+    };
+
+    /// <summary>Version and round as people count them: draft, revision n, round n + 1, after rejection n.</summary>
+    private static string? Detail(StepView step)
+    {
+        var detail = step.Step switch
+        {
+            RunStep.Author => step.Round == 0 ? "Entwurf" : $"Überarbeitung {step.Round}",
+            RunStep.FactCheck or RunStep.Reviewer => $"Runde {step.Round + 1}",
+            _ => null,
+        };
+        return step.Version > 0 && step.Step is RunStep.Author or RunStep.FactCheck or RunStep.Reviewer or RunStep.Cleanup
+            ? $"{detail}{(detail is null ? "" : ", ")}nach Ablehnung {step.Version}"
+            : detail;
+    }
+
+    /// <summary>State as symbol and text, never colour alone (AK-7.2); a step still started when the run ended did not finish.</summary>
+    private (string Symbol, string Text, string Class) StateOf(StepView? step) => step?.State switch
+    {
+        null => ("○", "wartet", "text-slate-600"),
+        StepState.Started when view?.Result is { Status: RunStatus.AwaitingApproval } => ("◔", "wartet auf dich", "font-semibold text-sky-800"),
+        StepState.Started when view?.Result is { Status: RunStatus.Cancelled } => ("✗", "abgebrochen", "text-accent-800"),
+        StepState.Started when view?.Result is not null => ("✗", "Fehler", "text-accent-800"),
+        StepState.Started => ("◔", "läuft", "font-semibold text-sky-800"),
+        StepState.Completed => ("✓", "fertig", "text-emerald-800"),
+        StepState.Skipped => ("–", "entfallen", "text-slate-600"),
+        _ => ("✗", "Fehler", "text-accent-800"),
+    };
+
+    private RenderFragment StepItem(RunStep step) => __builder =>
+    {
+        var current = view!.Steps.GetValueOrDefault(step);
+        var (symbol, text, css) = StateOf(current);
+        var detail = current is null ? null : Detail(current);
+        <div class="flex items-baseline gap-2 rounded-md border border-slate-300 bg-white px-3 py-2" data-step="@step">
+            <span aria-hidden="true" class="@css">@symbol</span>
+            <span class="font-medium">@StepName(step)</span>
+            @if (detail is not null)
+            {
+                <span class="text-sm text-slate-600">(@detail)</span>
+            }
+            <span class="ml-auto @css">@text</span>
+        </div>
+    };
+
+    public void Dispose()
+    {
+        subscription?.Dispose();
+        timer?.Dispose();
+    }
+}
