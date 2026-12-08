@@ -22,4 +22,4 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 3 – Portfolio
 
-- [ ] 3.1 README: Abschnitt «Web-UI» mit neuen Bildschirmfotos und GIF eines echten Laufs (Kosten vorher bestätigen lassen), Begriffe nachgeführt, Hinweis auf Spec 003
+- [x] 3.1 README: Abschnitt «Web-UI» mit neuen Bildschirmfotos und GIF eines echten Laufs (Kosten vorher bestätigen lassen), Begriffe nachgeführt, Hinweis auf Spec 003
