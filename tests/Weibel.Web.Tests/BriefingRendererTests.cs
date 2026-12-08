@@ -37,6 +37,48 @@ public sealed class BriefingRendererTests
         new("S2", sentence, problem, severity);
 
     [Fact]
+    public void The_briefing_is_split_into_its_sections_for_the_reading_view()
+    {
+        var rendered = BriefingRenderer.Render(Briefing, [Issue("Der Nationalrat stimmte am 26.02.2024 zu [2].", "Datum fehlt in der Quelle.")]);
+
+        // Spec 003, AK-2.5: the subject stands in the head of the page, the rest before the first section is the introduction.
+        Assert.DoesNotContain("<h1>", rendered.IntroHtml, StringComparison.Ordinal);
+        Assert.Equal("Termin: 08.12.2026 10:00, Bundeshaus, Bern", Parse(rendered.IntroHtml).Body!.TextContent.Trim());
+        Assert.Equal(["abschnitt-1", "abschnitt-2", "abschnitt-3"], rendered.Sections.Select(section => section.Id));
+        Assert.Equal(["Worum geht es", "Anreise", "Quellen"], rendered.Sections.Select(section => section.TitleHtml));
+        Assert.Equal([1, 0, 0], rendered.Sections.Select(section => section.Marks));
+        Assert.Equal(1, rendered.Marks);
+        Assert.Equal([null, "ab 09:01, an 09:14", "2 Quellen"], rendered.Sections.Select(section => section.Summary));
+
+        // Nothing is lost: the sections hold the marks, the defects and the anchors of the whole briefing.
+        var body = string.Concat(rendered.Sections.Select(section => section.BodyHtml));
+        Assert.Contains("<mark ", rendered.Sections[0].BodyHtml, StringComparison.Ordinal);
+        Assert.Contains("id=\"mangel-0\"", body, StringComparison.Ordinal);
+        Assert.Contains("<li id=\"quelle-2\">", rendered.Sections[2].BodyHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h2>", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_briefing_without_sections_is_all_introduction()
+    {
+        var rendered = BriefingRenderer.Render("# Briefing: Kurz\n\nNur ein Absatz mit **Text**.");
+
+        Assert.Empty(rendered.Sections);
+        Assert.Equal(0, rendered.Marks);
+        Assert.Equal("<p>Nur ein Absatz mit <strong>Text</strong>.</p>", rendered.IntroHtml);
+    }
+
+    [Fact]
+    public void A_heading_from_the_content_stays_text_and_a_journey_without_date_is_summarised()
+    {
+        var rendered = BriefingRenderer.Render("## Anreise <script>x</script>\n\n**Empfehlung:** ab 07:05 Thun, an 08:12 Bern");
+
+        var section = Assert.Single(rendered.Sections);
+        Assert.Equal("Anreise &lt;script&gt;x&lt;/script&gt;", section.TitleHtml);
+        Assert.Equal("ab 07:05, an 08:12", section.Summary);
+    }
+
+    [Fact]
     public void Headings_lists_references_and_source_links_are_formatted()
     {
         var document = Parse(BriefingRenderer.Render(Briefing).Html);

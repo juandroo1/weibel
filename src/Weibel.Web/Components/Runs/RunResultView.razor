@@ -5,7 +5,8 @@
 @using Weibel.Workflow.Output
 @inject RunStore Store
 
-@* Result of an approved run (spec 002, AK-4.2): summary from run-report.json, downloads and the briefing. *@
+@* Result of an approved briefing (spec 002, AK-4.2; spec 003, AK-4.4): the two downloads as the main action, a summary
+   in plain language, then the briefing in the reading view. Costs, calls and the report stand under «Technische Angaben». *@
 
 @if (!loaded)
 {
@@ -13,58 +14,63 @@
 }
 else
 {
-    <section aria-labelledby="ergebnis-titel" class="mt-6">
-        <h2 id="ergebnis-titel" class="text-lg font-semibold">Ergebnis</h2>
-        <p class="mt-2 rounded-md border border-emerald-700 bg-emerald-50 p-3 text-emerald-950" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind geschrieben.</p>
-
-        @if (summary is not null)
-        {
-            <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3" data-testid="zusammenfassung">
-                @Entry("Dauer", Duration(summary.DurationSeconds), "dauer")
-                @Entry("Kosten", RunListItem.FormatCost(summary.CostUsd, summary.CostEstimated), "kosten-bericht")
-                @Entry("LLM-Aufrufe", summary.LlmCalls.ToString(CultureInfo.InvariantCulture), "aufrufe-bericht")
-                @Entry("Revisionsrunden", summary.RevisionRounds.ToString(CultureInfo.InvariantCulture), "revisionen")
-                @Entry("Ablehnungen", summary.Rejections.ToString(CultureInfo.InvariantCulture), "ablehnungen")
-                @Entry("Gestartet im", RunListItem.Origin(summary.Origin), "gestartet")
-                @if (summary.ApprovedAt is { } at)
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div class="min-w-0 space-y-4">
+            <section aria-labelledby="ergebnis-titel" class="karte">
+                <h2 id="ergebnis-titel" class="karte-titel">Ergebnis</h2>
+                <Notice Kind="NoticeKind.Success" Class="mt-3" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind bereit.</Notice>
+                @if (Downloads.Count > 0)
                 {
-                    @Entry("Freigegeben", $"{SwissTime.Format(at)} im {RunListItem.Origin(summary.ApprovedVia ?? RunSurface.Cli)}", "freigegeben")
+                    <ul class="mt-4 flex flex-wrap gap-3" data-testid="downloads">
+                        @foreach (var file in Downloads)
+                        {
+                            @* download: the browser saves the file; the router of Blazor leaves the link alone. *@
+                            <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="knopf-haupt gap-2"><Icon Name="IconName.Download" Class="size-5" />@file.Label herunterladen</a></li>
+                        }
+                    </ul>
+                    @if (Downloads.Any(file => file.Name == RunOutput.CalendarFile))
+                    {
+                        @* Usability task 2.2 of spec 002, B7: what to do with the calendar file. *@
+                        <p class="mt-3 text-sm text-muted" data-testid="kalender-hinweis">Öffne die Kalenderdatei nach dem Herunterladen: Dein Kalender (z. B. Outlook, Apple Kalender) übernimmt Anreise und Termin. Bei Google Kalender über «Importieren».</p>
+                    }
                 }
-            </dl>
-        }
-        else
-        {
-            <p class="mt-4 text-sm" data-testid="ohne-bericht">Der Bericht des Laufs (run-report.json) fehlt oder ist nicht lesbar; deshalb gibt es keine Zusammenfassung.</p>
-        }
-
-        <h3 class="mt-6 font-semibold">Herunterladen</h3>
-        @if (present.Count > 0)
-        {
-            <ul class="mt-2 flex flex-wrap gap-3" data-testid="downloads">
-                @foreach (var file in present)
+                @if (MissingDownloads.Count > 0)
                 {
-                    @* download: the browser saves the file; the router of Blazor leaves the link alone. *@
-                    <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="inline-block rounded-md border border-slate-400 bg-white px-3 py-2 font-medium hover:bg-slate-100">@file.Label <span class="font-mono text-sm text-slate-600">(@file.Name)</span></a></li>
+                    <p class="mt-3 text-sm" data-testid="fehlend">Nicht vorhanden: @string.Join(", ", MissingDownloads). Das kommt bei Briefings aus älteren Versionen von Weibel vor.</p>
                 }
-            </ul>
-            @if (present.Any(file => file.Name == "anreise.ics"))
+            </section>
+
+            @if (rendered is not null)
             {
-                @* Usability task 2.2, B7: what to do with the calendar file. *@
-                <p class="mt-2 text-sm text-slate-700" data-testid="kalender-hinweis">Öffne die Kalenderdatei nach dem Herunterladen: Dein Kalender (z. B. Outlook, Apple Kalender) übernimmt Anreise und Termin. Bei Google Kalender über «Importieren».</p>
+                <BriefingReader Briefing="rendered" Label="Freigegebenes Briefing" />
             }
-        }
-        @if (missing.Count > 0)
-        {
-            <p class="mt-2 text-sm" data-testid="fehlend">Nicht im Datenordner: @string.Join(", ", missing). Was fehlt, lässt sich nicht herunterladen; das kommt bei Läufen aus älteren Versionen von Weibel vor.</p>
-        }
+        </div>
 
-        @if (rendered is not null)
-        {
-            <article class="prose prose-slate prose-h1:text-2xl wrap-break-word mt-6 max-w-none rounded-md border border-slate-300 bg-white p-4 sm:p-6" aria-label="Freigegebenes Briefing">
-                @((MarkupString)rendered.Html)
-            </article>
-        }
-    </section>
+        <aside aria-label="Zusammenfassung" class="space-y-6">
+            <section aria-labelledby="zusammenfassung-titel" class="karte">
+                <h2 id="zusammenfassung-titel" class="karte-titel">Zusammenfassung</h2>
+                @if (summary is not null)
+                {
+                    <dl class="mt-3 space-y-2 text-[15px]" data-testid="zusammenfassung">
+                        @Entry("Dauer", Duration(summary.DurationSeconds), "dauer")
+                        @Entry("Überarbeitungen", summary.RevisionRounds.ToString(CultureInfo.InvariantCulture), "revisionen")
+                        @Entry("Ablehnungen", summary.Rejections.ToString(CultureInfo.InvariantCulture), "ablehnungen")
+                        @Entry("Erstellt", Place(summary.Origin), "gestartet")
+                        @if (summary.ApprovedAt is { } at)
+                        {
+                            @Entry("Freigegeben", $"{SwissTime.Format(at)} {Place(summary.ApprovedVia ?? RunSurface.Cli)}", "freigegeben")
+                        }
+                    </dl>
+                }
+                else
+                {
+                    <p class="mt-3 text-sm" data-testid="ohne-bericht">Zu diesem Briefing gibt es keine Zusammenfassung. Das kommt bei Briefings aus älteren Versionen von Weibel vor.</p>
+                }
+            </section>
+
+            @Technical
+        </aside>
+    </div>
 }
 
 @code {
@@ -76,6 +82,24 @@ else
 
     [Parameter, EditorRequired]
     public RunId RunId { get; set; } = default!;
+
+    /// <summary>«Technische Angaben» of the page, at the end of the column.</summary>
+    [Parameter]
+    public RenderFragment? Technical { get; set; }
+
+    /// <summary>Briefing and calendar file; the report of the run is a technical detail.</summary>
+    private IReadOnlyList<RunFile> Downloads => present.Where(file => file.Name != RunOutput.ReportFile).ToList();
+
+    /// <summary>A missing report shows as «keine Zusammenfassung»; only the two files count here.</summary>
+    private IReadOnlyList<string> MissingDownloads => missing.Where(name => name != RunOutput.ReportFile).ToList();
+
+    /// <summary>Where a briefing was started or decided, in plain words.</summary>
+    public static string Place(RunSurface surface) => surface switch
+    {
+        RunSurface.Web => "im Browser",
+        RunSurface.Eval => "bei einer Auswertung",
+        _ => "im Terminal",
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -96,9 +120,9 @@ else
 
     private static RenderFragment Entry(string term, string value, string testId) => __builder =>
     {
-        <div>
-            <dt class="text-sm text-slate-600">@term</dt>
-            <dd data-testid="@testId">@value</dd>
+        <div class="flex justify-between gap-4">
+            <dt class="text-muted">@term</dt>
+            <dd class="text-right font-semibold" data-testid="@testId">@value</dd>
         </div>
     };
 

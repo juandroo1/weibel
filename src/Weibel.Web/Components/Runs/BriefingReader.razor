@@ -1,0 +1,74 @@
+@using Weibel.Web.Briefing
+
+@* Reading view of a briefing (spec 003, AK-2.4, AK-2.5): a line length of at most about 75 characters, each section
+   under a heading of the second level in <details>. Open at first: the first section and every section with a marked
+   sentence, so a defect is never hidden. The browser keeps opening and closing (also with the keyboard);
+   wwwroot/js/lesesicht.js adds «Alle aufklappen» and opens the sources when a reference is followed. The content comes
+   from tool results and a language model: it is rendered by BriefingRenderer and never runs as markup (AK-3.7 of
+   spec 002). *@
+
+<article class="karte p-0 sm:p-0 @Class" aria-label="@Label" data-lesesicht>
+    @if (Briefing.Sections.Count > 0)
+    {
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-3 sm:px-6">
+            <p class="text-sm text-muted" data-testid="abschnitte">@Overview</p>
+            <button type="button" class="text-sm font-semibold text-accent hover:underline focus-visible:underline" data-alle-abschnitte
+                    aria-controls="@string.Join(' ', Briefing.Sections.Select(section => section.Id))" aria-expanded="@(AllOpen ? "true" : "false")">@(AllOpen ? "Alle zuklappen" : "Alle aufklappen")</button>
+        </div>
+    }
+
+    @if (Briefing.IntroHtml.Length > 0)
+    {
+        <div class="prose max-w-[68ch] px-5 pt-4 text-muted wrap-break-word sm:px-6" data-testid="einleitung">@((MarkupString)Briefing.IntroHtml)</div>
+    }
+
+    @foreach (var (section, index) in Briefing.Sections.Select((section, index) => (section, index)))
+    {
+        <details id="@section.Id" class="group border-b border-line px-5 last:border-b-0 sm:px-6" open="@IsOpen(section, index)" data-abschnitt>
+            <summary class="cursor-pointer list-none py-3.5 [&::-webkit-details-marker]:hidden">
+                <h2 class="flex items-center justify-between gap-3 text-lg font-semibold">
+                    <span class="min-w-0">@((MarkupString)section.TitleHtml)</span>
+                    <span class="flex shrink-0 items-center gap-2 text-sm font-normal text-muted">
+                        @if (section.Marks > 0)
+                        {
+                            <span class="abzeichen bg-mark text-ink" data-testid="markiert">@MarkText(section.Marks)</span>
+                        }
+                        @if (section.Summary is not null)
+                        {
+                            <span class="group-open:hidden" data-testid="kurz">@section.Summary</span>
+                        }
+                        <span class="transition group-open:rotate-180"><Icon Name="IconName.ChevronDown" Class="size-5" /></span>
+                    </span>
+                </h2>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 wrap-break-word prose-a:text-accent [&_a.quellenverweis]:font-semibold [&_a.quellenverweis]:no-underline">@((MarkupString)section.BodyHtml)</div>
+        </details>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public RenderedBriefing Briefing { get; set; } = default!;
+
+    /// <summary>Name of the article for screen readers, e.g. «Briefing zur Freigabe».</summary>
+    [Parameter]
+    public string Label { get; set; } = "Briefing";
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private bool AllOpen => Briefing.Sections.Select((section, index) => IsOpen(section, index)).All(open => open);
+
+    private string Overview
+    {
+        get
+        {
+            var sections = Briefing.Sections.Count == 1 ? "1 Abschnitt" : $"{Briefing.Sections.Count} Abschnitte";
+            return Briefing.Marks == 0 ? sections : $"{sections} · {MarkText(Briefing.Marks)}";
+        }
+    }
+
+    private static bool IsOpen(BriefingSection section, int index) => index == 0 || section.Marks > 0;
+
+    private static string MarkText(int marks) => marks == 1 ? "1 markierter Satz" : $"{marks} markierte Sätze";
+}
