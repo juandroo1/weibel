@@ -14,7 +14,10 @@ using RunsPage = Weibel.Web.Components.Pages.Runs;
 
 namespace Weibel.Web.Tests;
 
-/// <summary>Page «Läufe», the last runs under the form and the counter in the navigation (spec 002, task 1.4, AK-4.1, AK-7.4).</summary>
+/// <summary>
+/// Page «Briefings», the last briefings under the form and the counter in the navigation (spec 002, AK-4.1, AK-7.4;
+/// spec 003, task 1.4, AK-2.2, AK-5.1).
+/// </summary>
 public sealed class RunsPageTests : IAsyncDisposable
 {
     private readonly RunFixture fixture = new();
@@ -67,43 +70,88 @@ public sealed class RunsPageTests : IAsyncDisposable
         [.. page.FindAll("table tbody tr").Select(row => row.GetAttribute("data-run")!)];
 
     [Fact]
-    public async Task All_runs_are_listed_newest_first_with_status_appointment_subject_cost_change_and_origin()
+    public async Task All_briefings_are_listed_newest_first_with_status_subject_appointment_change_and_cost()
     {
-        var old = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, "Armeebotschaft", minutesAgo: 60, cost: 0.66m, origin: RunSurface.Web);
+        var old = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, "Armeebotschaft", minutesAgo: 60 * 26, cost: 0.66m, origin: RunSurface.Web);
         var waiting = await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval, "Ausbau Bahninfrastruktur", minutesAgo: 1);
 
         var page = RenderRuns();
 
         Assert.Equal([waiting.Value, old.Value], Rows(page));
+        Assert.Equal(["Status", "Thema", "Termin", "Zuletzt geändert", "Kosten"], page.FindAll("thead th").Select(th => th.TextContent));
         var first = page.Find($"tr[data-run='{waiting}']");
         Assert.Equal("wartet auf dich", first.QuerySelector("[data-testid=status]")!.TextContent);
         Assert.Equal("08.12.2026 10:00", first.QuerySelector("[data-testid=termin]")!.TextContent);
         Assert.Equal($"runs/{waiting}", first.QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal("Ausbau Bahninfrastruktur", first.QuerySelector("a")!.TextContent);
-        Assert.Equal("CLI", first.QuerySelector("[data-testid=herkunft]")!.TextContent);
+        Assert.Equal("heute 09:00", first.QuerySelector("[data-testid=geaendert]")!.TextContent);
         var second = page.Find($"tr[data-run='{old}']");
         Assert.Equal("0.66 USD (geschätzt)", second.QuerySelector("[data-testid=kosten]")!.TextContent);
-        Assert.Equal("03.12.2026 08:01", second.QuerySelector("[data-testid=geaendert]")!.TextContent);
-        Assert.Equal("Browser", second.QuerySelector("[data-testid=herkunft]")!.TextContent);
-        Assert.Equal("2 Läufe", page.Find("[data-testid=anzahl]").TextContent);
+        Assert.NotNull(second.QuerySelector("[data-technisch][data-testid=kosten]"));
+        Assert.Equal("gestern 07:01", second.QuerySelector("[data-testid=geaendert]")!.TextContent);
+        Assert.Empty(page.FindAll("[data-testid=herkunft]"));
+        Assert.Equal("2 Briefings", page.Find("[data-testid=anzahl]").TextContent);
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Theory]
+    [InlineData(0, "heute 09:00")]
+    [InlineData(60 * 9, "heute 00:00")]
+    [InlineData(60 * 9 + 1, "gestern 23:59")]
+    [InlineData(60 * 24 * 3, "30.11.2026 09:00")]
+    public void A_change_shows_today_yesterday_or_its_date(int minutesAgo, string expected) =>
+        Assert.Equal(expected, RunListItem.When(RunFixture.Now.AddMinutes(-minutesAgo), new FixedTimeProvider(RunFixture.Now)));
+
+    [Fact]
+    public async Task The_page_has_one_main_action()
+    {
+        await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved);
+
+        var page = RenderRuns();
+
+        var main = Assert.Single(page.FindAll(".knopf-haupt"));
+        Assert.Equal("+ Neues Briefing", main.TextContent);
+        Assert.Equal("", main.GetAttribute("href"));
     }
 
     [Fact]
-    public async Task Waiting_runs_are_highlighted_and_not_by_colour_alone()
+    public async Task Waiting_briefings_are_highlighted_and_not_by_colour_alone()
     {
         var waiting = await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval, minutesAgo: 1);
         var approved = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, minutesAgo: 2);
 
         var page = RenderRuns();
 
-        Assert.Equal("true", page.Find($"tr[data-run='{waiting}']").GetAttribute("data-waiting"));
-        Assert.Contains("border-l-sky-800", page.Find($"tr[data-run='{waiting}']").ClassName, StringComparison.Ordinal);
+        var row = page.Find($"tr[data-run='{waiting}']");
+        Assert.Equal("true", row.GetAttribute("data-waiting"));
+        Assert.Contains("bg-warn-soft/50", row.ClassName, StringComparison.Ordinal);
+        Assert.Contains("border-warn", row.QuerySelector("td")!.ClassName, StringComparison.Ordinal);
         Assert.Null(page.Find($"tr[data-run='{approved}']").GetAttribute("data-waiting"));
-        Assert.Contains("bg-warn-soft", page.Find($"tr[data-run='{waiting}'] [data-testid=status]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("bg-warn-soft", row.QuerySelector("[data-testid=status]")!.ClassName, StringComparison.Ordinal);
+        var card = page.Find($"[data-testid=karten] li[data-run='{waiting}'] a");
+        Assert.Contains("border-l-warn", card.ClassName, StringComparison.Ordinal);
+        Assert.EndsWith("Lesen und entscheiden →", card.TextContent.Trim(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Lesen und entscheiden", page.Find($"[data-testid=karten] li[data-run='{approved}']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task The_cards_for_small_screens_show_the_same_runs()
+    public async Task Briefings_without_a_result_say_why_in_plain_words()
+    {
+        var failed = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Failed, minutesAgo: 1);
+        var budget = await SavedRuns.SaveAsync(fixture.Store, RunStatus.BudgetExceeded, minutesAgo: 2);
+        var approved = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, minutesAgo: 3);
+
+        var page = RenderRuns();
+
+        Assert.Equal(RunPageText.FailedTitle, page.Find($"tr[data-run='{failed}'] [data-testid=meldung]").TextContent);
+        Assert.Contains("text-error", page.Find($"tr[data-run='{failed}'] [data-testid=meldung]").ClassName, StringComparison.Ordinal);
+        Assert.Equal(RunPageText.BudgetTitle, page.Find($"tr[data-run='{budget}'] [data-testid=meldung]").TextContent);
+        Assert.Empty(page.Find($"tr[data-run='{approved}']").QuerySelectorAll("[data-testid=meldung]"));
+        Assert.Contains(RunPageText.FailedTitle, page.Find($"[data-testid=karten] li[data-run='{failed}']").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_cards_for_small_screens_show_the_same_briefings()
     {
         var first = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Rejected, minutesAgo: 1);
         var second = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Failed, minutesAgo: 2);
@@ -111,9 +159,12 @@ public sealed class RunsPageTests : IAsyncDisposable
         var page = RenderRuns();
 
         Assert.Equal([first.Value, second.Value], page.FindAll("[data-testid=karten] li").Select(card => card.GetAttribute("data-run")));
-        Assert.Contains("sm:hidden", page.Find("[data-testid=karten]").ClassName, StringComparison.Ordinal);
-        Assert.Contains("hidden", page.Find("table").ClassList);
-        Assert.Contains("sm:table", page.Find("table").ClassList);
+        Assert.Contains("lg:hidden", page.Find("[data-testid=karten]").ClassName, StringComparison.Ordinal);
+        var table = page.Find("table").ParentElement!;
+        Assert.Contains("hidden", table.ClassList);
+        Assert.Contains("lg:block", table.ClassList);
+        Assert.Equal($"runs/{first}", page.Find($"[data-testid=karten] li[data-run='{first}'] a").GetAttribute("href"));
+        Assert.Empty(page.FindAll("[data-testid=karten] [data-testid=kosten]"));
     }
 
     [Fact]
@@ -126,46 +177,67 @@ public sealed class RunsPageTests : IAsyncDisposable
         var page = RenderRuns("runs?status=wartet");
 
         Assert.Equal([waiting.Value], Rows(page));
-        Assert.Equal("wartet", page.Find("#filter").GetAttribute("value"));
-        Assert.Equal("1 von 3 Läufen", page.Find("[data-testid=anzahl]").TextContent);
+        Assert.Equal("1 von 3 Briefings", page.Find("[data-testid=anzahl]").TextContent);
+        var pills = page.FindAll("[data-testid=filter] a");
         Assert.Equal(
-            ["Alle (3)", "in Arbeit (0)", "wartet auf dich (1)", "freigegeben (1)", "abgelehnt (0)", "abgebrochen (0)", "Fehler (1)", "unterbrochen (0)"],
-            page.FindAll("#filter option").Select(option => option.TextContent));
+            ["Alle · 3", "Wartet auf dich · 1", "In Arbeit · 0", "Freigegeben · 1", "Nicht abgeschlossen · 1"],
+            pills.Select(pill => pill.TextContent));
+        Assert.Equal(["runs", "runs?status=wartet", "runs?status=laeuft", "runs?status=freigegeben", "runs?status=nicht-abgeschlossen"], pills.Select(pill => pill.GetAttribute("href")));
+        Assert.Equal([null, "page", null, null, null], pills.Select(pill => pill.GetAttribute("aria-current")));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
-    public async Task Choosing_a_status_filters_the_list_and_puts_the_filter_into_the_address()
+    public async Task Not_finished_gathers_failed_rejected_cancelled_and_interrupted_briefings()
     {
-        await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval, minutesAgo: 1);
-        var approved = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, minutesAgo: 2);
-        var page = RenderRuns();
+        var failed = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Failed, minutesAgo: 1);
+        var rejected = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Rejected, minutesAgo: 2);
+        var cancelled = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Cancelled, minutesAgo: 3);
+        var interrupted = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Running, minutesAgo: 4);
+        await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved, minutesAgo: 5);
 
-        await page.InvokeAsync(() => page.Find("#filter").ChangeAsync(new ChangeEventArgs { Value = "freigegeben" }));
+        var page = RenderRuns("runs?status=nicht-abgeschlossen");
 
-        Assert.Equal([approved.Value], Rows(page));
-        Assert.EndsWith("runs?status=freigegeben", context.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Equal([failed.Value, rejected.Value, cancelled.Value, interrupted.Value], Rows(page));
     }
 
     [Fact]
-    public async Task A_filter_without_runs_says_so_and_links_to_all_runs()
+    public async Task A_filter_of_spec_002_still_works_and_shows_as_its_own_choice()
     {
-        await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved);
+        var rejected = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Rejected, minutesAgo: 1);
+        await SavedRuns.SaveAsync(fixture.Store, RunStatus.Failed, minutesAgo: 2);
 
         var page = RenderRuns("runs?status=abgelehnt");
 
-        Assert.Equal("Keine Läufe mit Status «abgelehnt». Alle Läufe zeigen", page.Find("[data-testid=leer]").TextContent);
-        Assert.Equal("runs", page.Find("[data-testid=leer] a").GetAttribute("href"));
-        Assert.Empty(page.FindAll("table"));
+        Assert.Equal([rejected.Value], Rows(page));
+        var current = page.Find("[data-testid=filter] a[aria-current=page]");
+        Assert.Equal("Abgelehnt · 1", current.TextContent);
+        Assert.Equal(6, page.FindAll("[data-testid=filter] a").Count);
     }
 
     [Fact]
-    public void Without_runs_the_page_says_how_to_start()
+    public async Task A_filter_without_briefings_says_so_and_links_to_all()
+    {
+        await SavedRuns.SaveAsync(fixture.Store, RunStatus.Approved);
+
+        var page = RenderRuns("runs?status=wartet");
+
+        Assert.Equal("Keine Briefings mit Status «wartet auf dich».", page.Find("[data-testid=leer] p").TextContent);
+        Assert.Equal("runs", page.Find("[data-testid=leer] a").GetAttribute("href"));
+        Assert.Equal("Alle Briefings zeigen", page.Find("[data-testid=leer] a").TextContent);
+        Assert.Empty(page.FindAll("table"));
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Fact]
+    public void Without_briefings_the_page_says_how_to_start()
     {
         var page = RenderRuns();
 
-        Assert.Equal("Noch keine Läufe. Starte den ersten Lauf.", page.Find("h1 + p").TextContent);
-        Assert.Equal("", page.Find("h1 + p a").GetAttribute("href"));
-        Assert.Empty(page.FindAll("#filter"));
+        Assert.Equal("Noch keine Briefings.", page.Find("[data-testid=keine] p").TextContent);
+        Assert.Equal(["", ""], page.FindAll("a.knopf-haupt").Select(link => link.GetAttribute("href")));
+        Assert.Empty(page.FindAll("[data-testid=filter]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
@@ -183,7 +255,7 @@ public sealed class RunsPageTests : IAsyncDisposable
     {
         Services(waiting: true);
         var page = Loaded(context.Render<RunsPage>());
-        Assert.Contains("Noch keine Läufe.", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("Noch keine Briefings.", page.Markup, StringComparison.Ordinal);
 
         var runId = (await coordinator!.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
 
