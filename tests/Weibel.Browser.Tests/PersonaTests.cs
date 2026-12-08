@@ -162,6 +162,8 @@ public sealed partial class PersonaTests
             var question = page.GetByRole(AriaRole.Alertdialog);
             await Expect(question).ToBeFocusedAsync();
             await Expect(question.Locator("#freigeben-frage")).ToHaveTextAsync("Trotz 1 offenen Mangels freigeben?");
+            // The whole question in the window, also on a phone (task 2.1, finding 4).
+            await Expect(question).ToBeInViewportAsync(new() { Ratio = 1 });
             await PageChecks.CheckAsync(page, $"Rückfrage vor der Freigabe, {screen}");
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ja, freigeben" }));
             await Expect(page.GetByTestId("ergebnis")).ToHaveTextAsync("Freigegeben: Briefing und Kalenderdatei sind bereit.");

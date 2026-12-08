@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -20,16 +21,23 @@ namespace Weibel.Browser.Tests;
 /// The web UI on Kestrel at <c>127.0.0.1</c> with a free port, for a real browser: fake models, the mocks of
 /// <see cref="RunFixture"/> and its clock, so the appointment of the recorded set lies ahead (no cost, any date).
 /// </summary>
+/// <param name="ModelReady">The language model is ready; otherwise the CLI is missing, as in the container image.</param>
+/// <param name="ParlamentDown">The server of the parliament data does not answer.</param>
+/// <param name="AuthorHangs">The author never answers: a started briefing stays in progress.</param>
+internal sealed record WebUiOptions(bool ModelReady = true, bool ParlamentDown = false, bool AuthorHangs = false);
+
 internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
 {
     /// <summary>The reviewer always finds the same defect: the approval shows a marked sentence and asks before approving.</summary>
     public const string Defect = "Die Quelle nennt kein Datum.";
 
     private readonly RunFixture fixture;
+    private readonly WebUiOptions options;
 
-    public WebUiServer(RunFixture fixture)
+    public WebUiServer(RunFixture fixture, WebUiOptions? options = null)
     {
         this.fixture = fixture;
+        this.options = options ?? new WebUiOptions();
         UseKestrel();
         StartServer();
         var addresses = Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
@@ -56,9 +64,43 @@ internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(clock);
-            services.AddSingleton(new McpServerCheck(fixture.Http));
-            services.AddSingleton(FakeModelReadiness.Ready());
-            services.AddSingleton(new RunLauncher(fixture.Configuration(), clock, RunFixture.Backends(reviewer: reviewer), fixture.Http, RunSurface.Web));
+            // A server that does not answer: a client whose every request fails, as with a stopped container.
+            services.AddSingleton(new McpServerCheck(server => options.ParlamentDown && server.Id == "parlament"
+                ? new HttpClient(new Unreachable())
+                : fixture.Http(server)));
+            services.AddSingleton(options.ModelReady ? FakeModelReadiness.Ready() : FakeModelReadiness.MissingInContainer());
+            var backends = RunFixture.Backends(reviewer: reviewer);
+            services.AddSingleton(new RunLauncher(
+                fixture.Configuration(), clock, options.AuthorHangs ? backends with { Author = new Hanging() } : backends, fixture.Http, RunSurface.Web));
         });
+    }
+
+    private sealed class Unreachable : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("Verbindung abgelehnt (127.0.0.1:8000)"));
+    }
+
+    /// <summary>Answers only when cancelled: the briefing stays at «Briefing schreiben».</summary>
+    private sealed class Hanging : IChatClient
+    {
+        public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            yield break;
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
     }
 }
