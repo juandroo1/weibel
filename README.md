@@ -337,7 +337,7 @@ Bildschirmfotos aller Seiten und Zustände auf 1280 und 360 Pixeln, zum Beispiel
 WEIBEL_SCREENS=1 dotnet test tests/Weibel.Browser.Tests --filter-class "*ScreenshotTests"
 ```
 
-Usability: Ein Durchgang aus Sicht der Persona mit einem echten Lauf über das Abo (0.81 USD) löste alle fünf Aufgaben ohne Hilfe; die Befunde zu Orientierung und Sprache sind behoben oder unter «Offene Fragen» der Spec. Protokoll: [`docs/usability-002.md`](docs/usability-002.md). Der Durchgang lief durch Claude als Persona, nicht mit einer Person ohne Projektkenntnis.
+Usability: Ein Durchgang aus Sicht der Persona mit einem echten Lauf über das Abo (0.81 USD) löste alle fünf Aufgaben ohne Hilfe; die Befunde zu Orientierung und Sprache sind behoben oder unter «Offene Fragen» der Spec. Protokoll: [`docs/usability-002.md`](docs/usability-002.md). Nach der Neugestaltung (Spec 003) ein zweiter Durchgang (1.03 USD): wieder alle fünf Aufgaben ohne Hilfe, die Befunde von damals traten nicht mehr auf; neu behoben ist die Erklärung entfernter Sätze. Protokoll: [`docs/usability-003.md`](docs/usability-003.md). Beide Durchgänge liefen durch Claude als Persona, nicht mit einer Person ohne Projektkenntnis.
 
 ### Briefing erstellen und freigeben
 
