@@ -57,6 +57,7 @@ internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(clock);
             services.AddSingleton(new McpServerCheck(fixture.Http));
+            services.AddSingleton(FakeModelReadiness.Ready());
             services.AddSingleton(new RunLauncher(fixture.Configuration(), clock, RunFixture.Backends(reviewer: reviewer), fixture.Http, RunSurface.Web));
         });
     }

@@ -80,7 +80,8 @@ public class CiConfigTests
         Assert.Equal("http://mock-parlament:8080/mcp", Map(start["env"])["PARLAMENT_MCP_URL"]);
         Assert.Equal("http://mock-perron:8080/mcp", Map(start["env"])["PERRON_MCP_URL"]);
         Assert.Contains("http://127.0.0.1:18080/health", smoke, StringComparison.Ordinal);
-        Assert.Contains("grep -q '\"status\": \"Healthy\"'", smoke, StringComparison.Ordinal);
+        // Spec 003, AK-6.2 and AK-6.3: the image has no Claude Code CLI, so both servers are healthy and the model is not ready.
+        Assert.Contains("""jq -e '.status == "Degraded" and ([.servers[].status] == ["Healthy", "Healthy"]) and .llm.status == "Degraded"' health.json""", smoke, StringComparison.Ordinal);
         Assert.Contains("http://127.0.0.1:18080/_framework/blazor.web.js", smoke, StringComparison.Ordinal);
     }
 

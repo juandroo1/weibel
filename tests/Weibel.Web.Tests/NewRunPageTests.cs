@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 
+using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
@@ -27,6 +28,9 @@ public sealed class NewRunPageTests : IAsyncDisposable
     private readonly RunFixture fixture = new();
     private readonly BunitContext context = new();
     private RunCoordinator? coordinator;
+
+    /// <summary>Readiness of the language model for the page; null: ready.</summary>
+    private LlmReadiness? model;
 
     public async ValueTask DisposeAsync()
     {
@@ -53,6 +57,8 @@ public sealed class NewRunPageTests : IAsyncDisposable
         context.Services.AddSingleton<TimeProvider>(Clock);
         context.Services.AddSingleton(new McpServerCheck(fixture.Http));
         context.Services.AddSingleton<McpStatus>();
+        context.Services.AddSingleton(model ?? FakeModelReadiness.Ready());
+        context.Services.AddSingleton<LlmStatus>();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         return context.Render<NewRun>();
     }
@@ -289,5 +295,33 @@ public sealed class NewRunPageTests : IAsyncDisposable
         Assert.NotNull(page.Find("button[type=submit]").GetAttribute("disabled"));
         Assert.Equal("kein-lauf", page.Find("button[type=submit]").GetAttribute("aria-describedby"));
         Assert.StartsWith("Kein Lauf möglich", page.Find("#kein-lauf").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_ready_model_is_shown_before_the_start()
+    {
+        // Spec 003, AK-6.1.
+        var page = RenderWithServers();
+
+        page.WaitForAssertion(() => Assert.Equal("ready", page.Find("[data-llm]").GetAttribute("data-llm")));
+        Assert.Contains($"Claude-Abo bereit (Claude-Code-CLI {FakeModelReadiness.Version})", page.Find("[data-llm]").TextContent, StringComparison.Ordinal);
+        Assert.Null(page.Find("button[type=submit]").GetAttribute("disabled"));
+        Assert.Empty(page.FindAll("#kein-lauf"));
+    }
+
+    [Fact]
+    public void Without_a_ready_model_no_run_can_start_and_the_page_says_what_to_do()
+    {
+        // Spec 003, AK-6.2: in the container there is no Claude Code CLI.
+        model = FakeModelReadiness.MissingInContainer();
+        var page = RenderWithServers();
+
+        page.WaitForAssertion(() => Assert.Equal("not-ready", page.Find("[data-llm]").GetAttribute("data-llm")));
+        var message = LlmReadiness.ContainerMessage.Replace("`", "", StringComparison.Ordinal);
+        Assert.Contains(message, page.Find("[data-llm]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(page.Find("button[type=submit]").GetAttribute("disabled"));
+        Assert.Equal("kein-lauf", page.Find("button[type=submit]").GetAttribute("aria-describedby"));
+        Assert.Equal($"Kein Lauf möglich: {message}", page.Find("#kein-lauf").TextContent.Trim());
+        Assert.Equal(["dotnet run --project src/Weibel.Web", "api"], page.FindAll("#kein-lauf code").Select(code => code.TextContent));
     }
 }

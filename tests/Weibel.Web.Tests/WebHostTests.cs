@@ -119,6 +119,26 @@ public partial class WebHostTests
             [("parlament", "Healthy", "Parlament-RAG erreichbar, 3 Tools"), ("perron", "Healthy", "Perron erreichbar, 3 Tools")],
             body.GetProperty("servers").EnumerateArray().Select(server =>
                 (server.GetProperty("name").GetString(), server.GetProperty("status").GetString(), server.GetProperty("description").GetString())));
+        Assert.Equal("Healthy", body.GetProperty("llm").GetProperty("status").GetString());
+        Assert.Equal($"claude-code: claude {FakeModelReadiness.Version}", body.GetProperty("llm").GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public async Task Health_is_degraded_but_up_without_a_ready_model()
+    {
+        // Spec 003, AK-6.3: the third check, as in the container without the Claude Code CLI.
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture) { Model = FakeModelReadiness.MissingInContainer() };
+
+        using var response = await web.CreateClient().GetAsync("/health", Token);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Degraded", body.GetProperty("status").GetString());
+        Assert.All(body.GetProperty("servers").EnumerateArray(), server => Assert.Equal("Healthy", server.GetProperty("status").GetString()));
+        Assert.Equal(2, body.GetProperty("servers").GetArrayLength());
+        Assert.Equal("Degraded", body.GetProperty("llm").GetProperty("status").GetString());
+        Assert.Equal("claude-code: 'claude' nicht gefunden (im Container).", body.GetProperty("llm").GetProperty("description").GetString());
     }
 
     [Fact]

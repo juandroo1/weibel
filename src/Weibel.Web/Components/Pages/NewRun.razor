@@ -1,4 +1,5 @@
 @page "/"
+@using Weibel.Core.Llm
 @using Weibel.Core.Mcp
 @using Weibel.Core.Requests
 @using Weibel.Web.Components.Forms
@@ -9,6 +10,7 @@
 @implements IDisposable
 @inject TimeProvider Clock
 @inject McpStatus Status
+@inject LlmStatus Model
 @inject RunCoordinator Coordinator
 @inject NavigationManager Navigation
 
@@ -67,7 +69,11 @@
 
         <div class="flex flex-wrap items-center gap-4">
             <button type="submit" disabled="@(CannotStart || starting)" aria-describedby="@StartBlockedId" class="rounded-md bg-accent-700 px-5 py-2.5 font-semibold text-white hover:bg-accent-800 disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
-            @if (StartConditions.NoServerIn(servers))
+            @if (model is { IsReady: false })
+            {
+                <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: <CodeText Text="@model.Message" /></p>
+            }
+            else if (StartConditions.NoServerIn(servers))
             {
                 <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
             }
@@ -84,12 +90,12 @@
             }
             else if (startError is not null)
             {
-                <p class="font-medium text-accent-800">@startError</p>
+                <p class="font-medium text-accent-800"><CodeText Text="@startError" /></p>
             }
         </div>
     </EditForm>
 
-    <StartConditions Servers="servers" />
+    <StartConditions Servers="servers" Model="model" />
 </div>
 
 <RecentRuns />
@@ -112,6 +118,7 @@
     private NewRunForm form = default!;
     private EditContext editContext = default!;
     private IReadOnlyList<McpCheckResult>? servers;
+    private LlmReadinessResult? model;
     private bool starting;
     private string? startError;
     private RunId? busyRun;
@@ -131,7 +138,7 @@
     /// <summary>A run that blocks a new start (AK-1.5): known from the coordinator or from a refused start.</summary>
     private RunId? Busy => Coordinator.ActiveRuns.Count >= Coordinator.MaxActiveRuns ? Coordinator.ActiveRuns[0] : busyRun;
 
-    private bool CannotStart => StartConditions.NoServerIn(servers) || Busy is not null;
+    private bool CannotStart => model is { IsReady: false } || StartConditions.NoServerIn(servers) || Busy is not null;
 
     private string? StartBlockedId => CannotStart ? "kein-lauf" : null;
 
@@ -152,12 +159,16 @@
             }
         }
 
-        // Only once the page is interactive: the prerendered page does not wait for the servers (up to 10 seconds).
+        // Only once the page is interactive: the prerendered page does not wait for the servers (up to 10 seconds)
+        // and the language model (up to 5 seconds, spec 003, AK-6.1). The model usually answers first.
         if (firstRender)
         {
             try
             {
-                servers = await Status.GetAsync(disposed.Token);
+                var serverCheck = Status.GetAsync(disposed.Token);
+                model = await Model.GetAsync(disposed.Token);
+                StateHasChanged();
+                servers = await serverCheck;
                 StateHasChanged();
             }
             catch (OperationCanceledException) when (disposed.IsCancellationRequested)
@@ -186,6 +197,9 @@
                 case StartOutcome.Busy:
                     busyRun = result.ActiveRun;
                     startError = result.ActiveRun is null ? "Es läuft schon die erlaubte Zahl von Läufen. Versuche es später noch einmal." : null;
+                    break;
+                case StartOutcome.NoModel:
+                    startError = result.Message;
                     break;
                 case StartOutcome.NoServer:
                     startError = $"{ServerOutage.NoBriefing} Starte mindestens einen der beiden Server und versuche es noch einmal.";

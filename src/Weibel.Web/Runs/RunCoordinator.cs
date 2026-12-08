@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
 using Weibel.Core.Telemetry;
+using Weibel.Web.Health;
 using Weibel.Web.Hosting;
 using Weibel.Workflow.Intake;
 using Weibel.Workflow.Runs;
@@ -21,6 +22,9 @@ public enum StartOutcome
 
     /// <summary>Neither MCP server could be connected (AK-8.3 of spec 001); no run was created.</summary>
     NoServer,
+
+    /// <summary>The language model is not ready (spec 003, AK-6.2); <see cref="StartResult.Message"/> says what to do. No run was created.</summary>
+    NoModel,
 }
 
 /// <summary>What <see cref="RunCoordinator.StartAsync"/> did.</summary>
@@ -29,7 +33,8 @@ public sealed record StartResult(
     RunId? RunId = null,
     IReadOnlyList<IntakeError>? Errors = null,
     RunId? ActiveRun = null,
-    IReadOnlyList<ServerOutage>? Outages = null);
+    IReadOnlyList<ServerOutage>? Outages = null,
+    string? Message = null);
 
 public enum DecideOutcome
 {
@@ -78,7 +83,7 @@ public sealed record RunView(
 /// <see cref="RunLauncher"/>, keeps their progress for the pages, limits how many work at once, cancels them on
 /// request and when the web UI shuts down. A run does not belong to a browser session (AK-2.3).
 /// </summary>
-public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings settings, TimeProvider clock, ILogger<RunCoordinator> logger)
+public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings settings, LlmStatus model, TimeProvider clock, ILogger<RunCoordinator> logger)
     : IHostedService, IDisposable
 {
     public const string StartSpan = "weibel.web.start";
@@ -163,6 +168,14 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
         if (!intake.IsValid)
         {
             return new StartResult(StartOutcome.Invalid, Errors: intake.FieldErrors);
+        }
+
+        // Second safeguard behind the form (spec 003, AK-6.2): a run without a ready model would only end with an error.
+        var readiness = await model.GetAsync(cancellationToken);
+        if (!readiness.IsReady)
+        {
+            LogNoModel(logger, readiness.Detail);
+            return new StartResult(StartOutcome.NoModel, Message: readiness.Message);
         }
 
         lock (gate)
@@ -556,6 +569,9 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Kein Lauf gestartet: kein MCP-Server erreichbar")]
     private static partial void LogNoServer(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Kein Lauf gestartet: Sprachmodell nicht bereit ({Detail})")]
+    private static partial void LogNoModel(ILogger logger, string detail);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Lauf {RunId}: unerwarteter Fehler ({Type})")]
     private static partial void LogUnexpected(ILogger logger, string runId, string type);

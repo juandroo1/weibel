@@ -26,12 +26,14 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 - Web-UI: Das Ergebnis wird wie der Status der MCP-Server 30 Sekunden zwischengespeichert und nach dem Interaktivwerden der Seite geladen. «Briefing erstellen» ist gesperrt, solange das Sprachmodell nicht bereit ist; der `RunCoordinator` prüft vor dem Start zusätzlich und lehnt ab (zweite Absicherung, Test).
 - `/health`: dritte Prüfung `llm`; nicht bereit ergibt `Degraded` (HTTP 200), wie bei einem MCP-Server (Entscheid aus Spec 002, Task 0.3).
 - Das CLI bleibt unverändert.
+- Umsetzung (Task 0.1): `LlmReadiness` in `Weibel.Core/Llm/LlmReadiness.cs` mit `LlmReadinessResult(IsReady, Message, Detail)`; `claude-code` startet `<WEIBEL_CLAUDE_EXECUTABLE> --version` über `IProcessRunner` mit derselben bereinigten Umgebung wie die echten Aufrufe, Zeitlimit 5 Sekunden. Texte für die Nutzerin: im Container «Im Container gibt es das Claude-Abo nicht. …» (AK-6.2), lokal «Die Claude-Code-CLI wurde nicht gefunden. Installiere sie und melde dich an, oder setze WEIBEL_CLAUDE_EXECUTABLE.», bei Exit-Code oder Zeitlimit «Die Claude-Code-CLI startet nicht …» bzw. «… antwortet nicht …». Der Container wird wie in `LoopbackGuard` an `DOTNET_RUNNING_IN_CONTAINER` erkannt. In der Web-UI hält `LlmStatus` das Ergebnis 30 Sekunden; das Formular lädt es nach dem Interaktivwerden zusammen mit den Servern, zeigt es unter «LLM» in «Vor dem Start» und sperrt «Lauf starten» mit der Meldung beim Knopf. `RunCoordinator.StartAsync` prüft nach dem Intake und vor der Reservation (`StartOutcome.NoModel` mit `Message`, kein Eintrag in `runs`). Befehle in Backticks erscheinen als Code (`CodeText`). `/health` hat die dritte Prüfung `llm`; das JSON behält `servers` (nur die MCP-Server) und hat zusätzlich `llm` mit `status` und `description` (technischer Text). Tests verwenden nie die echte CLI (`FakeModelReadiness`).
 
 ### Lokaler Start
 
 - `src/Weibel.Web/Properties/launchSettings.json` setzt für `dotnet run` den Datenordner auf `data/` im Hauptordner des Repos und `OTEL_EXPORTER_OTLP_ENDPOINT` auf `http://127.0.0.1:4317`.
 - Gesetzte Umgebungsvariablen haben Vorrang (AK-6.4). Ob `dotnet run` Werte aus `launchSettings.json` über gesetzte Variablen legt, wird im Task geprüft. Wenn ja, setzt stattdessen die Web-UI diese Standardwerte selbst, nur in der Umgebung `Development`.
 - `.gitignore`: zusätzlich `src/Weibel.Web/data/`, falls dort aus früheren Starts Daten liegen.
+- Umsetzung (Task 0.1): Geprüft: `dotnet run` legt Werte aus `launchSettings.json` über gesetzte Umgebungsvariablen. Darum setzt das Startprofil nur `WEIBEL_WEB_LOCAL_DEFAULTS=true`; `LocalDefaults` sucht von der Content Root aufwärts den Hauptordner (`Weibel.slnx`) und fügt `WEIBEL_DATA_DIR=<Hauptordner>/data` und `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317` als unterste Konfigurationsquelle ein. Gesetzte Variablen (auch leere) gewinnen. Ohne das Signal (Tests, Container, veröffentlichte Anwendung) ändert sich nichts.
 
 ## 3. Gestaltung
 
@@ -134,7 +136,7 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 
 ## 8. Docker, CI und Konfiguration
 
-- Docker: keine neuen Services. Im Container meldet die Web-UI mit `claude-code` das Sprachmodell als nicht bereit und sperrt den Start (gewolltes Verhalten, AK-6.2). Der Smoke-Test der CI erwartet für `/health` darum `Degraded` statt `Healthy`, oder er setzt für den Test das Backend `api` mit einem Platzhalter-Schlüssel (im Task entschieden, keine echten Schlüssel in der CI).
+- Docker: keine neuen Services. Im Container meldet die Web-UI mit `claude-code` das Sprachmodell als nicht bereit und sperrt den Start (gewolltes Verhalten, AK-6.2). Der Smoke-Test der CI erwartet für `/health` darum `Degraded`: beide Server `Healthy`, `llm` `Degraded` (Entscheid in Task 0.1; prüft genau den Fall des Containers, ohne Schlüssel in der CI).
 - `.env.example`: keine neuen Variablen geplant.
 - Schriftdateien werden mit dem Projekt veröffentlicht (`wwwroot`), auch im Image.
 
@@ -159,3 +161,6 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 | 2026-12-07 | Tailwind CSS v4 bleibt, keine Komponentenbibliothek | Entscheid Sandro aus Spec 002; eigene Razor-Komponenten genügen |
 | 2026-12-07 | Neue Begriffe nur in der Web-UI; CLI, Datenordner und Evals behalten ihre Begriffe | Kein Umbau ausserhalb der Oberfläche; Adressen und Dateien aus Spec 002 bleiben gültig |
 | 2026-12-07 | Startbereitschaft des Sprachmodells ohne Modellaufruf (`--version` bzw. Schlüssel gesetzt) | Keine Kosten bei jedem Seitenaufruf; deckt den häufigsten Fehler (Container ohne CLI) ab |
+| 2026-12-08 | Task 0.1: Standardwerte für `dotnet run` nicht in `launchSettings.json`, sondern über das Signal `WEIBEL_WEB_LOCAL_DEFAULTS` als unterste Konfigurationsquelle | Geprüft: `dotnet run` legt Werte aus `launchSettings.json` über gesetzte Variablen; AK-6.4 verlangt den Vorrang gesetzter Variablen |
+| 2026-12-08 | Task 0.1: CI-Smoke-Test erwartet `Degraded` (Server `Healthy`, `llm` `Degraded`) statt `api` mit Platzhalter-Schlüssel (Entscheid Sandro) | Prüft den gesperrten Start im Container; keine Schlüssel, auch keine Platzhalter, in der CI |
+| 2026-12-08 | Task 0.1: Anmeldung der CLI wird nicht geprüft, obwohl `claude auth status --json` sie ohne Modellaufruf meldet | So mit Sandro vereinbart; die Ausgabe enthält persönliche Angaben (E-Mail, Organisation) und dürfte nie angezeigt oder protokolliert werden. Bleibt offene Frage in spec.md |

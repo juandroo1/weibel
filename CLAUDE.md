@@ -71,7 +71,7 @@ dotnet test
 dotnet format --verify-no-changes
 dotnet run --project src/Weibel.Cli -- check
 dotnet run --project src/Weibel.Evals -- --suite smoke --mode recorded
-dotnet run --project src/Weibel.Web                      # Web-UI unter http://127.0.0.1:18080, mit dem Abo-Backend
+dotnet run --project src/Weibel.Web                      # Web-UI unter http://127.0.0.1:18080, mit dem Abo-Backend, Läufe in data/
 ```
 
 Der erste Build von `src/Weibel.Web` lädt die Standalone-CLI von Tailwind (Version und SHA-256 in `src/Weibel.Web/tailwind.json`) nach `.tools/tailwind/` und erzeugt daraus `wwwroot/css/app.css`. Beides ist nicht eingecheckt.
@@ -155,7 +155,7 @@ Bei jedem Pull Request (auch bei jedem weiteren Push in dessen Branch), bei jede
 
 1. Job `build-test`: `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
 2. Job `docker`: `docker compose --profile evals --profile web build` (alle Images).
-3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks: `/health` meldet `Healthy`, `/` und `blazor.web.js` laden. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
+3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks: `/health` meldet `Degraded` (beide Server `Healthy`, Sprachmodell nicht bereit, da das Image keine Claude-Code-CLI hat), `/` und `blazor.web.js` laden. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
 
 Workflow: `.github/workflows/ci.yml`. Pushes auf Branches ohne Pull Request lösen keinen Lauf aus (keine doppelten Läufe). Die CI braucht keine Secrets.
 

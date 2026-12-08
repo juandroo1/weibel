@@ -3,8 +3,10 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Weibel.Core.Llm;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
+using Weibel.Web.Health;
 using Weibel.Web.Hosting;
 using Weibel.Web.Runs;
 using Weibel.Workflow.Intake;
@@ -26,12 +28,15 @@ public sealed class RunCoordinatorTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static RunCoordinator Coordinator(RunFixture fixture, AgentBackends? backends = null, params (string Name, string? Value)[] variables)
+    internal static RunCoordinator Coordinator(RunFixture fixture, AgentBackends? backends = null, params (string Name, string? Value)[] variables) =>
+        Coordinator(fixture, FakeModelReadiness.Ready(), backends, variables);
+
+    internal static RunCoordinator Coordinator(RunFixture fixture, LlmReadiness model, AgentBackends? backends = null, params (string Name, string? Value)[] variables)
     {
         var clock = new FixedTimeProvider(RunFixture.Now);
         var launcher = new RunLauncher(fixture.Configuration(variables), clock, backends ?? RunFixture.Backends(), fixture.Http, RunSurface.Web);
         var settings = WebSettings.Load(TestConfiguration.From(fixture.Variables(variables)), inContainer: false);
-        return new RunCoordinator(launcher, settings, clock, NullLogger<RunCoordinator>.Instance);
+        return new RunCoordinator(launcher, settings, new LlmStatus(model, clock), clock, NullLogger<RunCoordinator>.Instance);
     }
 
     /// <summary>Backends whose author waits at the gate: the run stays active until the gate opens or it is cancelled.</summary>
@@ -124,6 +129,35 @@ public sealed class RunCoordinatorTests
         Assert.Equal(2, start.Outages!.Count);
         Assert.Empty(await fixture.Store.ListAsync(Token));
         Assert.Empty(coordinator.ActiveRuns);
+    }
+
+    [Fact]
+    public async Task Without_a_ready_model_no_run_is_created()
+    {
+        // Spec 003, AK-6.2: second safeguard behind the form.
+        await using var fixture = new RunFixture();
+        using var coordinator = Coordinator(fixture, FakeModelReadiness.MissingInContainer());
+
+        var start = await coordinator.StartAsync(Input, Token);
+
+        Assert.Equal(StartOutcome.NoModel, start.Outcome);
+        Assert.Equal(LlmReadiness.ContainerMessage, start.Message);
+        Assert.Null(start.RunId);
+        Assert.Empty(await fixture.Store.ListAsync(Token));
+        Assert.Empty(coordinator.ActiveRuns);
+    }
+
+    [Fact]
+    public async Task An_invalid_input_is_rejected_before_the_model_is_checked()
+    {
+        await using var fixture = new RunFixture();
+        var runner = FakeVersionRunner.Missing();
+        using var coordinator = Coordinator(fixture, new LlmReadiness(new(), inContainer: true, runner));
+
+        var start = await coordinator.StartAsync(Input with { From = "" }, Token);
+
+        Assert.Equal(StartOutcome.Invalid, start.Outcome);
+        Assert.Empty(runner.Calls);
     }
 
     [Fact]
