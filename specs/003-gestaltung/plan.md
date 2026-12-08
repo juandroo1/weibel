@@ -109,7 +109,7 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 | Seite | Was sich ändert |
 |---|---|
 | Kopf und Navigation | Wortmarke «Weibel» mit kurzer Unterzeile, Navigation «Neues Briefing», «Briefings» mit Zähler «wartet auf dich», einheitliche Breite, Fusszeile mit dem Hinweis «Nur öffentliche Daten» und einem Link auf das Repo |
-| `/` Neues Briefing | Gruppen «Wann», «Woher», «Worum es geht»; Startbereitschaft als kompakte Zeile oder Karte; «Technische Angaben» (Budget, Sprachmodell) eingeklappt; letzte Briefings als Liste in der neuen Gestaltung |
+| `/` Neues Briefing | Gruppen «Wann», «Woher», «Worum es geht»; ein Feld «Thema oder Geschäftsnummer» mit Anzeige, was erkannt wurde (AK-3.4); Startbereitschaft als kompakte Zeile oder Karte; «Technische Angaben» (Budget, Sprachmodell) eingeklappt; letzte Briefings als Liste in der neuen Gestaltung |
 | `/runs/{id}` in Arbeit | Kopf mit Thema, Termin, Status und Zeit; Ablauf mit verständlichen Schritten, Recherche und Anreise parallel; Hinweis zur Wartezeit; «Technische Angaben» mit Kosten, Modellaufrufen, Lauf-ID und Trace-Links; Meldungen in Alltagssprache |
 | `/runs/{id}` zur Freigabe | Satz «Bitte lies das Briefing und entscheide.» mit dem Prüfergebnis; Kommentar zur letzten Ablehnung; Briefing in der Lesesicht; Aktionsleiste |
 | `/runs/{id}` Ergebnis | Downloads als Hauptaktion, Briefing in der Lesesicht, Zusammenfassung; Kosten und Trace unter «Technische Angaben» |
@@ -121,6 +121,7 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 - Neu:
   - `LlmReadinessTests`: Datei fehlt, Zeitlimit, Exit-Code ungleich 0, Erfolg; `api` mit und ohne Schlüssel. Ausführbare Dateien für die Tests als kleine Skripte bzw. Pfad auf eine nicht vorhandene Datei, ohne die echte CLI.
   - Formular: Start gesperrt, Meldung, `RunCoordinator` lehnt ohne bereites Sprachmodell ab; `/health` mit drittem Eintrag.
+  - Gemeinsames Feld (AK-3.4): Thema, Geschäftsnummer (auch mit Leerzeichen), Grenzfälle `1234` und `24.12` mit Meldung, Anzeige des Erkannten, Meldungen des Intake beim Feld; die Erkennung verwendet dasselbe Format wie der Intake (ein Test vergleicht beide).
   - Sperrliste (Abschnitt 4).
   - Kontrast: ein Test, der die Farbpaare aus `@theme` gegen die Kontrastwerte aus `docs/gestaltung-003.md` rechnet; axe prüft zusätzlich im Browser.
 - `PersonaTests` (Playwright, axe, 1280 und 360 Pixel) laufen nach jedem Task der Phase 1 grün, mit den neuen Texten.
@@ -163,4 +164,5 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 | 2026-12-07 | Startbereitschaft des Sprachmodells ohne Modellaufruf (`--version` bzw. Schlüssel gesetzt) | Keine Kosten bei jedem Seitenaufruf; deckt den häufigsten Fehler (Container ohne CLI) ab |
 | 2026-12-08 | Task 0.1: Standardwerte für `dotnet run` nicht in `launchSettings.json`, sondern über das Signal `WEIBEL_WEB_LOCAL_DEFAULTS` als unterste Konfigurationsquelle | Geprüft: `dotnet run` legt Werte aus `launchSettings.json` über gesetzte Variablen; AK-6.4 verlangt den Vorrang gesetzter Variablen |
 | 2026-12-08 | Task 0.1: CI-Smoke-Test erwartet `Degraded` (Server `Healthy`, `llm` `Degraded`) statt `api` mit Platzhalter-Schlüssel (Entscheid Sandro) | Prüft den gesperrten Start im Container; keine Schlüssel, auch keine Platzhalter, in der CI |
+| 2026-12-08 | Ein Feld «Thema oder Geschäftsnummer» mit automatischer Erkennung statt zwei Feldern (AK-3.4, Entscheid Sandro) | Usability: Man muss vorher nicht wissen, was man hat; die Regel «Geschäftsnummer hat Vorrang» fällt weg. Eingaben, die wie eine Nummer aussehen, aber das Format verfehlen, ergeben eine Meldung statt stillschweigend ein Thema. Nur das Formular ändert sich |
 | 2026-12-08 | Task 0.1: Anmeldung der CLI wird nicht geprüft, obwohl `claude auth status --json` sie ohne Modellaufruf meldet | So mit Sandro vereinbart; die Ausgabe enthält persönliche Angaben (E-Mail, Organisation) und dürfte nie angezeigt oder protokolliert werden. Bleibt offene Frage in spec.md |
