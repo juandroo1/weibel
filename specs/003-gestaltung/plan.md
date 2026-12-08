@@ -39,7 +39,7 @@ Die Architektur aus Spec 002 bleibt unverändert: `RunCoordinator`, `RunLauncher
 
 ### Entwürfe (Task 0.2)
 
-- Statische HTML-Seiten in `docs/design/003/`, erzeugt mit derselben Tailwind-CLI (Version aus `tailwind.json`) aus einer eigenen Eingabedatei. Inhalt aus einem echten Lauf (Briefing «Ausbau Bahninfrastruktur» aus `docs/beispiel-briefing.md`).
+- Statische HTML-Seiten in `docs/design/003/`, erzeugt mit derselben Tailwind-CLI (Version aus `tailwind.json`) aus einer eigenen Eingabedatei. Inhalt aus einem echten Lauf (Briefing «Armeebotschaft 2026» aus `docs/beispiel-briefing.md`).
 - Pro Richtung drei Seiten («Neues Briefing», Briefing zur Freigabe mit einem offenen Mangel, Übersicht), dazu Bildschirmfotos auf 1280 und 360 Pixeln (`docs/design/003/<richtung>-<seite>-<breite>.png`).
 - Die Entwürfe zeigen bereits die neuen Begriffe (Abschnitt 4) und die Startbereitschaft (Abschnitt 2).
 - Zwei Richtungen als Ausgangspunkt, im Task ausgearbeitet:
