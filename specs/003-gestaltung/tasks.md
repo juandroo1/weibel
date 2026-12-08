@@ -10,7 +10,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 1 – Seiten
 
-- [ ] 1.1 «Neues Briefing»: Gruppen, ein Feld «Thema oder Geschäftsnummer» mit Erkennung, Startbereitschaft kompakt, «Technische Angaben», letzte Briefings, neue Begriffe (AK-3.1 bis AK-3.4, AK-5.1)
+- [x] 1.1 «Neues Briefing»: Gruppen, ein Feld «Thema oder Geschäftsnummer» mit Erkennung, Startbereitschaft kompakt, «Technische Angaben», letzte Briefings, neue Begriffe (AK-3.1 bis AK-3.4, AK-5.1)
 - [ ] 1.2 Briefing in Arbeit: Ablauf mit verständlichen Schritten, «Technische Angaben», Meldungen bei Fehler, Abbruch und Budget in Alltagssprache (AK-4.1, AK-4.2, AK-5.2)
 - [ ] 1.3 Freigabe und Ergebnis: Lesesicht des Briefings mit aufklappbaren Abschnitten, Hinweis mit Prüfergebnis, Entscheidungsspalte bzw. Aktionsleiste, Downloads als Hauptaktion (AK-2.4, AK-2.5, AK-4.3, AK-4.4)
 - [ ] 1.4 Übersicht «Briefings»: Liste, Filter, Hervorhebung, Zähler in der Navigation, leere Zustände (AK-2.2, AK-5.1)

@@ -58,16 +58,12 @@ public sealed class IntakeValidator : ComponentBase, IDisposable
         var form = (NewRunForm)context.Model;
         messages!.Clear();
 
-        var (input, bufferError) = form.ToInput();
-        List<IntakeError> errors = [];
-        if (input is null)
-        {
-            errors.Add(new IntakeError(IntakeField.Buffer, bufferError!));
-        }
-        else
-        {
-            errors.AddRange(new Intake(Clock, Settings.Weibel.Workflow).Validate(input).FieldErrors);
-        }
+        // The errors of the form come first; the intake then sees those fields empty and would only repeat them.
+        var (input, formErrors) = form.ToInput();
+        var withFormError = formErrors.Select(error => NewRunForm.PropertyOf(error.Field)).ToHashSet(StringComparer.Ordinal);
+        List<IntakeError> errors = [.. formErrors];
+        errors.AddRange(new Intake(Clock, Settings.Weibel.Workflow).Validate(input).FieldErrors
+            .Where(error => !withFormError.Contains(NewRunForm.PropertyOf(error.Field))));
 
         foreach (var error in errors)
         {

@@ -213,7 +213,7 @@ else
 
     private bool IsWorking => view?.IsActive == true || RunningElsewhere;
 
-    private string StatusText => interrupted ? "unterbrochen" : RunStatusText.German(Status);
+    private string StatusText => interrupted ? WebStatusText.Interrupted : WebStatusText.Of(Status);
 
     private string EndTitle => Status switch
     {

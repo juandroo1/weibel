@@ -16,100 +16,121 @@
 
 <PageTitle>Neues Briefing – Weibel</PageTitle>
 
-<h1 class="text-2xl font-semibold">Neues Briefing</h1>
-<p class="mt-3 max-w-prose">Weibel bereitet einen Termin im Bundeshaus vor: ein Briefing mit Quellenangaben und einen Anreiseplan. Nichts wird ausgegeben, bevor du freigegeben hast.</p>
+<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Neues Briefing</h1>
+<p class="mt-2 max-w-prose text-muted">Ein Briefing mit Quellen und ein Anreiseplan für deinen Termin im Bundeshaus. Nichts wird ausgegeben, bevor du es freigegeben hast.</p>
 
-<div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-    <EditForm EditContext="editContext" OnValidSubmit="Submitted" OnInvalidSubmit="Rejected" class="space-y-5" aria-label="Angaben zum Termin" novalidate>
+@* Two columns from 1024 pixels: the form on the left, readiness and technical details on the right; on phones the
+   readiness comes first, the technical details last (design B, spec 003). *@
+<div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+    <StartConditions Servers="servers" Model="model" Class="lg:col-start-2 lg:row-start-1" />
+
+    <EditForm EditContext="editContext" OnValidSubmit="Submitted" OnInvalidSubmit="Rejected" class="karte space-y-7 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Angaben zum Termin" novalidate>
         <IntakeValidator />
 
-        <div class="grid gap-5 sm:grid-cols-2">
-            <Field Id="datum" For="@nameof(NewRunForm.Date)" Label="Datum" Context="describedBy">
-                <InputText @ref="dateInput" id="datum" type="date" @bind-Value="form.Date" aria-describedby="@describedBy" required class="@InputClass" />
-            </Field>
-            <Field Id="uhrzeit" For="@nameof(NewRunForm.Time)" Label="Uhrzeit" Hint="Uhrzeit in der Schweiz (Europe/Zurich)" Context="describedBy">
-                <InputText @ref="timeInput" id="uhrzeit" type="time" step="60" @bind-Value="form.Time" aria-describedby="@describedBy" required class="@InputClass" />
-            </Field>
-        </div>
-
-        <Field Id="startort" For="@nameof(NewRunForm.From)" Label="Startort" Hint="Ort oder Haltestelle, z. B. Muri bei Bern" Context="describedBy">
-            <InputText @ref="fromInput" id="startort" @bind-Value="form.From" aria-describedby="@describedBy" required autocomplete="off" class="@InputClass" />
-        </Field>
-
-        <fieldset class="space-y-3">
-            <legend class="font-medium">Thema oder Geschäftsnummer</legend>
-            <p id="thema-hinweis" class="text-sm text-slate-600">Eines von beiden; die Geschäftsnummer hat Vorrang.</p>
-            <div class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Field Id="thema" For="@nameof(NewRunForm.Topic)" Label="Thema" SharedHintId="thema-hinweis" Context="describedBy">
-                    <InputText @ref="topicInput" id="thema" @bind-Value="form.Topic" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
+        <fieldset>
+            <legend class="karte-titel float-left flex w-full items-center gap-2.5"><span aria-hidden="true" class="@StepNumber">1</span>Wann</legend>
+            <div class="clear-left grid gap-4 pt-4 sm:grid-cols-2">
+                <Field Id="datum" For="@nameof(NewRunForm.Date)" Label="Datum" Context="describedBy">
+                    <InputText @ref="dateInput" id="datum" type="date" @bind-Value="form.Date" aria-describedby="@describedBy" required class="feld" />
                 </Field>
-                <Field Id="geschaeft" For="@nameof(NewRunForm.BusinessNumber)" Label="Geschäftsnummer" Hint="z. B. 24.012" SharedHintId="thema-hinweis" Context="describedBy">
-                    <InputText @ref="businessInput" id="geschaeft" @bind-Value="form.BusinessNumber" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
+                <Field Id="uhrzeit" For="@nameof(NewRunForm.Time)" Label="Uhrzeit" Hint="Schweizer Zeit" Context="describedBy">
+                    <InputText @ref="timeInput" id="uhrzeit" type="time" step="60" @bind-Value="form.Time" aria-describedby="@describedBy" required class="feld" />
                 </Field>
             </div>
         </fieldset>
 
-        <details open="@optionsOpen" class="rounded-lg border border-slate-300 p-4">
-            <summary class="cursor-pointer font-medium">Weitere Angaben: Zielhaltestelle, Sprache, Puffer</summary>
-            <div class="mt-4 grid gap-5 sm:grid-cols-3">
-                <Field Id="ziel" For="@nameof(NewRunForm.To)" Label="Zielhaltestelle" Hint="Standard: Bern" Context="describedBy">
-                    <InputText @ref="toInput" id="ziel" @bind-Value="form.To" aria-describedby="@describedBy" autocomplete="off" class="@InputClass" />
-                </Field>
-                <Field Id="sprache" For="@nameof(NewRunForm.Language)" Label="Sprache des Briefings" Context="describedBy">
-                    <InputSelect @ref="languageInput" id="sprache" @bind-Value="form.Language" aria-describedby="@describedBy" class="@InputClass">
-                        <option value="de">Deutsch</option>
-                        <option value="fr">Französisch</option>
-                    </InputSelect>
-                </Field>
-                <Field Id="puffer" For="@nameof(NewRunForm.Buffer)" Label="Puffer in Minuten" Hint="@BufferHint" Context="describedBy">
-                    <InputText @ref="bufferInput" id="puffer" type="number" min="0" max="@BriefingRequest.MaxBufferMinutes" step="1" inputmode="numeric" @bind-Value="form.Buffer" aria-describedby="@describedBy" class="@InputClass" />
-                </Field>
-            </div>
-        </details>
+        <fieldset class="border-t border-line pt-6">
+            <legend class="karte-titel float-left flex w-full items-center gap-2.5"><span aria-hidden="true" class="@StepNumber">2</span>Woher</legend>
+            <Field Id="startort" For="@nameof(NewRunForm.From)" Label="Startort" Hint="Ort oder Haltestelle, z. B. Muri bei Bern" Class="clear-left pt-4" Context="describedBy">
+                <InputText @ref="fromInput" id="startort" @bind-Value="form.From" aria-describedby="@describedBy" required autocomplete="off" class="feld" />
+            </Field>
+        </fieldset>
 
-        <div class="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled="@(CannotStart || starting)" aria-describedby="@StartBlockedId" class="rounded-md bg-accent px-5 py-2.5 font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
-            @if (model is { IsReady: false })
+        <fieldset class="border-t border-line pt-6">
+            <legend class="karte-titel float-left flex w-full items-center gap-2.5"><span aria-hidden="true" class="@StepNumber">3</span>Worum es geht</legend>
+            <Field Id="thema" For="@nameof(NewRunForm.Subject)" Label="Thema oder Geschäftsnummer" Hint="z. B. Ausbau Bahninfrastruktur oder 24.012" SharedHintId="thema-erkannt" Class="clear-left pt-4" Context="describedBy">
+                <div class="relative">
+                    <InputText @ref="subjectInput" id="thema" @bind-Value="form.Subject" @oninput="SubjectTyped" aria-describedby="@describedBy" autocomplete="off" class="@SubjectClass" />
+                    @if (RecognisedBadge is { } badge)
+                    {
+                        <span aria-hidden="true" class="abzeichen mt-2 bg-accent-soft text-accent-strong sm:absolute sm:right-2.5 sm:top-1/2 sm:mt-0 sm:-translate-y-1/2" data-testid="erkannt">@badge</span>
+                    }
+                </div>
+                <span id="thema-erkannt" class="sr-only" aria-live="polite">@Recognised</span>
+            </Field>
+
+            <details id="weitere-angaben" open="@optionsOpen" class="mt-5 rounded-lg bg-canvas px-4 py-3">
+                <summary class="cursor-pointer font-semibold">Weitere Angaben: Zielhaltestelle, Sprache, Puffer</summary>
+                <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                    <Field Id="ziel" For="@nameof(NewRunForm.To)" Label="Zielhaltestelle" Hint="Standard: Bern" Context="describedBy">
+                        <InputText @ref="toInput" id="ziel" @bind-Value="form.To" aria-describedby="@describedBy" autocomplete="off" class="feld" />
+                    </Field>
+                    <Field Id="sprache" For="@nameof(NewRunForm.Language)" Label="Sprache des Briefings" Context="describedBy">
+                        <InputSelect @ref="languageInput" id="sprache" @bind-Value="form.Language" aria-describedby="@describedBy" class="feld">
+                            <option value="de">Deutsch</option>
+                            <option value="fr">Französisch</option>
+                        </InputSelect>
+                    </Field>
+                    <Field Id="puffer" For="@nameof(NewRunForm.Buffer)" Label="Puffer in Minuten" Hint="@BufferHint" Context="describedBy">
+                        <InputText @ref="bufferInput" id="puffer" type="number" min="0" max="@BriefingRequest.MaxBufferMinutes" step="1" inputmode="numeric" @bind-Value="form.Buffer" aria-describedby="@describedBy" class="feld" />
+                    </Field>
+                </div>
+            </details>
+        </fieldset>
+
+        <div class="border-t border-line pt-6">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Button Variant="ButtonVariant.Primary" Type="submit" Disabled="@(CannotStart || starting)" Class="w-full sm:w-auto" aria-describedby="@StartBlockedId">Briefing erstellen</Button>
+                <p class="text-sm text-muted">Dauert meist wenige Minuten. Du kannst die Seite schliessen.</p>
+            </div>
+
+            @if (model is { IsReady: false } notReady)
             {
-                <p id="kein-lauf" class="font-medium text-accent-strong">Kein Lauf möglich: <CodeText Text="@model.Message" /></p>
+                <Notice Kind="NoticeKind.Error" Title="Gerade kann kein Briefing entstehen." id="kein-start" Class="mt-4">
+                    <p>@StartReadiness.ModelHint(notReady)</p>
+                </Notice>
             }
-            else if (StartConditions.NoServerIn(servers))
+            else if (StartReadiness.NoServerIn(servers))
             {
-                <p id="kein-lauf" class="font-medium text-accent-strong">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
+                <Notice Kind="NoticeKind.Error" Title="Gerade kann kein Briefing entstehen." id="kein-start" Class="mt-4">
+                    <p>@StartReadiness.NoServer</p>
+                </Notice>
             }
             else if (Busy is { } active)
             {
-                <p id="kein-lauf" class="font-medium text-accent-strong">Es läuft schon ein Lauf: <a href="@($"runs/{active}")" class="underline">Lauf @active</a>. Ein neuer Lauf ist möglich, sobald er wartet oder fertig ist.</p>
+                <Notice Kind="NoticeKind.Info" Title="Es wird schon ein Briefing erstellt." id="kein-start" Class="mt-4">
+                    <p>Ein neues ist möglich, sobald es auf dich wartet oder fertig ist. <a href="@($"runs/{active}")" class="font-semibold text-accent underline">Zum Briefing in Arbeit</a></p>
+                </Notice>
             }
-        </div>
 
-        <div role="status" aria-live="polite">
-            @if (starting)
-            {
-                <p>Verbinde mit Parlament-RAG und Perron …</p>
-            }
-            else if (startError is not null)
-            {
-                <p class="font-medium text-accent-strong"><CodeText Text="@startError" /></p>
-            }
+            <div role="status" aria-live="polite" class="mt-3">
+                @if (starting)
+                {
+                    <p>Briefing wird vorbereitet …</p>
+                }
+                else if (startError is not null)
+                {
+                    <p class="font-semibold text-error" data-testid="startfehler">@startError</p>
+                }
+            </div>
         </div>
     </EditForm>
 
-    <StartConditions Servers="servers" Model="model" />
+    <StartTechnicalDetails Servers="servers" Model="model" Class="lg:col-start-2 lg:row-start-2" />
 </div>
 
 <RecentRuns />
 
 @code {
-    private const string InputClass = "mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 aria-[invalid=true]:border-accent aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-accent";
+    private const string StepNumber = "grid size-6 place-items-center rounded-full bg-accent text-[13px] font-bold text-white";
 
     private static readonly string BufferHint = $"Zwischen Ankunft und Termin, 0 bis {BriefingRequest.MaxBufferMinutes}; Standard {BriefingRequest.DefaultBufferMinutes}";
 
     /// <summary>The fields in the order of the page, for the focus after an invalid submit.</summary>
     private static readonly string[] FieldOrder =
     [
-        nameof(NewRunForm.Date), nameof(NewRunForm.Time), nameof(NewRunForm.From), nameof(NewRunForm.Topic),
-        nameof(NewRunForm.BusinessNumber), nameof(NewRunForm.To), nameof(NewRunForm.Language), nameof(NewRunForm.Buffer),
+        nameof(NewRunForm.Date), nameof(NewRunForm.Time), nameof(NewRunForm.From), nameof(NewRunForm.Subject),
+        nameof(NewRunForm.To), nameof(NewRunForm.Language), nameof(NewRunForm.Buffer),
     ];
 
     private static readonly string[] OptionalFields = [nameof(NewRunForm.To), nameof(NewRunForm.Language), nameof(NewRunForm.Buffer)];
@@ -125,7 +146,10 @@
     private bool optionsOpen;
     private string? focusPending;
 
-    private InputText? dateInput, timeInput, fromInput, topicInput, businessInput, toInput, bufferInput;
+    /// <summary>The field while it is typed (oninput); the form gets it on change, as the other fields.</summary>
+    private string? subjectTyped;
+
+    private InputText? dateInput, timeInput, fromInput, subjectInput, toInput, bufferInput;
     private InputSelect<string>? languageInput;
 
     protected override void OnInitialized()
@@ -138,9 +162,37 @@
     /// <summary>A run that blocks a new start (AK-1.5): known from the coordinator or from a refused start.</summary>
     private RunId? Busy => Coordinator.ActiveRuns.Count >= Coordinator.MaxActiveRuns ? Coordinator.ActiveRuns[0] : busyRun;
 
-    private bool CannotStart => model is { IsReady: false } || StartConditions.NoServerIn(servers) || Busy is not null;
+    private bool CannotStart => model is { IsReady: false } || StartReadiness.NoServerIn(servers) || Busy is not null;
 
-    private string? StartBlockedId => CannotStart ? "kein-lauf" : null;
+    private string? StartBlockedId => CannotStart ? "kein-start" : null;
+
+    private (SubjectKind Kind, string? Value) Detected => NewRunForm.Detect(subjectTyped ?? form.Subject);
+
+    /// <summary>What the field recognised, for screen readers (AK-3.4).</summary>
+    private string? Recognised => Detected switch
+    {
+        (SubjectKind.BusinessNumber, var number) => $"Erkannt: Geschäftsnummer {number}",
+        (SubjectKind.Topic, _) => "Erkannt: Thema",
+        _ => null,
+    };
+
+    /// <summary>The same as a badge in the field (design B).</summary>
+    private string? RecognisedBadge => Detected.Kind switch
+    {
+        SubjectKind.BusinessNumber => "Geschäftsnummer erkannt",
+        SubjectKind.Topic => "Thema erkannt",
+        _ => null,
+    };
+
+    /// <summary>Room for the badge in the field from 640 pixels; on phones the badge is under the field.</summary>
+    private string SubjectClass => Detected.Kind switch
+    {
+        SubjectKind.BusinessNumber => "feld sm:pr-52",
+        SubjectKind.Topic => "feld sm:pr-36",
+        _ => "feld",
+    };
+
+    private void SubjectTyped(ChangeEventArgs args) => subjectTyped = args.Value as string;
 
     private void ActiveRunsChanged()
     {
@@ -179,7 +231,8 @@
 
     private async Task Submitted()
     {
-        if (form.ToInput().Input is not { } input || starting)
+        var (input, formErrors) = form.ToInput();
+        if (formErrors.Count > 0 || starting)
         {
             return;
         }
@@ -196,13 +249,13 @@
                     break;
                 case StartOutcome.Busy:
                     busyRun = result.ActiveRun;
-                    startError = result.ActiveRun is null ? "Es läuft schon die erlaubte Zahl von Läufen. Versuche es später noch einmal." : null;
+                    startError = result.ActiveRun is null ? "Es werden schon so viele Briefings erstellt wie erlaubt. Versuche es später noch einmal." : null;
                     break;
                 case StartOutcome.NoModel:
-                    startError = result.Message;
+                    startError = StartReadiness.ModelNotReady;
                     break;
                 case StartOutcome.NoServer:
-                    startError = $"{ServerOutage.NoBriefing} Starte mindestens einen der beiden Server und versuche es noch einmal.";
+                    startError = StartReadiness.NoServer;
                     break;
                 default:
                     // The intake of the form and of the coordinator are the same; differences only by the clock.
@@ -234,8 +287,7 @@
         nameof(NewRunForm.Date) => dateInput?.Element,
         nameof(NewRunForm.Time) => timeInput?.Element,
         nameof(NewRunForm.From) => fromInput?.Element,
-        nameof(NewRunForm.Topic) => topicInput?.Element,
-        nameof(NewRunForm.BusinessNumber) => businessInput?.Element,
+        nameof(NewRunForm.Subject) => subjectInput?.Element,
         nameof(NewRunForm.To) => toInput?.Element,
         nameof(NewRunForm.Language) => languageInput?.Element,
         nameof(NewRunForm.Buffer) => bufferInput?.Element,

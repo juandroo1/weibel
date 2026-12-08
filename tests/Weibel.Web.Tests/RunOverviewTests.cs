@@ -65,7 +65,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var items = await overview.ListAsync(Token);
 
         Assert.Equal([waiting.Value, failed.Value, old.Value], items.Select(item => item.Record.RunId));
-        Assert.Equal(["wartet auf Freigabe", "Fehler", "freigegeben"], items.Select(item => item.StatusText));
+        Assert.Equal(["wartet auf dich", "Fehler", "freigegeben"], items.Select(item => item.StatusText));
         Assert.Equal([true, false, false], items.Select(item => item.Waiting));
         Assert.Equal("0.42 USD (geschätzt)", items[0].CostText);
     }
@@ -93,7 +93,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var item = (await overview.LoadAsync(runId, Token))!;
 
         Assert.False(item.Interrupted);
-        Assert.Equal("läuft", item.StatusText);
+        Assert.Equal("in Arbeit", item.StatusText);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("wartet", new[] { "wartet auf Freigabe" })]
+    [InlineData("wartet", new[] { "wartet auf dich" })]
     [InlineData("abgebrochen", new[] { "abgebrochen (Budget)", "abgebrochen" })]
     [InlineData("unterbrochen", new[] { "unterbrochen" })]
     [InlineData("laeuft", new string[0])]
