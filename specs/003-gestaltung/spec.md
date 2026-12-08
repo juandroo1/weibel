@@ -100,5 +100,5 @@ Als Nutzerin will ich keinen Lauf starten können, der aus bekannten Gründen si
 
 - Dunkelmodus nach Systemeinstellung?
 - Eigenes Logo oder Wortmarke für Weibel?
-- Prüfung der Anmeldung der Claude-Code-CLI (nicht nur, ob sie startet), sofern die CLI dafür einen Befehl ohne Modellaufruf anbietet.
+- Prüfung der Anmeldung der Claude-Code-CLI (nicht nur, ob sie startet): `claude auth status --json` meldet sie ohne Modellaufruf (Feld `loggedIn`, geprüft mit Version 2.1.339 in Task 0.1). Die Ausgabe enthält persönliche Angaben; nur `loggedIn` dürfte gelesen werden.
 - Alle offenen Fragen aus Spec 002 bleiben offen, ausser «Sprache der Oberfläche» (US-5) und «Usability-Test mit einer Person ohne Projektkenntnis» (Task 2.2).
