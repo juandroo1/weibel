@@ -128,6 +128,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
     [InlineData("abgebrochen", new[] { "abgebrochen (Budget)", "abgebrochen" })]
     [InlineData("unterbrochen", new[] { "unterbrochen" })]
     [InlineData("laeuft", new string[0])]
+    [InlineData("nicht-abgeschlossen", new[] { "abgebrochen (Budget)", "abgebrochen", "unterbrochen" })]
     public async Task A_filter_selects_by_status(string slug, string[] expected)
     {
         await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval, minutesAgo: 1);

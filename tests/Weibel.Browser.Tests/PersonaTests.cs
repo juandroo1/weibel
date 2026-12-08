@@ -184,15 +184,16 @@ public sealed partial class PersonaTests
 
             Assert.Equal(runUrl, page.Url);
 
-            // 6. Briefings: the run is there; the filter works and is kept in the address.
+            // 6. Briefings: the briefing is there; the filter works and is kept in the address.
             await Press(page.GetByRole(AriaRole.Navigation, new() { Name = "Hauptnavigation" }).GetByRole(AriaRole.Link, new() { Name = "Briefings" }));
             await Expect(page).ToHaveURLAsync(new Regex("/runs$"));
             await Expect(page.Locator("[data-run]:visible")).ToHaveCountAsync(1);
             await Expect(page.Locator("[data-run]:visible [data-testid=status]")).ToHaveTextAsync("freigegeben");
             await PageChecks.CheckAsync(page, $"Briefings, {screen}");
-            await page.Locator("#filter").SelectOptionAsync("wartet");
+            await Press(page.GetByRole(AriaRole.Navigation, new() { Name = "Filter" }).GetByRole(AriaRole.Link, new() { Name = "Wartet auf dich · 0" }));
             await Expect(page).ToHaveURLAsync(new Regex("status=wartet$"));
-            await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Läufe mit Status «wartet auf dich».");
+            await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Briefings mit Status «wartet auf dich».");
+            await Expect(page.Locator("[data-testid=filter] a[aria-current=page]")).ToHaveTextAsync("Wartet auf dich · 0");
             await PageChecks.CheckAsync(page, $"Briefings, leerer Filter, {screen}");
             if (keyboard)
             {
@@ -224,7 +225,7 @@ public sealed partial class PersonaTests
 
         await page.GotoAsync("runs");
 
-        await Expect(page.Locator("h1 + p")).ToHaveTextAsync("Noch keine Läufe. Starte den ersten Lauf.");
+        await Expect(page.GetByTestId("keine")).ToContainTextAsync("Noch keine Briefings.");
         await PageChecks.CheckAsync(page, "Briefings ohne Einträge");
     }
 

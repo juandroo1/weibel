@@ -18,32 +18,48 @@ public sealed record RunListItem(RunRecord Record, bool Interrupted)
 
     public string CostText => FormatCost(Record.Usage.CostUsd, Record.Usage.CostEstimated);
 
-    public string OriginText => Origin(Record.Origin);
+    /// <summary>
+    /// Why a briefing ended without a result, in the words of its page (spec 003, AK-5.2); null for the others.
+    /// </summary>
+    public string? Note => Interrupted ? RunPageText.InterruptedTitle : Record.Status switch
+    {
+        RunStatus.Rejected => RunPageText.RejectedTitle(Record.Rejections),
+        RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled => RunPageText.EndTitle(Record.Status, Record.Message),
+        _ => null,
+    };
 
     public static string FormatCost(decimal costUsd, bool estimated) =>
         costUsd.ToString("0.00", CultureInfo.InvariantCulture) + " USD" + (estimated ? " (geschätzt)" : "");
 
-    public static string Origin(RunSurface surface) => surface switch
+    /// <summary>«heute 10:15», «gestern 21:02», otherwise date and time; in Swiss time.</summary>
+    public static string When(DateTimeOffset value, TimeProvider clock)
     {
-        RunSurface.Web => "Browser",
-        RunSurface.Eval => "Eval-Runner",
-        _ => "CLI",
-    };
+        var day = DateOnly.FromDateTime(SwissTime.ToSwiss(value).DateTime);
+        var today = DateOnly.FromDateTime(SwissTime.Now(clock).DateTime);
+        var time = SwissTime.ToSwiss(value).ToString("HH:mm", CultureInfo.InvariantCulture);
+        return day == today ? $"heute {time}" : day == today.AddDays(-1) ? $"gestern {time}" : SwissTime.Format(value);
+    }
 }
 
 /// <summary>A filter of the list by status (AK-4.1); <see cref="Slug"/> is its value in the address (<c>/runs?status=…</c>).</summary>
-public sealed record RunFilter(string Slug, string Label, Func<RunListItem, bool> Matches)
+/// <param name="Shown">One of the filters the page offers (spec 003, design B); the others still work in the address,
+/// so links from spec 002 stay valid.</param>
+public sealed record RunFilter(string Slug, string Label, Func<RunListItem, bool> Matches, bool Shown = false)
 {
     public static IReadOnlyList<RunFilter> All { get; } =
     [
-        new("laeuft", "in Arbeit", item => item.Record.Status == RunStatus.Running && !item.Interrupted),
-        new("wartet", "wartet auf dich", item => item.Waiting),
-        new("freigegeben", "freigegeben", item => item.Record.Status == RunStatus.Approved),
+        new("wartet", "wartet auf dich", item => item.Waiting, Shown: true),
+        new("laeuft", "in Arbeit", item => item.Record.Status == RunStatus.Running && !item.Interrupted, Shown: true),
+        new("freigegeben", "freigegeben", item => item.Record.Status == RunStatus.Approved, Shown: true),
+        new("nicht-abgeschlossen", "nicht abgeschlossen", item => item.Interrupted || item.Record.Status is RunStatus.Rejected or RunStatus.Cancelled or RunStatus.BudgetExceeded or RunStatus.Failed, Shown: true),
         new("abgelehnt", "abgelehnt", item => item.Record.Status == RunStatus.Rejected),
         new("abgebrochen", "abgebrochen", item => item.Record.Status is RunStatus.Cancelled or RunStatus.BudgetExceeded),
         new("fehler", "Fehler", item => item.Record.Status == RunStatus.Failed),
         new("unterbrochen", "unterbrochen", item => item.Interrupted),
     ];
+
+    /// <summary>The label at the start of a sentence, as on the filter of the page.</summary>
+    public string Title => char.ToUpperInvariant(Label[0]) + Label[1..];
 
     /// <summary>The filter for a value of the address; null (all runs) for none or an unknown one.</summary>
     public static RunFilter? Find(string? slug) => All.FirstOrDefault(filter => filter.Slug == slug);

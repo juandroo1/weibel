@@ -87,8 +87,8 @@ public partial class WebHostTests
 
         var html = await web.CreateClient().GetStringAsync("/runs", Token);
 
-        Assert.Contains("Noch keine Läufe.", html, StringComparison.Ordinal);
-        Assert.Contains("Starte den ersten Lauf.", html, StringComparison.Ordinal);
+        Assert.Contains("Noch keine Briefings.", html, StringComparison.Ordinal);
+        Assert.Contains("Erstelle dein erstes Briefing", html, StringComparison.Ordinal);
         Assert.Matches("<a href=\"runs\"[^>]*aria-current=\"page\"", html);
     }
 
@@ -182,7 +182,7 @@ public partial class WebHostTests
         Assert.StartsWith("css/app.", href, StringComparison.Ordinal);
         // .bg-mark and .bg-warn-soft come also from the briefing renderer (Briefing/), .prose from the typography plugin;
         // .knopf-haupt and .karte from @layer components, the colours from @theme (design foundation of spec 003).
-        foreach (var name in (string[])[".bg-accent-soft", ".text-accent-strong", ".bg-warn-soft", ".knopf-haupt", ".knopf-gefahr", ".karte", ".abzeichen", ".sr-only", ".max-w-6xl", ".prose", ".bg-mark", ".text-ink", ".bg-ok-soft", ".lg\\:sticky", ".group-open\\:rotate-180", ".wrap-break-word", ".border-l-sky-800"])
+        foreach (var name in (string[])[".bg-accent-soft", ".text-accent-strong", ".bg-warn-soft", ".knopf-haupt", ".knopf-gefahr", ".karte", ".abzeichen", ".sr-only", ".max-w-6xl", ".prose", ".bg-mark", ".text-ink", ".bg-ok-soft", ".lg\\:sticky", ".group-open\\:rotate-180", ".wrap-break-word", ".border-l-warn", ".lg\\:block"])
         {
             Assert.Contains(name, css, StringComparison.Ordinal);
         }
