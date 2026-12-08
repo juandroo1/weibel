@@ -100,7 +100,8 @@ jobs:
           -e PERRON_MCP_URL=http://mock-perron:8080/mcp
           weibel check --no-model
 
-      # Web UI against the mocks: healthy only if both answer with their tools; the page and Blazor's script load.
+      # Web UI against the mocks: both servers answer with their tools; the page and Blazor's script load. The image
+      # has no Claude Code CLI, so the language model is not ready and /health is Degraded (spec 003, AK-6.2, AK-6.3).
       - name: Start web UI against the mocks
         env:
           PARLAMENT_MCP_URL: http://mock-parlament:8080/mcp
@@ -110,7 +111,7 @@ jobs:
       - name: Web UI smoke test
         run: |
           curl -fsS http://127.0.0.1:18080/health | tee health.json
-          grep -q '"status": "Healthy"' health.json
+          jq -e '.status == "Degraded" and ([.servers[].status] == ["Healthy", "Healthy"]) and .llm.status == "Degraded"' health.json
           curl -fsS http://127.0.0.1:18080/ | grep -q '<html lang="de">'
           curl -fsS -o /dev/null http://127.0.0.1:18080/_framework/blazor.web.js
 
