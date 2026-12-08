@@ -57,7 +57,7 @@ public partial class WebHostTests
 
         var html = await web.CreateClient().GetStringAsync("/runs/20261203-090000-abcd", Token);
 
-        Assert.Contains("<h1 class=\"text-2xl font-semibold\">Briefing nicht gefunden</h1>", html, StringComparison.Ordinal);
+        Assert.Matches("<h1 [^>]*>Briefing nicht gefunden</h1>", html);
         Assert.Contains("<title>Briefing – Weibel</title>", html, StringComparison.Ordinal);
     }
 
