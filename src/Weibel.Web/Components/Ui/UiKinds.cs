@@ -53,7 +53,9 @@ public enum IconName
 /// <summary>A step of <see cref="Stepper"/>.</summary>
 /// <param name="Name">Name of the step in everyday language (glossary, plan.md of spec 003, section 4).</param>
 /// <param name="Detail">Optional line under the name, e.g. how long the step took.</param>
-public sealed record StepperStep(string Name, StepperState State, string? Detail = null);
+/// <param name="StateLabel">Words for the state instead of the usual ones, e.g. «wartet auf dich» or «abgebrochen».</param>
+/// <param name="Id">Written to <c>data-step</c>, for tests and styles.</param>
+public sealed record StepperStep(string Name, StepperState State, string? Detail = null, string? StateLabel = null, string? Id = null);
 
 /// <summary>A stage of <see cref="Stepper"/>; with more than one step, the steps run at the same time.</summary>
 public sealed record StepperStage(IReadOnlyList<StepperStep> Steps)
