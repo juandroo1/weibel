@@ -1,0 +1,59 @@
+@using System.Globalization
+@using Weibel.Core.Llm
+@using Weibel.Core.Mcp
+@using Weibel.Web.Health
+@using Weibel.Web.Hosting
+@inject WebSettings Settings
+
+@* Budget, backend and the messages of the checks (spec 002, AK-1.3, AK-1.4; spec 003, AK-3.2, AK-5.2), closed. *@
+<TechnicalDetails Class="@Class" data-testid="technisch">
+    <dl class="space-y-3">
+        <div>
+            <dt class="text-muted">Budget pro Briefing</dt>
+            <dd>höchstens @Settings.Weibel.Budget.MaxCostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD und @Settings.Weibel.Budget.MaxLlmCalls LLM-Aufrufe; wird es erreicht, bricht Weibel das Briefing ab.</dd>
+        </div>
+        <div>
+            <dt class="text-muted">Sprachmodell</dt>
+            <dd>@Backend</dd>
+            <dd data-llm="@(Model is null ? "pending" : Model.IsReady ? "ready" : "not-ready")">
+                @if (Model is null)
+                {
+                    <span>Prüfe das Sprachmodell …</span>
+                }
+                else
+                {
+                    <CodeText Text="@Model.Message" />
+                }
+            </dd>
+        </div>
+        <div>
+            <dt class="text-muted">Dienste</dt>
+            @if (Servers is null)
+            {
+                <dd>Prüfe Parlament-RAG und Perron …</dd>
+            }
+            else
+            {
+                @foreach (var server in Servers)
+                {
+                    <dd data-server="@server.Server.Id">@McpStatus.Describe(server)</dd>
+                }
+            }
+        </div>
+    </dl>
+</TechnicalDetails>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<McpCheckResult>? Servers { get; set; }
+
+    [Parameter]
+    public LlmReadinessResult? Model { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string Backend => Settings.Weibel.Llm.Kind == LlmBackend.ClaudeCode
+        ? "Claude-Abo über die Claude-Code-CLI. Die Kosten sind geschätzt: Die CLI meldet sie, abgerechnet wird über das Abo."
+        : "Anthropic API mit API-Key. Die Kosten werden aus den Tokens und den Preisen berechnet.";
+}

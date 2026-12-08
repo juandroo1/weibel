@@ -36,7 +36,7 @@ public partial class WebHostTests
 
         var html = await web.CreateClient().GetStringAsync("/", Token);
 
-        foreach (var id in new[] { "datum", "uhrzeit", "startort", "thema", "geschaeft", "ziel", "sprache", "puffer" })
+        foreach (var id in new[] { "datum", "uhrzeit", "startort", "thema", "ziel", "sprache", "puffer" })
         {
             Assert.Contains($"<label for=\"{id}\"", html, StringComparison.Ordinal);
             Assert.Matches($"<(input|select) id=\"{id}\"", html);

@@ -1,17 +1,18 @@
 @using Microsoft.AspNetCore.Components.Forms
 @implements IDisposable
 
-@* One labelled input with its hint and the messages of the intake, linked by id (spec 002, AK-1.2, AK-7.2). *@
+@* One labelled input with its hint and the messages of the intake, linked by id (spec 002, AK-1.2, AK-7.2), in the
+   form of the design foundation (spec 003): label, input, hint, messages. *@
 <div class="@Class">
-    <label for="@Id" class="block font-medium">@Label</label>
+    <label for="@Id" class="block text-sm font-semibold">@Label</label>
+    @ChildContent(DescribedBy)
     @if (Hint is not null)
     {
-        <p id="@HintId" class="text-sm text-slate-600">@Hint</p>
+        <p id="@HintId" class="mt-1 feld-hinweis">@Hint</p>
     }
-    @ChildContent(DescribedBy)
     @if (Messages.Count > 0)
     {
-        <div id="@ErrorId" class="mt-1 text-sm font-medium text-accent">
+        <div id="@ErrorId" class="mt-1 text-sm font-semibold text-error">
             @foreach (var message in Messages)
             {
                 <p>@message</p>
@@ -40,7 +41,7 @@
     [Parameter]
     public string? Hint { get; set; }
 
-    /// <summary>Id of a hint outside the field, e.g. of the fieldset, also read with the input.</summary>
+    /// <summary>Id of another element also read with the input, e.g. what the field recognised.</summary>
     [Parameter]
     public string? SharedHintId { get; set; }
 

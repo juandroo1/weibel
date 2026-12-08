@@ -21,6 +21,10 @@
     [Parameter]
     public bool Live { get; set; }
 
+    /// <summary>Extra layout classes such as <c>mt-4</c>; never colours.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
@@ -29,7 +33,7 @@
 
     private string? Role => Live ? (Kind == NoticeKind.Error ? "alert" : "status") : null;
 
-    private string Classes => "flex items-start gap-3 rounded-xl border p-4 text-ink " + Kind switch
+    private string Classes => (Class is null ? string.Empty : Class + " ") + "flex items-start gap-3 rounded-xl border p-4 text-ink " + Kind switch
     {
         NoticeKind.Success => "border-ok/30 bg-ok-soft",
         NoticeKind.Warning => "border-warn/30 bg-warn-soft",

@@ -76,7 +76,7 @@ public sealed class RunsPageTests : IAsyncDisposable
 
         Assert.Equal([waiting.Value, old.Value], Rows(page));
         var first = page.Find($"tr[data-run='{waiting}']");
-        Assert.Equal("wartet auf Freigabe", first.QuerySelector("[data-testid=status]")!.TextContent);
+        Assert.Equal("wartet auf dich", first.QuerySelector("[data-testid=status]")!.TextContent);
         Assert.Equal("08.12.2026 10:00", first.QuerySelector("[data-testid=termin]")!.TextContent);
         Assert.Equal($"runs/{waiting}", first.QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal("Ausbau Bahninfrastruktur", first.QuerySelector("a")!.TextContent);
@@ -129,7 +129,7 @@ public sealed class RunsPageTests : IAsyncDisposable
         Assert.Equal("wartet", page.Find("#filter").GetAttribute("value"));
         Assert.Equal("1 von 3 Läufen", page.Find("[data-testid=anzahl]").TextContent);
         Assert.Equal(
-            ["Alle (3)", "läuft (0)", "wartet auf Freigabe (1)", "freigegeben (1)", "abgelehnt (0)", "abgebrochen (0)", "Fehler (1)", "unterbrochen (0)"],
+            ["Alle (3)", "in Arbeit (0)", "wartet auf dich (1)", "freigegeben (1)", "abgelehnt (0)", "abgebrochen (0)", "Fehler (1)", "unterbrochen (0)"],
             page.FindAll("#filter option").Select(option => option.TextContent));
     }
 
@@ -187,7 +187,7 @@ public sealed class RunsPageTests : IAsyncDisposable
 
         var runId = (await coordinator!.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
 
-        page.WaitForAssertion(() => Assert.Equal("läuft", page.Find($"tr[data-run='{runId}'] [data-testid=status]").TextContent), TimeSpan.FromSeconds(10));
+        page.WaitForAssertion(() => Assert.Equal("in Arbeit", page.Find($"tr[data-run='{runId}'] [data-testid=status]").TextContent), TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -245,8 +245,9 @@ public sealed class RunsPageTests : IAsyncDisposable
         var recent = Loaded(context.Render<RecentRuns>());
 
         Assert.Equal(ids.Take(5), recent.FindAll("[data-testid=letzte] li").Select(item => item.GetAttribute("data-run")));
-        Assert.Equal("Thema 1", recent.Find("[data-testid=letzte] li a").TextContent);
-        Assert.Equal("runs", recent.FindAll("a").Single(link => link.TextContent == "Alle Läufe").GetAttribute("href"));
+        Assert.Equal("Thema 1", recent.Find("[data-testid=letzte] li a span.font-semibold").TextContent);
+        Assert.Equal("runs", recent.FindAll("a").Single(link => link.TextContent == "Alle Briefings →").GetAttribute("href"));
+        Assert.Empty(Blocklist.Words(recent.Markup));
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public sealed partial class PersonaTests
 
             // 1. Neues Briefing: the page is interactive once it shows the state of both servers.
             await page.GotoAsync("");
-            await Expect(page.Locator("li[data-server]")).ToHaveCountAsync(2);
+            await Expect(page.Locator("[data-server]")).ToHaveCountAsync(2);
             await Expect(page).ToHaveTitleAsync("Neues Briefing – Weibel");
             Assert.Equal("de", await page.Locator("html").GetAttributeAsync("lang"));
             if (keyboard)
@@ -81,20 +81,20 @@ public sealed partial class PersonaTests
             // Without a place of departure and a topic: the messages stand at the fields, the focus goes to the first.
             await page.Locator("#datum").FillAsync("2026-12-08");
             await page.Locator("#uhrzeit").FillAsync("10:00");
-            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Lauf starten" }));
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Briefing erstellen" }));
             await Expect(page.Locator("#startort")).ToHaveAttributeAsync("aria-invalid", "true");
             await Expect(page.Locator("#startort")).ToBeFocusedAsync();
             await PageChecks.CheckAsync(page, $"Neues Briefing, mit Fehlern, {screen}");
 
             await page.Locator("#startort").FillAsync("Muri bei Bern");
             await page.Locator("#thema").FillAsync("Ausbau Bahninfrastruktur");
-            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Lauf starten" }));
+            await Press(page.GetByRole(AriaRole.Button, new() { Name = "Briefing erstellen" }));
 
             // 2. Lauf: progress until the run waits for the approval; the live region says so.
             await page.WaitForURLAsync(RunPage());
             var runUrl = page.Url;
-            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf Freigabe");
-            await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: wartet auf Freigabe");
+            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf dich");
+            await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: wartet auf dich");
             await Expect(page.Locator("#freigabe")).ToBeVisibleAsync();
             await Expect(page.Locator("article mark")).ToHaveCountAsync(1);
             await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 0 von höchstens 3");
@@ -127,7 +127,7 @@ public sealed partial class PersonaTests
             await page.Locator("#kommentar").FillAsync("Bitte das Datum der Zustimmung belegen.");
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnung senden" }));
             await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 1 von höchstens 3");
-            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf Freigabe");
+            await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf dich");
 
             // 4. Approve despite the open defect: the page asks first, with the focus on the question.
             await Press(approve);
@@ -163,7 +163,7 @@ public sealed partial class PersonaTests
             await PageChecks.CheckAsync(page, $"Briefings, {screen}");
             await page.Locator("#filter").SelectOptionAsync("wartet");
             await page.WaitForURLAsync(new Regex("status=wartet$"));
-            await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Läufe mit Status «wartet auf Freigabe».");
+            await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Läufe mit Status «wartet auf dich».");
             await PageChecks.CheckAsync(page, $"Briefings, leerer Filter, {screen}");
             if (keyboard)
             {
