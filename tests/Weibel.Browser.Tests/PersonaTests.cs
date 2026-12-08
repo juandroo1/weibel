@@ -59,10 +59,10 @@ public sealed partial class PersonaTests
                 }
             }
 
-            // 1. Neuer Lauf: the page is interactive once it shows the state of both servers.
+            // 1. Neues Briefing: the page is interactive once it shows the state of both servers.
             await page.GotoAsync("");
             await Expect(page.Locator("li[data-server]")).ToHaveCountAsync(2);
-            await Expect(page).ToHaveTitleAsync("Neuer Lauf – Weibel");
+            await Expect(page).ToHaveTitleAsync("Neues Briefing – Weibel");
             Assert.Equal("de", await page.Locator("html").GetAttributeAsync("lang"));
             if (keyboard)
             {
@@ -73,10 +73,10 @@ public sealed partial class PersonaTests
                 Assert.Equal("none", await page.Locator("h1").EvaluateAsync<string>("e => getComputedStyle(e).outlineStyle"));
                 await PageChecks.TabFromTopAsync(page);
                 Assert.Equal("Zum Inhalt", await page.EvaluateAsync<string>("() => document.activeElement.textContent.trim()"));
-                await PageChecks.KeyboardReachesEverythingAsync(page, "Neuer Lauf");
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Neues Briefing");
             }
 
-            await PageChecks.CheckAsync(page, $"Neuer Lauf, leer, {screen}");
+            await PageChecks.CheckAsync(page, $"Neues Briefing, leer, {screen}");
 
             // Without a place of departure and a topic: the messages stand at the fields, the focus goes to the first.
             await page.Locator("#datum").FillAsync("2026-12-08");
@@ -84,7 +84,7 @@ public sealed partial class PersonaTests
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Lauf starten" }));
             await Expect(page.Locator("#startort")).ToHaveAttributeAsync("aria-invalid", "true");
             await Expect(page.Locator("#startort")).ToBeFocusedAsync();
-            await PageChecks.CheckAsync(page, $"Neuer Lauf, mit Fehlern, {screen}");
+            await PageChecks.CheckAsync(page, $"Neues Briefing, mit Fehlern, {screen}");
 
             await page.Locator("#startort").FillAsync("Muri bei Bern");
             await page.Locator("#thema").FillAsync("Ausbau Bahninfrastruktur");
@@ -155,19 +155,19 @@ public sealed partial class PersonaTests
 
             Assert.Equal(runUrl, page.Url);
 
-            // 6. Läufe: the run is there; the filter works and is kept in the address.
-            await Press(page.GetByRole(AriaRole.Link, new() { Name = "Läufe" }));
+            // 6. Briefings: the run is there; the filter works and is kept in the address.
+            await Press(page.GetByRole(AriaRole.Navigation, new() { Name = "Hauptnavigation" }).GetByRole(AriaRole.Link, new() { Name = "Briefings" }));
             await page.WaitForURLAsync(new Regex("/runs$"));
             await Expect(page.Locator("[data-run]:visible")).ToHaveCountAsync(1);
             await Expect(page.Locator("[data-run]:visible [data-testid=status]")).ToHaveTextAsync("freigegeben");
-            await PageChecks.CheckAsync(page, $"Läufe, {screen}");
+            await PageChecks.CheckAsync(page, $"Briefings, {screen}");
             await page.Locator("#filter").SelectOptionAsync("wartet");
             await page.WaitForURLAsync(new Regex("status=wartet$"));
             await Expect(page.GetByTestId("leer")).ToContainTextAsync("Keine Läufe mit Status «wartet auf Freigabe».");
-            await PageChecks.CheckAsync(page, $"Läufe, leerer Filter, {screen}");
+            await PageChecks.CheckAsync(page, $"Briefings, leerer Filter, {screen}");
             if (keyboard)
             {
-                await PageChecks.KeyboardReachesEverythingAsync(page, "Läufe");
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Briefings");
             }
 
             Assert.Empty(errors);
@@ -196,7 +196,7 @@ public sealed partial class PersonaTests
         await page.GotoAsync("runs");
 
         await Expect(page.Locator("h1 + p")).ToHaveTextAsync("Noch keine Läufe. Starte den ersten Lauf.");
-        await PageChecks.CheckAsync(page, "Läufe ohne Läufe");
+        await PageChecks.CheckAsync(page, "Briefings ohne Einträge");
     }
 
     [GeneratedRegex(@"/runs/\d{8}-\d{6}-[0-9a-f]{4}$")]

@@ -1,30 +1,40 @@
 @inherits LayoutComponentBase
 
 @* Above the screen until focused, full size: a 1-pixel link would be a target too small to touch (WCAG 2.5.8). *@
-<a href="#inhalt" class="absolute left-3 top-3 z-50 -translate-y-[200%] rounded bg-white px-3 py-2 font-medium shadow focus:translate-y-0">Zum Inhalt</a>
+<a href="#inhalt" class="absolute left-3 top-3 z-50 -translate-y-[200%] rounded-lg bg-card px-3 py-2 font-semibold shadow focus:translate-y-0">Zum Inhalt</a>
 
-<header class="border-b border-stone-200 bg-white">
-    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <a href="" class="text-lg font-semibold tracking-tight text-accent-700">Weibel</a>
+<header class="border-b border-line bg-card">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-3 sm:px-5">
+        <a href="" class="flex items-baseline gap-3 py-1">
+            <span class="text-xl font-bold tracking-tight">Weibel</span>
+            <span class="hidden text-sm text-muted sm:inline">Briefings für Termine im Bundeshaus</span>
+        </a>
         <nav aria-label="Hauptnavigation">
-            <ul class="flex gap-1 text-sm font-medium">
+            <ul class="flex gap-1 text-[15px]">
                 <li>
-                    <NavLink href="" Match="NavLinkMatch.All" class="rounded px-3 py-2 text-stone-700 hover:bg-stone-100" ActiveClass="bg-accent-50 text-accent-800">Neuer Lauf</NavLink>
+                    <NavLink href="" Match="NavLinkMatch.All" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Neues Briefing</NavLink>
                 </li>
                 <li>
-                    <NavLink href="runs" Match="NavLinkMatch.Prefix" class="rounded px-3 py-2 text-stone-700 hover:bg-stone-100" ActiveClass="bg-accent-50 text-accent-800">Läufe<WaitingCount /></NavLink>
+                    <NavLink href="runs" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Briefings<WaitingCount /></NavLink>
                 </li>
             </ul>
         </nav>
     </div>
 </header>
 
-<main id="inhalt" tabindex="-1" class="mx-auto max-w-5xl px-4 py-6">
+<main id="inhalt" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-5">
     @Body
 </main>
 
+<footer class="border-t border-line bg-card">
+    <p class="mx-auto max-w-6xl px-4 py-4 text-sm text-muted sm:px-5">
+        Nur öffentliche Daten aus dem Parlament und dem Fahrplan ·
+        <a href="https://github.com/juandroo1/weibel" class="underline-offset-2 hover:underline">Quellcode</a>
+    </p>
+</footer>
+
 <div id="blazor-error-ui" data-nosnippet role="alert">
     Ein unerwarteter Fehler ist aufgetreten.
-    <a href="." class="reload font-medium underline">Neu laden</a>
+    <a href="." class="reload font-semibold underline">Neu laden</a>
     <button type="button" class="dismiss" aria-label="Meldung schliessen">×</button>
 </div>

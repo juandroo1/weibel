@@ -99,7 +99,7 @@ public sealed class RunsPageTests : IAsyncDisposable
         Assert.Equal("true", page.Find($"tr[data-run='{waiting}']").GetAttribute("data-waiting"));
         Assert.Contains("border-l-sky-800", page.Find($"tr[data-run='{waiting}']").ClassName, StringComparison.Ordinal);
         Assert.Null(page.Find($"tr[data-run='{approved}']").GetAttribute("data-waiting"));
-        Assert.Contains("bg-sky-800", page.Find($"tr[data-run='{waiting}'] [data-testid=status]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("bg-warn-soft", page.Find($"tr[data-run='{waiting}'] [data-testid=status]").ClassName, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -191,6 +191,22 @@ public sealed class RunsPageTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_layout_names_the_pages_after_the_glossary_and_keeps_to_the_blocklist()
+    {
+        Services();
+        await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval);
+
+        var layout = context.Render<MainLayout>(parameters => parameters.Add(component => component.Body, (RenderFragment)(builder => builder.AddContent(0, "Inhalt"))));
+        layout.WaitForAssertion(() => Assert.Single(layout.FindAll("[data-testid=wartende]")));
+
+        Assert.Equal(["Neues Briefing", "Briefings1 wartet auf dich"], layout.FindAll("nav[aria-label=Hauptnavigation] a").Select(link => link.TextContent.Trim()));
+        Assert.Equal("Weibel", layout.Find("header a > span").TextContent);
+        Assert.Contains("Nur öffentliche Daten aus dem Parlament und dem Fahrplan", layout.Find("footer").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Inhalt", layout.Find("main#inhalt").TextContent.Trim());
+        Assert.Empty(Blocklist.Words(layout.Markup));
+    }
+
+    [Fact]
     public async Task The_counter_shows_how_many_runs_wait_and_follows_a_run_of_this_process()
     {
         Services();
@@ -202,7 +218,7 @@ public sealed class RunsPageTests : IAsyncDisposable
         var runId = (await coordinator!.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
         await RunCoordinatorTests.EndOf(coordinator, runId);
 
-        counter.WaitForAssertion(() => Assert.Equal("2 warten auf Freigabe", counter.Find("[data-testid=wartende]").TextContent), TimeSpan.FromSeconds(10));
+        counter.WaitForAssertion(() => Assert.Equal("2 warten auf dich", counter.Find("[data-testid=wartende]").TextContent), TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -213,7 +229,7 @@ public sealed class RunsPageTests : IAsyncDisposable
 
         var counter = Loaded(context.Render<WaitingCount>());
 
-        Assert.Equal("1 wartet auf Freigabe", counter.Find("[data-testid=wartende]").TextContent);
+        Assert.Equal("1 wartet auf dich", counter.Find("[data-testid=wartende]").TextContent);
     }
 
     [Fact]

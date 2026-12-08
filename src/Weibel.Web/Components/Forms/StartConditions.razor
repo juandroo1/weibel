@@ -20,7 +20,7 @@
             <ul class="space-y-1">
                 @foreach (var server in Servers)
                 {
-                    <li data-server="@server.Server.Id" class="@(server.IsOk ? "text-slate-900" : "font-medium text-accent-800")">
+                    <li data-server="@server.Server.Id" class="@(server.IsOk ? "text-slate-900" : "font-medium text-accent-strong")">
                         <span aria-hidden="true">@(server.IsOk ? "✓" : "✗")</span>
                         @McpStatus.Describe(server)@(server.IsOk || NoServer ? "" : ". " + ServerOutage.ConsequenceOf(server.Server, Settings.Weibel.McpSettings))
                     </li>
@@ -28,7 +28,7 @@
             </ul>
             @if (NoServer)
             {
-                <p class="mt-2 font-medium text-accent-800">@ServerOutage.NoBriefing Starte mindestens einen der beiden Server und lade die Seite neu.</p>
+                <p class="mt-2 font-medium text-accent-strong">@ServerOutage.NoBriefing Starte mindestens einen der beiden Server und lade die Seite neu.</p>
             }
         }
     </div>
@@ -38,7 +38,7 @@
         <dd>höchstens @Settings.Weibel.Budget.MaxCostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD und @Settings.Weibel.Budget.MaxLlmCalls LLM-Aufrufe; wird es erreicht, bricht der Lauf ab.</dd>
         <dt class="pt-2 font-medium">LLM</dt>
         <dd>@Backend</dd>
-        <dd aria-live="polite" data-llm="@(Model is null ? "pending" : Model.IsReady ? "ready" : "not-ready")" class="@(Model is { IsReady: false } ? "font-medium text-accent-800" : "")">
+        <dd aria-live="polite" data-llm="@(Model is null ? "pending" : Model.IsReady ? "ready" : "not-ready")" class="@(Model is { IsReady: false } ? "font-medium text-accent-strong" : "")">
             @if (Model is null)
             {
                 <span>Prüfe das Sprachmodell …</span>

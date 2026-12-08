@@ -21,10 +21,10 @@ public partial class WebHostTests
         var html = await web.CreateClient().GetStringAsync("/", Token);
 
         Assert.Contains("<html lang=\"de\">", html, StringComparison.Ordinal);
-        Assert.Contains("<title>Neuer Lauf – Weibel</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Neues Briefing – Weibel</title>", html, StringComparison.Ordinal);
         Assert.Matches("<nav aria-label=\"Hauptnavigation\">", html);
-        Assert.Matches("<a href=\"\"[^>]*aria-current=\"page\"[^>]*>Neuer Lauf</a>", html);
-        Assert.Matches("<a href=\"runs\"[^>]*>Läufe</a>", html);
+        Assert.Matches("<a href=\"\"[^>]*aria-current=\"page\"[^>]*>Neues Briefing</a>", html);
+        Assert.Matches("<a href=\"runs\"[^>]*>Briefings</a>", html);
         Assert.Contains("href=\"#inhalt\"", html, StringComparison.Ordinal);
     }
 
@@ -57,8 +57,8 @@ public partial class WebHostTests
 
         var html = await web.CreateClient().GetStringAsync("/runs/20261203-090000-abcd", Token);
 
-        Assert.Contains("<h1 class=\"text-2xl font-semibold\">Lauf nicht gefunden</h1>", html, StringComparison.Ordinal);
-        Assert.Contains("<title>Lauf – Weibel</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"text-2xl font-semibold\">Briefing nicht gefunden</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Briefing – Weibel</title>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -180,11 +180,37 @@ public partial class WebHostTests
         var css = await client.GetStringAsync(href, Token);
 
         Assert.StartsWith("css/app.", href, StringComparison.Ordinal);
-        // .bg-amber-100 and .text-amber-950 come only from the briefing renderer (Briefing/), .prose from the typography plugin.
-        foreach (var name in (string[])[".bg-accent-50", ".text-accent-700", ".sr-only", ".max-w-5xl", ".prose", ".bg-amber-100", ".text-inherit", ".bg-emerald-800", ".wrap-break-word", ".border-l-sky-800"])
+        // .bg-amber-100 and .text-amber-950 come only from the briefing renderer (Briefing/), .prose from the typography plugin;
+        // .knopf-haupt and .karte from @layer components, the colours from @theme (design foundation of spec 003).
+        foreach (var name in (string[])[".bg-accent-soft", ".text-accent-strong", ".bg-warn-soft", ".knopf-haupt", ".knopf-gefahr", ".karte", ".abzeichen", ".sr-only", ".max-w-6xl", ".prose", ".bg-amber-100", ".text-inherit", ".bg-emerald-800", ".wrap-break-word", ".border-l-sky-800"])
         {
             Assert.Contains(name, css, StringComparison.Ordinal);
         }
+
+        var compact = css.Replace(" ", string.Empty, StringComparison.Ordinal);
+        Assert.Contains("--color-accent:#2050c8", compact, StringComparison.Ordinal);
+        Assert.DoesNotContain("--color-accent-700", compact, StringComparison.Ordinal);
+        Assert.Contains("@font-face{font-family:Inter;", compact, StringComparison.Ordinal);
+        Assert.Contains("--font-sans:\"Inter\"", compact, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_font_is_served_by_the_app_itself()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = new WebFactory(fixture);
+        var client = web.CreateClient();
+
+        var html = await client.GetStringAsync("/", Token);
+        var css = await client.GetStringAsync(StyleSheet().Match(html).Groups[1].Value, Token);
+        using var font = await client.GetAsync("fonts/InterVariable.woff2", Token);
+
+        // The style sheet points at the font relative to css/, so it stays on this server (font-src 'self', AK-2.3).
+        Assert.Contains("url(../fonts/InterVariable.woff2)", css.Replace("\"", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Equal(System.Net.HttpStatusCode.OK, font.StatusCode);
+        Assert.Equal("font/woff2", font.Content.Headers.ContentType?.MediaType);
+        Assert.True((await font.Content.ReadAsByteArrayAsync(Token)).AsSpan().StartsWith("wOF2"u8));
+        Assert.DoesNotMatch(@"url\(\s*[""']?https?:", css);
     }
 
     [Fact]
