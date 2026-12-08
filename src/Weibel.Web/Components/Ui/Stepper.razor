@@ -38,6 +38,7 @@
         StepperState.Done => "erledigt",
         StepperState.Failed => "fehlgeschlagen",
         StepperState.Skipped => "übersprungen",
+        StepperState.Stopped => "abgebrochen",
         _ => "ausstehend",
     };
 
@@ -55,6 +56,9 @@
                 case StepperState.Active:
                     <span class="size-2.5 rounded-full bg-white"></span>
                     break;
+                case StepperState.Stopped:
+                    <span class="size-2.5 rounded-xs bg-white"></span>
+                    break;
             }
         </span>
         <div class="min-w-0" data-step="@step.Id" data-step-state="@step.State.ToString().ToLowerInvariant()" aria-current="@(step.State == StepperState.Active ? "step" : null)">
@@ -71,6 +75,7 @@
         StepperState.Done => "bg-ok text-white",
         StepperState.Active => "bg-accent",
         StepperState.Failed => "bg-error text-white",
+        StepperState.Stopped => "bg-muted",
         _ => "border-2 border-edge bg-card",
     };
 

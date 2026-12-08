@@ -21,11 +21,11 @@ else
                 <Notice Kind="NoticeKind.Success" Class="mt-3" data-testid="ergebnis">Freigegeben: Briefing und Kalenderdatei sind bereit.</Notice>
                 @if (Downloads.Count > 0)
                 {
-                    <ul class="mt-4 flex flex-wrap gap-3" data-testid="downloads">
+                    <ul class="mt-4 grid gap-3 sm:flex sm:flex-wrap" data-testid="downloads">
                         @foreach (var file in Downloads)
                         {
                             @* download: the browser saves the file; the router of Blazor leaves the link alone. *@
-                            <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="knopf-haupt gap-2"><Icon Name="IconName.Download" Class="size-5" />@file.Label herunterladen</a></li>
+                            <li><a href="@RunFiles.Url(RunId, file.Name)" download="@file.Name" class="knopf-haupt w-full gap-2 sm:w-auto"><Icon Name="IconName.Download" Class="size-5" />@file.Label herunterladen</a></li>
                         }
                     </ul>
                     @if (Downloads.Any(file => file.Name == RunOutput.CalendarFile))
@@ -55,10 +55,16 @@ else
                         @Entry("Dauer", Duration(summary.DurationSeconds), "dauer")
                         @Entry("Überarbeitungen", summary.RevisionRounds.ToString(CultureInfo.InvariantCulture), "revisionen")
                         @Entry("Ablehnungen", summary.Rejections.ToString(CultureInfo.InvariantCulture), "ablehnungen")
-                        @Entry("Erstellt", Place(summary.Origin), "gestartet")
+                        @if (createdAt is { } created)
+                        {
+                            @Entry("Erstellt", SwissTime.Format(created), "erstellt")
+                        }
+
+                        @Entry("Gestartet", Place(summary.Origin), "gestartet")
                         @if (summary.ApprovedAt is { } at)
                         {
-                            @Entry("Freigegeben", $"{SwissTime.Format(at)} {Place(summary.ApprovedVia ?? RunSurface.Cli)}", "freigegeben")
+                            @Entry("Freigegeben", SwissTime.Format(at), "freigegeben")
+                            @Entry("Entschieden", Place(summary.ApprovedVia ?? RunSurface.Cli), "entschieden")
                         }
                     </dl>
                 }
@@ -75,6 +81,7 @@ else
 
 @code {
     private bool loaded;
+    private DateTimeOffset? createdAt;
     private RunSummary? summary;
     private RenderedBriefing? rendered;
     private IReadOnlyList<RunFile> present = [];
@@ -104,6 +111,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         (present, missing) = RunFiles.Of(Store, RunId);
+        createdAt = (await Store.LoadAsync(RunId))?.CreatedAt;
         var directory = Store.RunDirectory(RunId);
         if (present.Any(file => file.Name == RunOutput.ReportFile))
         {

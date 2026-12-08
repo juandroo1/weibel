@@ -26,6 +26,9 @@ public enum StepperState
     Done,
     Failed,
     Skipped,
+
+    /// <summary>Stopped because the person cancelled the briefing: no error, grey.</summary>
+    Stopped,
 }
 
 /// <summary>State of something a briefing needs before it starts (parliament data, timetable, language model).</summary>
@@ -68,4 +71,5 @@ public sealed record StepperStage(IReadOnlyList<StepperStep> Steps)
 
 /// <summary>An entry of <see cref="ReadinessLine"/>.</summary>
 /// <param name="Hint">What is wrong and what to do, shown when the entry is not ready.</param>
-public sealed record ReadinessItem(string Name, ReadinessState State, string? Hint = null);
+/// <param name="Blocking">Not ready stops the start (red); otherwise a briefing is still possible (orange).</param>
+public sealed record ReadinessItem(string Name, ReadinessState State, string? Hint = null, bool Blocking = true);

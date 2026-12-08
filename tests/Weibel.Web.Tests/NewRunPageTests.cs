@@ -120,6 +120,8 @@ public sealed class NewRunPageTests : IAsyncDisposable
         Assert.Equal("de", page.Find("#sprache").GetAttribute("value"));
         Assert.Equal("30", page.Find("#puffer").GetAttribute("value"));
         Assert.Null(page.Find("#weitere-angaben").GetAttribute("open"));
+        // The same chevron as every other part that opens (task 2.1, finding 5).
+        Assert.NotNull(page.Find("#weitere-angaben > summary svg"));
         foreach (var id in new[] { "datum", "uhrzeit", "startort", "thema", "ziel", "sprache", "puffer" })
         {
             Assert.Single(page.FindAll($"label[for={id}]"));
@@ -350,6 +352,7 @@ public sealed class NewRunPageTests : IAsyncDisposable
         var page = RenderWithServers(("PARLAMENT_MCP_URL", fixture.Parlament.Endpoint("parlament-ausfall").ToString()));
 
         Assert.Equal("not-ready", Readiness(page, "Parlamentsdaten"));
+        Assert.Equal("false", page.FindAll("[data-testid=bereit] li").Single(item => item.TextContent.Contains("Parlamentsdaten", StringComparison.Ordinal)).GetAttribute("data-blocking"));
         Assert.Contains(StartReadiness.WithoutParlament, page.Find("[data-testid=bereit]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Parlament-RAG nicht erreichbar", page.Find("dd[data-server=parlament]").TextContent, StringComparison.Ordinal);
         Assert.Null(page.Find("button[type=submit]").GetAttribute("disabled"));
@@ -377,6 +380,7 @@ public sealed class NewRunPageTests : IAsyncDisposable
         var readiness = page.Find("[data-testid=bereit]").TextContent;
         Assert.DoesNotContain(StartReadiness.WithoutParlament, readiness, StringComparison.Ordinal);
         Assert.DoesNotContain(StartReadiness.WithoutTimetable, readiness, StringComparison.Ordinal);
+        Assert.All(page.FindAll("[data-testid=bereit] li[data-state=not-ready]"), item => Assert.Equal("true", item.GetAttribute("data-blocking")));
         Assert.NotNull(page.Find("button[type=submit]").GetAttribute("disabled"));
         Assert.Equal("kein-start", page.Find("button[type=submit]").GetAttribute("aria-describedby"));
         Assert.Equal("error", page.Find("#kein-start").GetAttribute("data-notice"));

@@ -3,11 +3,11 @@
 <ul class="space-y-2.5 text-[15px]" data-readiness @attributes="Attributes">
     @foreach (var item in Items)
     {
-        <li data-state="@StateValue(item.State)">
+        <li data-state="@StateValue(item.State)" data-blocking="@(item.State == ReadinessState.NotReady ? item.Blocking.ToString().ToLowerInvariant() : null)">
             <div class="flex items-center justify-between gap-3">
                 <span>@item.Name</span>
-                <span class="abzeichen @BadgeClass(item.State)">
-                    <span aria-hidden="true" class="@DotClass(item.State)"></span>@StateText(item.State)
+                <span class="abzeichen @BadgeClass(item)">
+                    <span aria-hidden="true" class="@DotClass(item)"></span>@StateText(item.State)
                 </span>
             </div>
             @if (item.State == ReadinessState.NotReady && item.Hint is not null)
@@ -39,16 +39,18 @@
         _ => "pending",
     };
 
-    private static string BadgeClass(ReadinessState state) => state switch
+    private static string BadgeClass(ReadinessItem item) => item.State switch
     {
         ReadinessState.Ready => "bg-ok-soft text-ok",
+        ReadinessState.NotReady when !item.Blocking => "bg-warn-soft text-warn",
         ReadinessState.NotReady => "bg-error-soft text-error",
         _ => "bg-canvas text-muted",
     };
 
-    private static string DotClass(ReadinessState state) => "size-1.5 rounded-full " + state switch
+    private static string DotClass(ReadinessItem item) => "size-1.5 rounded-full " + item.State switch
     {
         ReadinessState.Ready => "bg-ok",
+        ReadinessState.NotReady when !item.Blocking => "bg-warn",
         ReadinessState.NotReady => "bg-error",
         _ => "bg-muted",
     };
