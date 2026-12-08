@@ -171,6 +171,9 @@ public sealed partial class Intake(TimeProvider clock, WorkflowOptions options)
     [GeneratedRegex(@"^\d{2}\.\d{3,4}\z")]
     private static partial Regex BusinessNumberFormat();
 
+    /// <summary>Whether a text is a business number in the format the intake accepts (e.g. 24.012 or 23.4010).</summary>
+    public static bool IsBusinessNumber(string value) => BusinessNumberFormat().IsMatch(value);
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 }
