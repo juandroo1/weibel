@@ -1,0 +1,36 @@
+@* Button with a fixed weight (AK-2.2 of spec 003). The classes come from @layer components in Styles/app.css. *@
+<button type="@Type" class="@ClassName" disabled="@Disabled" @onclick="OnClick" @attributes="Attributes">@ChildContent</button>
+
+@code {
+    [Parameter]
+    public ButtonVariant Variant { get; set; } = ButtonVariant.Secondary;
+
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>Extra layout classes such as <c>w-full sm:w-auto</c>; never colours.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string ClassName => Class is null ? VariantClass(Variant) : $"{VariantClass(Variant)} {Class}";
+
+    public static string VariantClass(ButtonVariant variant) => variant switch
+    {
+        ButtonVariant.Primary => "knopf-haupt",
+        ButtonVariant.Danger => "knopf-gefahr",
+        ButtonVariant.Link => "knopf-link",
+        _ => "knopf-neben",
+    };
+}

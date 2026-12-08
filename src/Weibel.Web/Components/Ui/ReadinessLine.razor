@@ -1,0 +1,55 @@
+@* What a briefing needs before it starts (task 0.1 of spec 003): parliament data, timetable, language model, each
+   with a state in words. When something is not ready, the hint says what to do. *@
+<ul class="space-y-2.5 text-[15px]" data-readiness @attributes="Attributes">
+    @foreach (var item in Items)
+    {
+        <li data-state="@StateValue(item.State)">
+            <div class="flex items-center justify-between gap-3">
+                <span>@item.Name</span>
+                <span class="abzeichen @BadgeClass(item.State)">
+                    <span aria-hidden="true" class="@DotClass(item.State)"></span>@StateText(item.State)
+                </span>
+            </div>
+            @if (item.State == ReadinessState.NotReady && item.Hint is not null)
+            {
+                <p class="mt-1 text-sm text-muted">@item.Hint</p>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReadinessItem> Items { get; set; } = [];
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    public static string StateText(ReadinessState state) => state switch
+    {
+        ReadinessState.Ready => "bereit",
+        ReadinessState.NotReady => "nicht bereit",
+        _ => "wird geprüft",
+    };
+
+    private static string StateValue(ReadinessState state) => state switch
+    {
+        ReadinessState.Ready => "ready",
+        ReadinessState.NotReady => "not-ready",
+        _ => "pending",
+    };
+
+    private static string BadgeClass(ReadinessState state) => state switch
+    {
+        ReadinessState.Ready => "bg-ok-soft text-ok",
+        ReadinessState.NotReady => "bg-error-soft text-error",
+        _ => "bg-canvas text-muted",
+    };
+
+    private static string DotClass(ReadinessState state) => "size-1.5 rounded-full " + state switch
+    {
+        ReadinessState.Ready => "bg-ok",
+        ReadinessState.NotReady => "bg-error",
+        _ => "bg-muted",
+    };
+}

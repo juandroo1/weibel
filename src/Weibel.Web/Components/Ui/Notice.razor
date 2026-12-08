@@ -1,0 +1,54 @@
+@* Notice with a kind; the symbol and the colour only add to the text (WCAG 1.4.1). *@
+<div class="@Classes" role="@Role" data-notice="@Kind.ToString().ToLowerInvariant()" @attributes="Attributes">
+    <Icon Name="@Symbol" Class="@IconClass" />
+    <div class="min-w-0 flex-1">
+        @if (Title is not null)
+        {
+            <p class="font-semibold">@Title</p>
+        }
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public NoticeKind Kind { get; set; } = NoticeKind.Info;
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>Announced at once by screen readers; only for notices that appear after an action.</summary>
+    [Parameter]
+    public bool Live { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string? Role => Live ? (Kind == NoticeKind.Error ? "alert" : "status") : null;
+
+    private string Classes => "flex items-start gap-3 rounded-xl border p-4 text-ink " + Kind switch
+    {
+        NoticeKind.Success => "border-ok/30 bg-ok-soft",
+        NoticeKind.Warning => "border-warn/30 bg-warn-soft",
+        NoticeKind.Error => "border-error/30 bg-error-soft",
+        _ => "border-accent/30 bg-accent-soft",
+    };
+
+    private IconName Symbol => Kind switch
+    {
+        NoticeKind.Success => IconName.Check,
+        NoticeKind.Warning or NoticeKind.Error => IconName.Alert,
+        _ => IconName.Info,
+    };
+
+    private string IconClass => "mt-0.5 size-5 shrink-0 " + Kind switch
+    {
+        NoticeKind.Success => "text-ok",
+        NoticeKind.Warning => "text-warn",
+        NoticeKind.Error => "text-error",
+        _ => "text-accent",
+    };
+}

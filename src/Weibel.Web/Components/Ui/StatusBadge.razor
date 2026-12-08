@@ -1,7 +1,8 @@
 @using Weibel.Web.Runs
 
-@* Status of a run as text, colour only in addition (AK-7.2). The classes are written out for Tailwind. *@
-<span class="inline-block whitespace-nowrap rounded px-2 py-0.5 text-sm font-medium @Classes" data-testid="status">@Item.StatusText</span>
+@* Status of a briefing as text, colour only in addition (AK-7.2 of spec 002). «wartet auf dich» in orange (design B).
+   The classes are written out for Tailwind. *@
+<span class="abzeichen @Classes" data-testid="status">@Item.StatusText</span>
 
 @code {
     [Parameter, EditorRequired]
@@ -9,11 +10,11 @@
 
     private string Classes => Item switch
     {
-        { Interrupted: true } => "bg-amber-100 text-amber-950",
-        { Waiting: true } => "bg-sky-800 text-white",
-        { Record.Status: RunStatus.Running } => "bg-slate-100 text-slate-800",
-        { Record.Status: RunStatus.Approved } => "bg-emerald-100 text-emerald-900",
-        { Record.Status: RunStatus.Rejected } => "bg-slate-200 text-slate-800",
-        _ => "bg-accent-50 text-accent-800",
+        { Interrupted: true } => "bg-warn-soft text-warn",
+        { Waiting: true } => "bg-warn-soft text-warn",
+        { Record.Status: RunStatus.Running } => "bg-accent-soft text-accent-strong",
+        { Record.Status: RunStatus.Approved } => "bg-ok-soft text-ok",
+        { Record.Status: RunStatus.Failed } => "bg-error-soft text-error",
+        _ => "bg-canvas text-muted",
     };
 }
