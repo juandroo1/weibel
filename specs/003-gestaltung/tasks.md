@@ -6,7 +6,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [x] 0.1 Startbereitschaft und lokaler Start: Prüfung des Sprachmodells ohne Modellaufruf (`LlmReadiness`), Anzeige beim Formular, Start gesperrt und im `RunCoordinator` abgelehnt, dritte Prüfung in `/health`, CI-Smoke-Test angepasst; `dotnet run` nutzt `data/` im Hauptordner und das lokale Aspire Dashboard; `.gitignore`, README (AK-6.1 bis AK-6.4; plan.md, Abschnitt 2 und 8)
 - [x] 0.2 Zwei Gestaltungsentwürfe als statische Seiten in `docs/design/003/` mit Bildschirmfotos auf 1280 und 360 Pixeln, mit den neuen Begriffen und dem gemeinsamen Feld für Thema und Geschäftsnummer; Wahl durch Sandro im Entscheidungsprotokoll (AK-1.1, AK-1.3; plan.md, Abschnitt 3 und 4)
-- [ ] 0.3 Gestaltungsgrundlage in der Anwendung: `docs/gestaltung-003.md`, `@theme`, Schrift lokal mit Lizenz, Komponenten in `Components/Ui/`, Kopf, Navigation und Fusszeile, Glossar festgehalten, Test der Sperrliste und Kontrast-Test (AK-1.2, AK-2.1 bis AK-2.3, AK-5.1)
+- [x] 0.3 Gestaltungsgrundlage in der Anwendung: `docs/gestaltung-003.md`, `@theme`, Schrift lokal mit Lizenz, Komponenten in `Components/Ui/`, Kopf, Navigation und Fusszeile, Glossar festgehalten, Test der Sperrliste und Kontrast-Test (AK-1.2, AK-2.1 bis AK-2.3, AK-5.1)
 
 ## Phase 1 – Seiten
 
