@@ -135,7 +135,9 @@ public sealed class RunPageTests : IAsyncDisposable
         page.WaitForAssertion(() => Assert.Equal("abgebrochen", Text(page, "[data-testid=status]")), TimeSpan.FromSeconds(20));
         Assert.StartsWith(RunPageText.CancelledTitle, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
         Assert.Contains(RunPageText.CancelledText, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.Equal("failed", page.Find("[data-step=Author]").GetAttribute("data-step-state"));
+        // Stopped by the person, not failed: grey, no red cross (task 2.1, finding 7).
+        Assert.Equal("stopped", page.Find("[data-step=Author]").GetAttribute("data-step-state"));
+        Assert.Empty(page.FindAll(".bg-error"));
         Assert.Equal("pending", page.Find("[data-step=FactCheck]").GetAttribute("data-step-state"));
         Assert.Contains(": abgebrochen", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
         Assert.Equal("Dauer", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
@@ -404,7 +406,8 @@ public sealed class RunPageTests : IAsyncDisposable
 
         page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
         Assert.Empty(page.FindAll("[data-step]"));
-        Assert.Equal("im Browser", Text(page, "[data-testid=freigegeben]")[^10..]);
+        Assert.Equal("im Browser", Text(page, "[data-testid=entschieden]"));
+        Assert.Equal("im Terminal", Text(page, "[data-testid=gestartet]"));
         Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
     }
 
@@ -504,12 +507,18 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal("0", Text(page, "[data-testid=revisionen]"));
         Assert.Equal("0", Text(page, "[data-testid=ablehnungen]"));
         Assert.Equal("im Terminal", Text(page, "[data-testid=gestartet]"));
-        Assert.EndsWith("im Terminal", Text(page, "[data-testid=freigegeben]"), StringComparison.Ordinal);
+        Assert.Matches(@"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$", Text(page, "[data-testid=freigegeben]"));
+        Assert.Equal("im Terminal", Text(page, "[data-testid=entschieden]"));
+        // When it was created, as date and time of run.json (task 2.1, finding 10).
+        Assert.Matches(@"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$", Text(page, "[data-testid=erstellt]"));
         Assert.Matches(@"^\d+:\d{2}$", Text(page, "[data-testid=dauer]"));
         Assert.Empty(page.FindAll("[data-step]"));
 
         // AK-4.4 of spec 003: the two files are the main action; the report of the run is a technical detail.
         var downloads = page.FindAll("[data-testid=downloads] a");
+        // Equally wide on a phone, side by side from 640 pixels (task 2.1, finding 8).
+        Assert.All(downloads, link => Assert.Contains("w-full", link.ClassList));
+        Assert.All(downloads, link => Assert.Contains("sm:w-auto", link.ClassList));
         Assert.Equal([$"runs/{runId}/files/briefing.md", $"runs/{runId}/files/anreise.ics"], downloads.Select(link => link.GetAttribute("href")));
         Assert.Equal(["briefing.md", "anreise.ics"], downloads.Select(link => link.GetAttribute("download")));
         Assert.Equal(["Briefing herunterladen", "Kalenderdatei herunterladen"], downloads.Select(link => link.TextContent.Trim()));

@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 namespace Weibel.Browser.Tests;
 
 /// <summary>
-/// Chromium of Playwright. Locally a missing browser skips the tests with the command that installs it; in the CI
+/// Chromium of Playwright, in Swiss German so date and time fields show <c>08.12.2026</c> and <c>10:00</c>. Locally a missing browser skips the tests with the command that installs it; in the CI
 /// (<c>CI=true</c>) it fails them.
 /// </summary>
 internal static class Browsers
@@ -13,7 +13,7 @@ internal static class Browsers
         var playwright = await Playwright.CreateAsync();
         try
         {
-            return (playwright, await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true }));
+            return (playwright, await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true, Args = ["--lang=de-CH"] }));
         }
         catch (PlaywrightException exception) when (exception.Message.Contains("Executable doesn't exist", StringComparison.Ordinal)
             && !string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))

@@ -153,14 +153,20 @@ public sealed class UiComponentTests : IAsyncDisposable
             new("Fahrplan", ReadinessState.Checking),
             new("Sprachmodell", ReadinessState.NotReady, "Starte die Web-UI lokal."),
             new("Weiteres", ReadinessState.Ready, "Wird nur gezeigt, wenn etwas fehlt."),
+            new("Fahrplan", ReadinessState.NotReady, "Ohne Fahrplan entsteht das Briefing ohne Anreise.", Blocking: false),
         ];
 
         var line = context.Render<ReadinessLine>(parameters => parameters.Add(component => component.Items, items));
 
         var entries = line.FindAll("li");
-        Assert.Equal(["ready", "pending", "not-ready", "ready"], entries.Select(entry => entry.GetAttribute("data-state")));
-        Assert.Equal(["bereit", "wird geprüft", "nicht bereit", "bereit"], entries.Select(entry => entry.QuerySelector(".abzeichen")!.TextContent.Trim()));
-        Assert.Equal("Starte die Web-UI lokal.", Assert.Single(line.FindAll("li p")).TextContent);
+        Assert.Equal(["ready", "pending", "not-ready", "ready", "not-ready"], entries.Select(entry => entry.GetAttribute("data-state")));
+        Assert.Equal(["bereit", "wird geprüft", "nicht bereit", "bereit", "nicht bereit"], entries.Select(entry => entry.QuerySelector(".abzeichen")!.TextContent.Trim()));
+        Assert.Equal(["Starte die Web-UI lokal.", "Ohne Fahrplan entsteht das Briefing ohne Anreise."], line.FindAll("li p").Select(p => p.TextContent));
+
+        // Red only for what stops the start; what still allows a briefing is orange (task 2.1, finding 6).
+        Assert.Equal([null, null, "true", null, "false"], entries.Select(entry => entry.GetAttribute("data-blocking")));
+        Assert.Contains("bg-error-soft", entries[2].QuerySelector(".abzeichen")!.ClassList);
+        Assert.Contains("bg-warn-soft", entries[4].QuerySelector(".abzeichen")!.ClassList);
     }
 
     [Theory]
@@ -169,8 +175,8 @@ public sealed class UiComponentTests : IAsyncDisposable
     [InlineData(RunStatus.Running, false, "bg-accent-soft")]
     [InlineData(RunStatus.Approved, false, "bg-ok-soft")]
     [InlineData(RunStatus.Failed, false, "bg-error-soft")]
-    [InlineData(RunStatus.Rejected, false, "bg-canvas")]
-    [InlineData(RunStatus.Cancelled, false, "bg-canvas")]
+    [InlineData(RunStatus.Rejected, false, "bg-card")]
+    [InlineData(RunStatus.Cancelled, false, "bg-card")]
     public void The_status_badge_has_a_fixed_colour_per_status(RunStatus status, bool interrupted, string background)
     {
         Assert.True(RunId.TryParse("20261203-080000-abcd", out var runId));
@@ -185,6 +191,11 @@ public sealed class UiComponentTests : IAsyncDisposable
         Assert.Contains("abzeichen", element.ClassList);
         Assert.Contains(background, element.ClassList);
         Assert.Equal(item.StatusText, element.TextContent);
+        // A grey badge stands on the grey page too (task 2.1, finding 1): white with an edge.
+        if (background == "bg-card")
+        {
+            Assert.Contains("border-line", element.ClassList);
+        }
     }
 
     [Fact]

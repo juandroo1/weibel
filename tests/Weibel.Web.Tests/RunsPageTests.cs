@@ -235,7 +235,9 @@ public sealed class RunsPageTests : IAsyncDisposable
         var page = RenderRuns();
 
         Assert.Equal("Noch keine Briefings.", page.Find("[data-testid=keine] p").TextContent);
-        Assert.Equal(["", ""], page.FindAll("a.knopf-haupt").Select(link => link.GetAttribute("href")));
+        // One main action (AK-2.2; task 2.1, finding 3): the button in the head appears only with briefings.
+        Assert.Equal("Briefing erstellen", Assert.Single(page.FindAll(".knopf-haupt")).TextContent);
+        Assert.Empty(page.FindAll("[data-testid=neu]"));
         Assert.Empty(page.FindAll("[data-testid=filter]"));
         Assert.Empty(Blocklist.Words(page.Markup));
     }
@@ -318,6 +320,8 @@ public sealed class RunsPageTests : IAsyncDisposable
 
         Assert.Equal(ids.Take(5), recent.FindAll("[data-testid=letzte] li").Select(item => item.GetAttribute("data-run")));
         Assert.Equal("Thema 1", recent.Find("[data-testid=letzte] li a span.font-semibold").TextContent);
+        // The badge column holds «abgebrochen (Budget)» without touching the subject (task 2.1, finding 9).
+        Assert.All(recent.FindAll("[data-testid=letzte] li a > span:first-child"), cell => Assert.Contains("sm:w-44", cell.ClassList));
         Assert.Equal("runs", recent.FindAll("a").Single(link => link.TextContent == "Alle Briefings →").GetAttribute("href"));
         Assert.Empty(Blocklist.Words(recent.Markup));
     }

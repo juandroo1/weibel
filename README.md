@@ -331,6 +331,12 @@ pwsh tests/Weibel.Browser.Tests/bin/Debug/net10.0/playwright.ps1 install chromiu
 
 Ohne Chromium überspringt `dotnet test` diese Tests mit einem Hinweis; in der CI sind sie Pflicht.
 
+Bildschirmfotos aller Seiten und Zustände auf 1280 und 360 Pixeln, zum Beispiel für eine Abnahme der Gestaltung (Fake-Modell und Mocks, keine Kosten; jeder Zustand auch mit axe geprüft), landen in `TestResults/screens/` (nicht eingecheckt):
+
+```bash
+WEIBEL_SCREENS=1 dotnet test tests/Weibel.Browser.Tests --filter-class "*ScreenshotTests"
+```
+
 Usability: Ein Durchgang aus Sicht der Persona mit einem echten Lauf über das Abo (0.81 USD) löste alle fünf Aufgaben ohne Hilfe; die Befunde zu Orientierung und Sprache sind behoben oder unter «Offene Fragen» der Spec. Protokoll: [`docs/usability-002.md`](docs/usability-002.md). Der Durchgang lief durch Claude als Persona, nicht mit einer Person ohne Projektkenntnis.
 
 ### Briefing erstellen und freigeben

@@ -12,7 +12,10 @@
 
 <div class="flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Briefings</h1>
-    <a href="" class="knopf-haupt" data-testid="neu">+ Neues Briefing</a>
+    @if (Items is { Count: > 0 })
+    {
+        <a href="" class="knopf-haupt" data-testid="neu">+ Neues Briefing</a>
+    }
 </div>
 
 @if (Items is null)

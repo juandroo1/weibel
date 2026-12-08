@@ -16,4 +16,5 @@ tests/
 specs/
 *.md
 .tools/
+TestResults/
 src/Weibel.Web/wwwroot/css/app.css

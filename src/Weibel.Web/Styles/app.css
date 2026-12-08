@@ -77,7 +77,7 @@
   }
 
   .knopf-haupt {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-muted;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-line disabled:text-muted disabled:shadow-none;
   }
 
   .knopf-neben {

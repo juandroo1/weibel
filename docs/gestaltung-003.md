@@ -10,18 +10,18 @@ Namen wie in `@theme`; in Klassen als `bg-<name>`, `text-<name>`, `border-<name>
 
 | Name | Wert | Verwendung |
 |---|---|---|
-| `canvas` | `#f2f4f7` | Hintergrund der Seite, Abzeichen «abgelehnt», «abgebrochen» |
-| `card` | `#ffffff` | Karten, Kopf, Fusszeile, Felder |
+| `canvas` | `#f2f4f7` | Hintergrund der Seite |
+| `card` | `#ffffff` | Karten, Kopf, Fusszeile, Felder, Abzeichen «abgelehnt», «abgebrochen» (mit Rand `line`) |
 | `ink` | `#111827` | Text |
-| `muted` | `#4b5563` | Nebentext, Hinweise unter Feldern, gesperrte Hauptschaltfläche |
-| `line` | `#e2e6ec` | Trennlinien und Rand von Karten (nur Schmuck, kein Bedienelement) |
+| `muted` | `#4b5563` | Nebentext, Hinweise unter Feldern, Schrift der gesperrten Hauptschaltfläche, Marke eines abgebrochenen Schritts |
+| `line` | `#e2e6ec` | Trennlinien und Rand von Karten (nur Schmuck, kein Bedienelement), Fläche der gesperrten Hauptschaltfläche |
 | `edge` | `#80899a` | Rand von Feldern und Nebenschaltflächen, ausstehende Schritte |
 | `accent` | `#2050c8` | Hauptschaltfläche, Links, Fokusrahmen, aktiver Schritt |
 | `accent-strong` | `#193fa0` | Hauptschaltfläche beim Überfahren, Text auf `accent-soft` |
 | `accent-soft` | `#e8eefc` | aktive Navigation, Hinweis Info, Abzeichen «in Arbeit» |
 | `ok` / `ok-soft` | `#17703a` / `#dcf2e3` | «freigegeben», «bereit», erledigte Schritte, Hinweis Erfolg |
-| `warn` / `warn-soft` | `#8f4700` / `#ffefd5` | «wartet auf dich», Zähler in der Navigation, Hinweis Warnung |
-| `error` / `error-soft` | `#b42318` / `#fde6e3` | Fehler, «nicht bereit», gefährliche Schaltfläche, Hinweis Fehler |
+| `warn` / `warn-soft` | `#8f4700` / `#ffefd5` | «wartet auf dich», Zähler in der Navigation, Hinweis Warnung, «nicht bereit», wenn ein Briefing trotzdem möglich ist |
+| `error` / `error-soft` | `#b42318` / `#fde6e3` | Fehler, «nicht bereit», wenn kein Briefing möglich ist, gefährliche Schaltfläche, Hinweis Fehler |
 | `mark` | `#ffe08a` | markierter Satz mit offenem Mangel im Briefing |
 
 Kein Rot als Akzent, kein Schweizerkreuz, kein Wappen, keine Elemente des Corporate Designs von Bund oder Parlament (AK-1.3). Rot nur für Fehler.
@@ -36,18 +36,19 @@ Jedes verwendete Paar, gerechnet nach WCAG 2.2. Mindestwerte: 4.5:1 für Text (1
 |---|---|---|---|---|
 | `ink` | `card` | Text auf Karten | 17.74:1 | 4.5:1 |
 | `ink` | `canvas` | Text auf dem Hintergrund | 16.10:1 | 4.5:1 |
-| `muted` | `card` | Nebentext auf Karten | 7.56:1 | 4.5:1 |
-| `muted` | `canvas` | Nebentext auf dem Hintergrund, Abzeichen «abgelehnt» | 6.86:1 | 4.5:1 |
+| `muted` | `card` | Nebentext auf Karten, Abzeichen «abgelehnt», «abgebrochen» | 7.56:1 | 4.5:1 |
+| `muted` | `canvas` | Nebentext auf dem Hintergrund | 6.86:1 | 4.5:1 |
 | `accent` | `card` | Links, Linkschaltfläche | 6.90:1 | 4.5:1 |
 | `accent` | `accent-soft` | Links auf getönter Fläche | 5.94:1 | 4.5:1 |
 | `accent-strong` | `card` | betonter Text und Links | 9.29:1 | 4.5:1 |
 | `accent-strong` | `accent-soft` | aktive Navigation, Abzeichen «in Arbeit» | 7.99:1 | 4.5:1 |
 | `white` | `accent` | Hauptschaltfläche | 6.90:1 | 4.5:1 |
 | `white` | `accent-strong` | Hauptschaltfläche beim Überfahren | 9.29:1 | 4.5:1 |
-| `white` | `muted` | Hauptschaltfläche gesperrt | 7.56:1 | 4.5:1 |
+| `muted` | `line` | Hauptschaltfläche gesperrt | 6.03:1 | 4.5:1 |
+| `white` | `muted` | Marke eines abgebrochenen Schritts | 7.56:1 | 3:1 |
 | `error` | `card` | gefährliche Schaltfläche | 6.57:1 | 4.5:1 |
 | `ok` | `ok-soft` | Abzeichen «freigegeben», «bereit» | 5.23:1 | 4.5:1 |
-| `warn` | `warn-soft` | Abzeichen «wartet auf dich», Zähler | 6.05:1 | 4.5:1 |
+| `warn` | `warn-soft` | Abzeichen «wartet auf dich», Zähler, «nicht bereit» ohne Sperre | 6.05:1 | 4.5:1 |
 | `error` | `error-soft` | Abzeichen «Fehler», «nicht bereit» | 5.51:1 | 4.5:1 |
 | `ink` | `accent-soft` | Text im Hinweis Info | 15.26:1 | 4.5:1 |
 | `ink` | `ok-soft` | Text im Hinweis Erfolg | 15.08:1 | 4.5:1 |
@@ -97,14 +98,14 @@ Grundformen als Klassen in `@layer components`, Strukturen als Razor-Komponenten
 
 | Baustein | Form | Zustände |
 |---|---|---|
-| `Button` | `knopf-haupt`, `knopf-neben`, `knopf-gefahr`, `knopf-link` | normal, überfahren, Fokus, gesperrt (`disabled`, Hauptschaltfläche grau). Pro Seite genau eine Hauptschaltfläche (AK-2.2). |
+| `Button` | `knopf-haupt`, `knopf-neben`, `knopf-gefahr`, `knopf-link` | normal, überfahren, Fokus, gesperrt (`disabled`, Hauptschaltfläche hellgrau mit grauer Schrift, ohne Schatten). Pro Seite genau eine Hauptschaltfläche (AK-2.2). |
 | Feld | `feld`, `feld-hinweis` | normal, Fokus, ungültig (Meldung beim Feld, `aria-invalid`, `aria-describedby`; Spec 002) |
 | `Card` | `karte`, `karte-titel` | mit Titel als `section` mit Überschrift, sonst `div` |
 | `Notice` | Karte mit getöntem Grund und Symbol | Info, Erfolg, Warnung, Fehler; `Live` für Meldungen nach einer Aktion (`status`, bei Fehlern `alert`) |
-| `StatusBadge` | `abzeichen` | wartet auf dich (Orange), in Arbeit (Blau), freigegeben (Grün), Fehler (Rot), abgelehnt, abgebrochen, unterbrochen |
+| `StatusBadge` | `abzeichen` | wartet auf dich (Orange), in Arbeit (Blau), freigegeben (Grün), Fehler (Rot), unterbrochen (Orange), abgelehnt und abgebrochen (Weiss mit Rand, damit sie auch auf dem Hintergrund sichtbar sind) |
 | `TechnicalDetails` | Karte mit `details`, «Technische Angaben» | eingeklappt, aufgeklappt; immer `data-technisch` |
-| `Stepper` | geordnete Liste der Schritte, gleichzeitige Schritte nebeneinander | ausstehend, in Arbeit (`aria-current="step"`), erledigt, fehlgeschlagen, übersprungen; Zustand auch als Text für Screenreader |
-| `ReadinessLine` | Liste mit Name und Abzeichen | wird geprüft, bereit, nicht bereit (mit Hinweis, was zu tun ist) |
+| `Stepper` | geordnete Liste der Schritte, gleichzeitige Schritte nebeneinander | ausstehend, in Arbeit (`aria-current="step"`), erledigt, fehlgeschlagen (Rot), übersprungen, abgebrochen (graue Marke, kein Fehler); Zustand auch als Text für Screenreader |
+| `ReadinessLine` | Liste mit Name und Abzeichen | wird geprüft, bereit, nicht bereit (mit Hinweis, was zu tun ist): Rot, wenn es den Start sperrt, Orange, wenn ein Briefing trotzdem möglich ist |
 | `Icon` | Inline-SVG, 20 × 20, Strich 2 Pixel | immer `aria-hidden`; die Bedeutung steht im Text daneben |
 
 Rahmen jeder Seite (`MainLayout`): Kopf mit «Weibel · Briefings für Termine im Bundeshaus», Navigation «Neues Briefing» und «Briefings» mit Zähler «wartet auf dich», Fusszeile «Nur öffentliche Daten aus dem Parlament und dem Fahrplan · Quellcode».

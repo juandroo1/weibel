@@ -59,8 +59,11 @@
                 <span id="thema-erkannt" class="sr-only" aria-live="polite">@Recognised</span>
             </Field>
 
-            <details id="weitere-angaben" open="@optionsOpen" class="mt-5 rounded-lg bg-canvas px-4 py-3">
-                <summary class="cursor-pointer font-semibold">Weitere Angaben: Zielhaltestelle, Sprache, Puffer</summary>
+            <details id="weitere-angaben" open="@optionsOpen" class="group mt-5 rounded-lg bg-canvas px-4 py-3">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+                    Weitere Angaben: Zielhaltestelle, Sprache, Puffer
+                    <span class="group-open:rotate-180"><Icon Name="IconName.ChevronDown" Class="size-5 text-muted" /></span>
+                </summary>
                 <div class="mt-4 grid gap-4 sm:grid-cols-3">
                     <Field Id="ziel" For="@nameof(NewRunForm.To)" Label="Zielhaltestelle" Hint="Standard: Bern" Context="describedBy">
                         <InputText @ref="toInput" id="ziel" @bind-Value="form.To" aria-describedby="@describedBy" autocomplete="off" class="feld" />

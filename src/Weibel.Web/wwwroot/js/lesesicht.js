@@ -2,7 +2,7 @@
 // this script, also with the keyboard. The script adds two things: «Alle aufklappen» / «Alle zuklappen», and a
 // reference [n] leads to its source: it opens the section with the sources, scrolls there and puts the focus on the
 // source. The page keeps its address: with <base href="/"> the browser would resolve «#quelle-1» against the root and
-// leave the page. Listeners on the document, so it works after the enhanced navigation of Blazor too; the click is taken
+// leave the page. A question in a dialog is scrolled to the middle of the window when it gets the focus. Listeners on the document, so it works after the enhanced navigation of Blazor too; the click is taken
 // while capturing, before Blazor sees the link. No inline script: the Content-Security-Policy allows only 'self'.
 (() => {
     'use strict';
@@ -49,6 +49,15 @@
         source.scrollIntoView({ block: 'center' });
         source.focus({ preventScroll: true });
     }, true);
+
+    // A question before approving, rejecting or cancelling gets the focus; on a small screen the browser scrolls only
+    // as far as needed and the question stays half hidden. Put it in the middle of the window.
+    document.addEventListener('focusin', (event) => {
+        const question = event.target instanceof Element ? event.target.closest('[role=alertdialog]') : null;
+        if (question) {
+            requestAnimationFrame(() => question.scrollIntoView({ block: 'center' }));
+        }
+    });
 
     // toggle does not bubble: listen while capturing.
     document.addEventListener('toggle', (event) => {

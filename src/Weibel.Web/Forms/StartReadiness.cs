@@ -53,7 +53,8 @@ public static class StartReadiness
         return model.Message == LlmReadiness.ContainerMessage ? ModelInContainer : ModelNotReady;
     }
 
+    /// <summary>One server alone does not stop the start (spec 001, AK-8.3): without both, it does.</summary>
     private static ReadinessItem Server(string name, McpCheckResult? result, string? consequence) => result is null
         ? new ReadinessItem(name, ReadinessState.Checking)
-        : new ReadinessItem(name, result.IsOk ? ReadinessState.Ready : ReadinessState.NotReady, consequence);
+        : new ReadinessItem(name, result.IsOk ? ReadinessState.Ready : ReadinessState.NotReady, consequence, Blocking: consequence is null);
 }

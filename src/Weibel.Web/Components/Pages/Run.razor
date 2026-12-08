@@ -432,7 +432,7 @@ else
         {
             null => (StepperState.Pending, (string?)null),
             StepState.Started when view.Result is { Status: RunStatus.AwaitingApproval } => (StepperState.Active, "wartet auf dich"),
-            StepState.Started when view.Result is { Status: RunStatus.Cancelled } => (StepperState.Failed, "abgebrochen"),
+            StepState.Started when view.Result is { Status: RunStatus.Cancelled } => (StepperState.Stopped, "abgebrochen"),
             StepState.Started when view.Result is not null => (StepperState.Failed, null),
             StepState.Started => (StepperState.Active, null),
             StepState.Completed => (StepperState.Done, null),
