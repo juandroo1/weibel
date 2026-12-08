@@ -14,7 +14,7 @@ public sealed record RunListItem(RunRecord Record, bool Interrupted)
 {
     public bool Waiting => Record.Status == RunStatus.AwaitingApproval;
 
-    public string StatusText => Interrupted ? "unterbrochen" : RunStatusText.German(Record.Status);
+    public string StatusText => Interrupted ? WebStatusText.Interrupted : WebStatusText.Of(Record.Status);
 
     public string CostText => FormatCost(Record.Usage.CostUsd, Record.Usage.CostEstimated);
 
@@ -36,8 +36,8 @@ public sealed record RunFilter(string Slug, string Label, Func<RunListItem, bool
 {
     public static IReadOnlyList<RunFilter> All { get; } =
     [
-        new("laeuft", "läuft", item => item.Record.Status == RunStatus.Running && !item.Interrupted),
-        new("wartet", "wartet auf Freigabe", item => item.Waiting),
+        new("laeuft", "in Arbeit", item => item.Record.Status == RunStatus.Running && !item.Interrupted),
+        new("wartet", "wartet auf dich", item => item.Waiting),
         new("freigegeben", "freigegeben", item => item.Record.Status == RunStatus.Approved),
         new("abgelehnt", "abgelehnt", item => item.Record.Status == RunStatus.Rejected),
         new("abgebrochen", "abgebrochen", item => item.Record.Status is RunStatus.Cancelled or RunStatus.BudgetExceeded),

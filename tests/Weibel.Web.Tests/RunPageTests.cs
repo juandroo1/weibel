@@ -91,9 +91,9 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.EndsWith("fertig", Text(page, "[data-step=Research]"), StringComparison.Ordinal);
         Assert.EndsWith("fertig", Text(page, "[data-step=Travel]"), StringComparison.Ordinal);
         Assert.EndsWith("wartet", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
-        Assert.Equal("läuft", Text(page, "[data-testid=status]"));
+        Assert.Equal("in Arbeit", Text(page, "[data-testid=status]"));
         Assert.Matches(@"^\d+ von 40$", Text(page, "[data-testid=aufrufe]"));
-        Assert.Equal("Status: läuft, Autor", Text(page, "[role=status]"));
+        Assert.Equal("Status: in Arbeit, Autor", Text(page, "[role=status]"));
         Assert.Contains("Du kannst die Seite verlassen", Text(page, "[data-testid=warten]"), StringComparison.Ordinal);
 
         await Click(page, "Lauf abbrechen");
@@ -165,7 +165,7 @@ public sealed class RunPageTests : IAsyncDisposable
 
         var page = Render(runId.Value);
 
-        Assert.Equal("läuft", Text(page, "[data-testid=status]"));
+        Assert.Equal("in Arbeit", Text(page, "[data-testid=status]"));
         Assert.Contains("Der Lauf läuft im CLI.", page.Markup, StringComparison.Ordinal);
         Assert.Empty(page.FindAll("button"));
     }
@@ -177,7 +177,7 @@ public sealed class RunPageTests : IAsyncDisposable
 
         var page = Render(runId.Value);
 
-        Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+        Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
         Assert.Contains($"weibel resume {runId}", page.Markup, StringComparison.Ordinal);
     }
 
@@ -208,7 +208,7 @@ public sealed class RunPageTests : IAsyncDisposable
 
         var page = Render(runId.Value);
 
-        Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+        Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
         Assert.Equal("Ablehnungen bisher: 0 von höchstens 3", Text(page, "[data-testid=ablehnungen]"));
         Assert.StartsWith(
             "Bitte genau prüfen: 2 offene Mängel des Prüf-Agents, 1 Satz ohne Beleg entfernt.", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
@@ -290,7 +290,7 @@ public sealed class RunPageTests : IAsyncDisposable
 
         page.WaitForAssertion(() => Assert.Equal("Ablehnungen bisher: 1 von höchstens 3", Text(page, "[data-testid=ablehnungen]")), TimeSpan.FromSeconds(20));
         Assert.Contains("nach Ablehnung 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
-        Assert.Equal("wartet auf Freigabe", Text(page, "[data-testid=status]"));
+        Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
 
         // Usability task 2.2, B2: the new version shows the comment it answers.
         page.WaitForAssertion(() => Assert.StartsWith(
