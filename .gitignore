@@ -485,6 +485,7 @@ $RECYCLE.BIN/
 .claude/settings.local.json
 # Runs, checkpoints and outputs (Docker volume weibel-data, local WEIBEL_DATA_DIR)
 /data/
+src/Weibel.Web/data/
 # evals/results/ is committed on purpose (basis for the README report)
 
 # Tailwind standalone CLI (downloaded by src/Weibel.Web/Tailwind.targets) and the CSS it generates
