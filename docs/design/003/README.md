@@ -32,13 +32,11 @@ Klare App-Oberfläche mit deutlicher Führung. Weisse Karten auf hellem Grau, du
 - Nicht im Bild: In der Web-UI bleibt die Leiste mit «Freigeben» auf dem Telefon unten sichtbar (Spec 002). In den ganzseitigen Bildschirmfotos steht sie darum am Ende.
 - Datum und Uhrzeit sind hier Textfelder; die Web-UI zeigt sie im Format des Browsers.
 
-## Zu entscheiden
+## Entscheid (08.12.2026)
 
-1. Richtung A, B oder eine Mischung (z. B. Schrift und Ruhe von A, Zwei-Spalten-Freigabe von B).
-2. Anzeige der Erkennung: Zeile unter dem Feld (A) oder Abzeichen im Feld (B).
-3. Übersicht: Kosten als Spalte ab 1024 Pixeln (B) oder nur beim einzelnen Briefing (A).
-4. Farbe für «wartet auf dich»: Akzent (A) oder Orange (B).
-5. Filter «Nicht abgeschlossen» fasst Fehler, abgelehnt und abgebrochen zusammen (beide Entwürfe); einverstanden?
+Gewählt ist **B «Arbeitsplatz»** in allen Punkten: Erkennung als Abzeichen im Feld, Kosten als Spalte der Übersicht ab 1024 Pixeln, «wartet auf dich» in Orange, Filter «Nicht abgeschlossen» für Fehler, abgelehnt und abgebrochen.
+
+Ergänzt (AK-2.5): Die Abschnitte des Briefings lassen sich auf- und zuklappen, mit «Alle aufklappen». Offen sind «Worum es geht» und jeder Abschnitt mit einem markierten Satz. Ab 1024 Pixeln bleibt die Spalte mit Prüfergebnis und Entscheidung beim Scrollen stehen; auf dem Telefon folgt die Entscheidung nach dem Briefing (in der Web-UI als Leiste unten). Die Freigabeseite von B zeigt das bereits; A bleibt als Vergleich unverändert.
 
 ## Schriften
 

@@ -32,65 +32,98 @@
     </div>
     <p class="mt-1.5 text-muted">Termin am 14.12.2026 um 14:30 im Bundeshaus · Anreise ab St. Gallen</p>
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start">
-      <section aria-labelledby="entscheid" class="karte border-warn/40 bg-warn-soft lg:col-start-2 lg:row-start-1">
-        <h2 id="entscheid" class="karte-titel">Bitte lies das Briefing und entscheide.</h2>
-        <p class="mt-2 text-[15px]">Die Belege sind geprüft. <strong>1 Mangel ist offen</strong>; der Satz ist im Text markiert.</p>
-        <div class="mt-3 rounded-lg bg-white p-3 text-[15px]">
-          <span class="abzeichen bg-error-soft text-error">schwer</span>
-          <p class="mt-2">«Er beantragt Verpflichtungskredite von rund 3,4 Milliarden Franken.»</p>
-          <p class="mt-1 text-muted">Die Quelle [1] nennt diesen Betrag nicht.</p>
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <article aria-label="Briefing" class="karte order-2 py-2 sm:py-2 lg:order-none lg:col-start-1">
+        <div class="flex items-center justify-between border-b border-line py-2.5">
+          <p class="text-sm text-muted">5 Abschnitte · 1 markierter Satz</p>
+          <button type="button" class="text-sm font-semibold text-accent hover:underline">Alle aufklappen</button>
         </div>
-      </section>
-
-      <article class="karte lg:col-start-1 lg:row-span-3 lg:row-start-1">
-        <div class="prose max-w-[68ch] prose-headings:font-semibold prose-h2:text-lg prose-a:text-accent">
-          <h2>Worum es geht</h2>
-          <p>Der Bundesrat hat die Armeebotschaft 2026 am 20.03.2026 verabschiedet <a href="#q1">[1]</a>. <mark class="rounded bg-mark px-1 text-ink">Er beantragt Verpflichtungskredite von rund 3,4 Milliarden Franken <a href="#q1">[1]</a>.</mark> Im Zentrum stehen die bodengestützte Luftverteidigung (IRIS-T SLM: 1 Milliarde Franken; Ersatz der Fliegerabwehrsysteme kleinerer Reichweite: 800 Millionen), der Schutz vor Mini-Drohnen (70 Millionen), der Ersatz des Radars TAFLIR (150 Millionen) und die elektronische Kriegführung (240 Millionen) <a href="#q1">[1]</a>.</p>
-
-          <h2>Stand des Geschäfts</h2>
-          <p>Der Ständerat behandelte die Armeebotschaft 2026 am 16.06.2026 (Votum Salzmann) <a href="#q2">[2]</a>. Der Nationalrat behandelte sie am 15.09.2026 <a href="#q3">[3]</a><a href="#q4">[4]</a>. Laut Bundesrat Martin Pfister umfasst die Vorlage drei Bundesbeschlüsse: 2,44 Milliarden Franken für Rüstungsbeschaffungen, 562 Millionen für das Immobilienprogramm und 394 Millionen für die Kampfflugzeuge F-35A <a href="#q3">[3]</a>.</p>
-
-          <h2>Positionen im Rat</h2>
-          <p>Bundesrat Martin Pfister sagte im Nationalrat am 15.09.2026, die Armeebotschaft 2026 nehme eine Priorisierung der Rüstungsvorhaben vor <a href="#q3">[3]</a>. Heinz Theiler (RL, NR) beantragte am 15.09.2026 im Namen der FDP-Liberalen Fraktion Eintreten auf alle drei Entwürfe und Zustimmung im Sinne der Kommissionsmehrheit <a href="#q4">[4]</a>. Werner Salzmann (V, SR) bat den Ständerat am 16.06.2026, auf alle drei Bundesbeschlüsse einzutreten <a href="#q2">[2]</a>.</p>
-
-          <h2>Anreise</h2>
-          <p><strong>Empfehlung:</strong> ab 11:37 St. Gallen, an 13:58 Bern, 1 Umstieg</p>
-          <ul>
-            <li>IR 13: St. Gallen 11:37 (Gleis 1) → Winterthur 12:22 (Gleis 3)</li>
-            <li>IC 81: Winterthur 12:30 (Gleis 4) → Bern 13:58 (Gleis 8)</li>
-          </ul>
-          <p>Danach rund 10 Minuten zu Fuss zum Bundeshaus, Ankunft ca. 14:08.</p>
-
-          <h2>Quellen</h2>
-          <ol class="text-sm">
-            <li id="q1">26.025 Armeebotschaft 2026, <a href="https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260025">parlament.ch</a></li>
-            <li id="q2">Salzmann Werner (V), Ständerat, 16.06.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=71958#votum6">Amtliches Bulletin</a></li>
-            <li id="q3">Pfister Martin, Nationalrat, 15.09.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=82312#votum25">Amtliches Bulletin</a></li>
-            <li id="q4">Theiler Heinz (RL), Nationalrat, 15.09.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=82312#votum15">Amtliches Bulletin</a></li>
-          </ol>
-        </div>
+          <details class="group border-b border-line last:border-b-0" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <h2 class="text-lg font-semibold">Worum es geht</h2>
+              <span class="flex items-center gap-2 text-sm text-muted"><span class="abzeichen hidden bg-mark text-ink sm:inline-flex">1 markierter Satz</span><svg aria-hidden="true" class="size-5 shrink-0 text-muted transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7.5l5 5 5-5"/></svg></span>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 prose-a:text-accent">
+              <p>Der Bundesrat hat die Armeebotschaft 2026 am 20.03.2026 verabschiedet <a href="#q1">[1]</a>. <mark class="rounded bg-mark px-1 text-ink">Er beantragt Verpflichtungskredite von rund 3,4 Milliarden Franken <a href="#q1">[1]</a>.</mark> Im Zentrum stehen die bodengestützte Luftverteidigung (IRIS-T SLM: 1 Milliarde Franken; Ersatz der Fliegerabwehrsysteme kleinerer Reichweite: 800 Millionen), der Schutz vor Mini-Drohnen (70 Millionen), der Ersatz des Radars TAFLIR (150 Millionen) und die elektronische Kriegführung (240 Millionen) <a href="#q1">[1]</a>.</p>
+            </div>
+          </details>
+          <details class="group border-b border-line last:border-b-0">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <h2 class="text-lg font-semibold">Stand des Geschäfts</h2>
+              <span class="flex items-center gap-2 text-sm text-muted"><svg aria-hidden="true" class="size-5 shrink-0 text-muted transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7.5l5 5 5-5"/></svg></span>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 prose-a:text-accent">
+              <p>Der Ständerat behandelte die Armeebotschaft 2026 am 16.06.2026 (Votum Salzmann) <a href="#q2">[2]</a>. Der Nationalrat behandelte sie am 15.09.2026 <a href="#q3">[3]</a><a href="#q4">[4]</a>. Laut Bundesrat Martin Pfister umfasst die Vorlage drei Bundesbeschlüsse: 2,44 Milliarden Franken für Rüstungsbeschaffungen, 562 Millionen für das Immobilienprogramm und 394 Millionen für die Kampfflugzeuge F-35A <a href="#q3">[3]</a>.</p>
+            </div>
+          </details>
+          <details class="group border-b border-line last:border-b-0">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <h2 class="text-lg font-semibold">Positionen im Rat</h2>
+              <span class="flex items-center gap-2 text-sm text-muted"><svg aria-hidden="true" class="size-5 shrink-0 text-muted transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7.5l5 5 5-5"/></svg></span>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 prose-a:text-accent">
+              <p>Bundesrat Martin Pfister sagte im Nationalrat am 15.09.2026, die Armeebotschaft 2026 nehme eine Priorisierung der Rüstungsvorhaben vor <a href="#q3">[3]</a>. Heinz Theiler (RL, NR) beantragte am 15.09.2026 im Namen der FDP-Liberalen Fraktion Eintreten auf alle drei Entwürfe und Zustimmung im Sinne der Kommissionsmehrheit <a href="#q4">[4]</a>. Werner Salzmann (V, SR) bat den Ständerat am 16.06.2026, auf alle drei Bundesbeschlüsse einzutreten <a href="#q2">[2]</a>.</p>
+            </div>
+          </details>
+          <details class="group border-b border-line last:border-b-0">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <h2 class="text-lg font-semibold">Anreise</h2>
+              <span class="flex items-center gap-2 text-sm text-muted"><span>ab 11:37, an 13:58</span><svg aria-hidden="true" class="size-5 shrink-0 text-muted transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7.5l5 5 5-5"/></svg></span>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 prose-a:text-accent">
+              <p><strong>Empfehlung:</strong> ab 11:37 St. Gallen, an 13:58 Bern, 1 Umstieg</p>
+              <ul>
+                <li>IR 13: St. Gallen 11:37 (Gleis 1) → Winterthur 12:22 (Gleis 3)</li>
+                <li>IC 81: Winterthur 12:30 (Gleis 4) → Bern 13:58 (Gleis 8)</li>
+              </ul>
+              <p>Danach rund 10 Minuten zu Fuss zum Bundeshaus, Ankunft ca. 14:08.</p>
+            </div>
+          </details>
+          <details class="group border-b border-line last:border-b-0">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <h2 class="text-lg font-semibold">Quellen</h2>
+              <span class="flex items-center gap-2 text-sm text-muted"><span>4</span><svg aria-hidden="true" class="size-5 shrink-0 text-muted transition group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7.5l5 5 5-5"/></svg></span>
+            </summary>
+            <div class="prose max-w-[68ch] pb-5 prose-a:text-accent">
+              <ol class="text-sm">
+                <li id="q1">26.025 Armeebotschaft 2026, <a href="https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260025">parlament.ch</a></li>
+                <li id="q2">Salzmann Werner (V), Ständerat, 16.06.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=71958#votum6">Amtliches Bulletin</a></li>
+                <li id="q3">Pfister Martin, Nationalrat, 15.09.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=82312#votum25">Amtliches Bulletin</a></li>
+                <li id="q4">Theiler Heinz (RL), Nationalrat, 15.09.2026, <a href="https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=82312#votum15">Amtliches Bulletin</a></li>
+              </ol>
+            </div>
+          </details>
       </article>
-
-      <section aria-labelledby="aktionen" class="karte lg:col-start-2 lg:row-start-2">
-        <h2 id="aktionen" class="karte-titel">Deine Entscheidung</h2>
-        <div class="mt-4 grid gap-2.5">
-          <button type="button" class="knopf-haupt">Freigeben</button>
-          <button type="button" class="knopf-neben">Ablehnen mit Kommentar</button>
-          <a href="briefings.html" class="py-1.5 text-center text-sm font-semibold text-accent hover:underline">Später entscheiden</a>
-        </div>
-        <p class="mt-3 border-t border-line pt-3 text-sm text-muted">Abgelehnt: 0 von 3 Mal. Mit einem Kommentar schreibt Weibel das Briefing neu.</p>
-      </section>
-
-      <details class="karte text-sm lg:col-start-2 lg:row-start-3" data-technisch>
-        <summary class="cursor-pointer font-semibold">Technische Angaben</summary>
-        <dl class="mt-3 space-y-2">
-          <div><dt class="text-muted">Kosten</dt><dd>0.84 USD, 23 LLM-Aufrufe</dd></div>
-          <div><dt class="text-muted">Dauer</dt><dd>3 Min. 12 s</dd></div>
-          <div><dt class="text-muted">Lauf-ID</dt><dd>20261208-101203-4f2a</dd></div>
-          <div><dt class="text-muted">Trace</dt><dd><a href="#" class="text-accent hover:underline">im Aspire Dashboard</a></dd></div>
-        </dl>
-      </details>
+      <!-- Auf dem Telefon einzeln (Hinweis vor, Entscheidung nach dem Briefing); ab 1024 Pixeln eine Spalte, die beim Lesen stehen bleibt. -->
+      <aside class="contents lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:block lg:space-y-6">
+        <section aria-labelledby="entscheid" class="karte order-1 border-warn/40 bg-warn-soft lg:order-none">
+          <h2 id="entscheid" class="karte-titel">Bitte lies das Briefing und entscheide.</h2>
+          <p class="mt-2 text-[15px]">Die Belege sind geprüft. <strong>1 Mangel ist offen</strong>; der Satz ist im Text markiert.</p>
+          <div class="mt-3 rounded-lg bg-white p-3 text-[15px]">
+            <span class="abzeichen bg-error-soft text-error">schwer</span>
+            <p class="mt-2">«Er beantragt Verpflichtungskredite von rund 3,4 Milliarden Franken.»</p>
+            <p class="mt-1 text-muted">Die Quelle [1] nennt diesen Betrag nicht.</p>
+          </div>
+        </section>
+        <section aria-labelledby="aktionen" class="karte order-3 lg:order-none">
+          <h2 id="aktionen" class="karte-titel">Deine Entscheidung</h2>
+          <div class="mt-4 grid gap-2.5">
+            <button type="button" class="knopf-haupt">Freigeben</button>
+            <button type="button" class="knopf-neben">Ablehnen mit Kommentar</button>
+            <a href="briefings.html" class="py-1.5 text-center text-sm font-semibold text-accent hover:underline">Später entscheiden</a>
+          </div>
+          <p class="mt-3 border-t border-line pt-3 text-sm text-muted">Abgelehnt: 0 von 3 Mal. Mit einem Kommentar schreibt Weibel das Briefing neu.</p>
+        </section>
+        <details class="karte order-4 text-sm lg:order-none" data-technisch>
+          <summary class="cursor-pointer font-semibold">Technische Angaben</summary>
+          <dl class="mt-3 space-y-2">
+            <div><dt class="text-muted">Kosten</dt><dd>0.84 USD, 23 LLM-Aufrufe</dd></div>
+            <div><dt class="text-muted">Dauer</dt><dd>3 Min. 12 s</dd></div>
+            <div><dt class="text-muted">Lauf-ID</dt><dd>20261208-101203-4f2a</dd></div>
+            <div><dt class="text-muted">Trace</dt><dd><a href="#" class="text-accent hover:underline">im Aspire Dashboard</a></dd></div>
+          </dl>
+        </details>
+      </aside>
     </div>
   </main>
 
