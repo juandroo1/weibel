@@ -265,7 +265,8 @@ else
         {
             if (!IsWorking && record is { ActiveSeconds: > 0 } done)
             {
-                return Format(TimeSpan.FromSeconds(done.ActiveSeconds));
+                // Rounded as in the summary of the result (usability task 2.2 of spec 003, U4).
+                return RunResultView.Duration(done.ActiveSeconds);
             }
 
             var start = view?.StartedAt ?? record!.CreatedAt;
@@ -439,6 +440,12 @@ else
             StepState.Skipped => (StepperState.Skipped, null),
             _ => (StepperState.Failed, null),
         };
+        // After a rejection the decision comes again once the briefing is rewritten (usability task 2.2 of spec 003, U3).
+        if (step == RunStep.Approval && state == StepperState.Done && view.Resumed && view.Steps.ContainsKey(RunStep.Author))
+        {
+            (state, label) = (StepperState.Pending, null);
+        }
+
         if (step == RunStep.FactCheck && current?.State == StepState.Started)
         {
             (state, label) = EvidenceCheck(state, label);

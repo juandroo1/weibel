@@ -11,6 +11,7 @@ using Weibel.Core.Budget;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
 using Weibel.Web.Components.Pages;
+using Weibel.Web.Components.Runs;
 using Weibel.Web.Hosting;
 using Weibel.Web.Runs;
 using Weibel.Workflow.Output;
@@ -182,12 +183,14 @@ public sealed class RunPageTests : IAsyncDisposable
         // Usability task 2.2 of spec 002, B3: after an approval the head said 0:00, the result 1:55.
         var runId = await SaveAsync(RunStatus.Failed, "Abgebrochen.");
         var record = (await fixture.Store.LoadAsync(runId, Token))!;
-        await fixture.Store.SaveAsync(record with { ActiveSeconds = 115.4 }, Token);
+        await fixture.Store.SaveAsync(record with { ActiveSeconds = 115.6 }, Token);
 
         var page = Render(runId.Value);
 
         Assert.Equal("Dauer", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
-        Assert.Equal("1:55", Text(page, "[data-testid=zeit]"));
+        // Rounded as in the summary of the result (usability task 2.2 of spec 003, U4: 2:34 above, 2:35 below).
+        Assert.Equal("1:56", Text(page, "[data-testid=zeit]"));
+        Assert.Equal(RunResultView.Duration(115.6), Text(page, "[data-testid=zeit]"));
     }
 
     [Fact]
@@ -286,7 +289,7 @@ public sealed class RunPageTests : IAsyncDisposable
         var notice = page.Find("[data-testid=hinweis]");
         Assert.Equal("Bitte lies das Briefing und entscheide.", notice.QuerySelector("h2")!.TextContent);
         Assert.Equal(
-            ["2 Mängel sind offen; die Sätze sind im Text markiert.", "1 Satz ohne Beleg wurde entfernt."],
+            ["2 Mängel sind offen; die Sätze sind im Text markiert.", "1 Satz wurde entfernt, weil Weibel ihn nicht prüfen konnte. Welcher und warum, steht im Prüfvermerk (aufgeklappt)."],
             notice.QuerySelectorAll(":scope > p").Select(p => p.TextContent.Trim()));
         var issues = page.FindAll("[data-testid=maengel] li");
         Assert.Equal(2, issues.Count);
@@ -372,6 +375,67 @@ public sealed class RunPageTests : IAsyncDisposable
         - [1] 23.055 Ausbau Bahninfrastruktur, https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20230055
         - [2] Roth David (S), Nationalrat, 26.02.2024, https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin#votum3
         """;
+
+    private const string BriefingWithNote = """
+        # Briefing: Ausbau Bahninfrastruktur
+
+        Termin: 08.12.2026 10:00, Bundeshaus, Bern
+
+        ## Worum geht es
+
+        Der Bundesrat beantragt 16,4 Milliarden Franken [1].
+
+        ## Prüfvermerk
+
+        Entfernte Sätze:
+
+        - «Die Vernehmlassung wurde eröffnet.» (mehrere Sätze in einem Eintrag)
+
+        ## Quellen
+
+        - [1] 23.055 Ausbau Bahninfrastruktur, https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20230055
+        """;
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public async Task Removed_sentences_open_the_check_note_that_names_them(int removed, bool open)
+    {
+        // Usability task 2.2 of spec 003, U1: the notice said «ohne Beleg» for a sentence removed for its form, and the
+        // sentence stood only in the closed «Prüfvermerk».
+        var runId = await WaitingRunAsync(removed: removed, markdown: BriefingWithNote);
+        var approval = (await fixture.Store.LoadApprovalAsync(runId, Token))!;
+        await fixture.Store.SaveApprovalAsync(runId, approval with { Passed = false }, Token);
+
+        var page = Render(runId.Value);
+
+        var note = page.FindAll("article details[data-abschnitt]").Single(section => section.QuerySelector("summary h2 > span")!.TextContent.Trim() == "Prüfvermerk");
+        Assert.Equal(open, note.HasAttribute("open"));
+        var sentences = page.FindAll("[data-testid=hinweis] > p").Select(p => p.TextContent.Trim()).ToList();
+        Assert.DoesNotContain(sentences, sentence => sentence.Contains("ohne Beleg", StringComparison.Ordinal));
+        // The failed check is said only when no removal explains it.
+        Assert.Equal(open ? ["1 Satz wurde entfernt, weil Weibel ihn nicht prüfen konnte. Welcher und warum, steht im Prüfvermerk (aufgeklappt)."] : ["Die Prüfung der Belege ist nicht bestanden."], sentences);
+    }
+
+    [Fact]
+    public async Task After_a_rejection_the_decision_comes_again_and_is_not_shown_as_done()
+    {
+        // Usability task 2.2 of spec 003, U3: while the author rewrote, «Deine Freigabe» was ticked as done.
+        var runId = await WaitingRunAsync();
+        var page = Render(runId.Value);
+        gate.Close();
+
+        await Click(page, "Ablehnen mit Kommentar");
+        await Type(page, "#kommentar", "Bitte die Position des Bundesrats ergänzen.");
+        await Click(page, "Ablehnung senden");
+        await RunCoordinatorTests.UntilAuthorStarted(coordinator, runId);
+
+        page.WaitForAssertion(() => Assert.Equal("active", page.Find("[data-step=Author]").GetAttribute("data-step-state")), TimeSpan.FromSeconds(20));
+        Assert.Equal("pending", page.Find("[data-step=Approval]").GetAttribute("data-step-state"));
+        Assert.Single(page.FindAll("[data-step-state=active]"));
+        gate.Open();
+        page.WaitForAssertion(() => Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]")), TimeSpan.FromSeconds(20));
+    }
 
     [Fact]
     public async Task Approving_with_open_defects_asks_first_and_then_writes_the_output()
@@ -505,6 +569,8 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
         Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]"));
         Assert.Equal("0", Text(page, "[data-testid=revisionen]"));
+        // Usability task 2.2 of spec 003, U5: the automatic rounds, not the person's rejections.
+        Assert.Equal("Nach Prüfung überarbeitet", page.Find("[data-testid=revisionen]").PreviousElementSibling!.TextContent);
         Assert.Equal("0", Text(page, "[data-testid=ablehnungen]"));
         Assert.Equal("im Terminal", Text(page, "[data-testid=gestartet]"));
         Assert.Matches(@"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$", Text(page, "[data-testid=freigegeben]"));

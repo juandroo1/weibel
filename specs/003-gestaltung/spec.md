@@ -107,4 +107,6 @@ Als Nutzerin will ich keinen Lauf starten können, der aus bekannten Gründen si
 - Dunkelmodus nach Systemeinstellung?
 - Eigenes Logo oder Wortmarke für Weibel?
 - Prüfung der Anmeldung der Claude-Code-CLI (nicht nur, ob sie startet): `claude auth status --json` meldet sie ohne Modellaufruf (Feld `loggedIn`, geprüft mit Version 2.1.339 in Task 0.1). Die Ausgabe enthält persönliche Angaben; nur `loggedIn` dürfte gelesen werden.
-- Alle offenen Fragen aus Spec 002 bleiben offen, ausser «Sprache der Oberfläche» (US-5) und «Usability-Test mit einer Person ohne Projektkenntnis» (Task 2.2).
+- Sprache des Prüfvermerks in `briefing.md`: «deterministische Mängel», «Revisionsrunden», «mehrere Sätze in einem Eintrag» und «Prüfer» sind für die Persona unverständlich (Usability-Durchgang, `docs/usability-003.md`, U2). Der Prüfvermerk kommt aus dem Workflow; eine Änderung braucht eine eigene Spec und einen Eval-Lauf.
+- Usability-Test mit einer Person ohne Projektkenntnis: Task 2.2 lief wie in Spec 002 mit Claude als Persona (Entscheid Sandro); der Test mit einem Menschen bleibt offen.
+- Alle offenen Fragen aus Spec 002 bleiben offen, ausser «Sprache der Oberfläche» (US-5).
