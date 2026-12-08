@@ -32,7 +32,7 @@ else
                 </Notice>
             }
 
-            <BriefingReader Briefing="rendered!" Label="Briefing zur Freigabe" />
+            <BriefingReader Briefing="rendered!" Label="Briefing zur Freigabe" OpenNote="@(approval!.RemovedSentences > 0)" />
         </div>
 
         <aside aria-label="Prüfung und Entscheidung" class="contents lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:block lg:max-h-[calc(100vh-3rem)] lg:space-y-6 lg:overflow-y-auto">
@@ -199,7 +199,9 @@ else
 
     /// <summary>
     /// The result of the check in sentences (AK-3.2 of spec 002, AK-4.3 of spec 003): open defects, removed sentences and
-    /// a failed fact check; usability task 2.2 of spec 002, B1: also without defects.
+    /// a failed fact check; usability task 2.2 of spec 002, B1: also without defects. Usability task 2.2 of spec 003, U1: a
+    /// sentence is removed for more reasons than a missing source, and the reader needs to know where it is named; the
+    /// failed check is only said when no removal explains it.
     /// </summary>
     private IEnumerable<string> CheckSentences
     {
@@ -218,10 +220,12 @@ else
 
             if (approval!.RemovedSentences > 0)
             {
-                yield return approval.RemovedSentences == 1 ? "1 Satz ohne Beleg wurde entfernt." : $"{approval.RemovedSentences} Sätze ohne Beleg wurden entfernt.";
+                yield return approval.RemovedSentences == 1
+                    ? "1 Satz wurde entfernt, weil Weibel ihn nicht prüfen konnte. Welcher und warum, steht im Prüfvermerk (aufgeklappt)."
+                    : $"{approval.RemovedSentences} Sätze wurden entfernt, weil Weibel sie nicht prüfen konnte. Welche und warum, steht im Prüfvermerk (aufgeklappt).";
             }
 
-            if (!approval.Passed)
+            if (!approval.Passed && approval.RemovedSentences == 0)
             {
                 yield return "Die Prüfung der Belege ist nicht bestanden.";
             }

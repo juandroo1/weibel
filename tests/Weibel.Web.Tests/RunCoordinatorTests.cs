@@ -485,12 +485,15 @@ public sealed class RunCoordinatorResumeSpanTests
     }
 }
 
-/// <summary>Chat client that answers only once its gate is open; cancellation ends the wait.</summary>
+/// <summary>Chat client that answers only while its gate is open; cancellation ends the wait.</summary>
 internal sealed class GateChatClient(IChatClient inner) : IChatClient
 {
-    private readonly TaskCompletionSource open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource open = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public void Open() => open.TrySetResult();
+
+    /// <summary>Holds the next answers again, e.g. the rewrite after a rejection.</summary>
+    public void Close() => open = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {

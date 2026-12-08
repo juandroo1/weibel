@@ -12,6 +12,9 @@ namespace Weibel.Workflow.Output;
 /// <summary>The «Prüfvermerk» (AK-5.4, AK-6.1) in the language of the request.</summary>
 public static partial class BriefingMarkdown
 {
+    /// <summary>The heading of the «Prüfvermerk» in every language, for the web UI to find the section.</summary>
+    public static IReadOnlyList<string> NoteHeadings { get; } = [NoteTexts.German.Heading, NoteTexts.French.Heading];
+
     public static string Note(FactCheckNote note, BriefingLanguage language)
     {
         ArgumentNullException.ThrowIfNull(note);
