@@ -50,7 +50,7 @@ Als Nutzerin will ich auf einen Blick sehen, was ich angeben muss und ob alles b
 - AK-3.3: Die letzten Briefings unter dem Formular zeigen Status, Thema und Termin in der neuen Gestaltung.
 - AK-3.4: Thema und Geschäftsnummer stehen in einem Feld «Thema oder Geschäftsnummer».
   - Besteht die Eingabe nur aus einer Nummer im Format der Geschäftsnummern (zwei Ziffern, Punkt, drei oder vier Ziffern, z. B. `24.012`), gilt sie als Geschäftsnummer, sonst als Thema. Leerzeichen am Anfang und Ende zählen nicht.
-  - Unter dem Feld steht beim Tippen, was erkannt wurde («Erkannt: Geschäftsnummer 24.012» bzw. «Erkannt: Thema»).
+  - Beim Tippen zeigt ein Abzeichen im Feld, was erkannt wurde («Geschäftsnummer erkannt» bzw. «Thema erkannt»; auf dem Telefon unter dem Feld). Screenreader lesen mit dem Feld «Erkannt: Geschäftsnummer 24.012» bzw. «Erkannt: Thema» (Entscheidungsprotokoll, Task 1.1).
   - Besteht die Eingabe nur aus Ziffern und Punkten, ohne das Format zu treffen (z. B. `1234`, `24.12`), erscheint beim Feld die Meldung «Geschäftsnummern haben die Form 24.012.»; sie wird nicht als Thema verwendet.
   - Meldungen des Intake zu Thema oder Geschäftsnummer stehen bei diesem Feld. Intake, CLI (`--topic`, `--business`) und die Daten der Läufe bleiben unverändert.
 
