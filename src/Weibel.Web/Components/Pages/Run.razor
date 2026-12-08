@@ -6,6 +6,7 @@
 @using Weibel.Web.Forms
 @using Weibel.Web.Hosting
 @using Weibel.Web.Runs
+@using Weibel.Workflow.Output
 @implements IDisposable
 @inject RunCoordinator Coordinator
 @inject RunStore Store
@@ -44,133 +45,163 @@ else
 
     <p role="status" aria-live="polite" class="sr-only">@Announcement</p>
 
-    <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div class="min-w-0 space-y-4">
-            @if (view?.IsActive == true)
-            {
-                @* Usability task 2.2 of spec 002, B5: how long to wait and that leaving the page does not stop it. *@
-                <Notice data-testid="warten">@RunPageText.Waiting</Notice>
-            }
+    @if (Deciding || Done)
+    {
+        @* Waiting for the decision or approved (spec 003, AK-4.3, AK-4.4): the progress steps give way to the briefing. *@
+        @foreach (var outage in view?.Outages ?? [])
+        {
+            <Notice Kind="NoticeKind.Warning" Class="mt-6" data-testid="ausfall">@OutageText(outage)</Notice>
+        }
 
-            @foreach (var outage in view?.Outages ?? [])
-            {
-                <Notice Kind="NoticeKind.Warning" data-testid="ausfall">@OutageText(outage)</Notice>
-            }
+        if (Deciding)
+        {
+            <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Locked="LockedElsewhere" OnDecided="Decided" Technical="TechnicalPart" />
+        }
+        else
+        {
+            <RunResultView RunId="runId" Technical="TechnicalPart" />
+        }
+    }
+    else
+    {
+        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div class="min-w-0 space-y-4">
+                @if (view?.IsActive == true)
+                {
+                    @* Usability task 2.2 of spec 002, B5: how long to wait and that leaving the page does not stop it. *@
+                    <Notice data-testid="warten">@RunPageText.Waiting</Notice>
+                }
 
-            @if (RunningElsewhere)
-            {
-                <Notice data-testid="terminal">@RunPageText.InTerminal</Notice>
-            }
-
-            @if (interrupted)
-            {
-                <Notice Kind="NoticeKind.Warning" Title="@RunPageText.InterruptedTitle" data-testid="meldung">
-                    <p class="mt-1">@RunPageText.InterruptedText</p>
-                    <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
-                </Notice>
-            }
-            else if (Status == RunStatus.Rejected)
-            {
-                <Notice Title="@RunPageText.RejectedTitle(Settings.Weibel.Workflow.MaxRejections)" data-testid="meldung">
-                    <p class="mt-1">@RunPageText.RejectedText</p>
-                    <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
-                </Notice>
-            }
-            else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
-            {
-                <Notice Kind="@(Status == RunStatus.Failed ? NoticeKind.Error : NoticeKind.Warning)" Title="@RunPageText.EndTitle(Status, Message)" data-testid="meldung">
-                    <p class="mt-1">@RunPageText.EndText(Status)</p>
-                    <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
-                </Notice>
-            }
-
-            @if (view is not null)
-            {
-                <section aria-labelledby="ablauf" class="karte">
-                    <h2 id="ablauf" class="karte-titel">Ablauf</h2>
-                    <Stepper Stages="Stages" class="mt-4" />
-
-                    @if (view.IsActive)
-                    {
-                        <div class="mt-5 border-t border-line pt-5">
-                            @if (!confirming)
-                            {
-                                <button type="button" @ref="cancelButton" @onclick="AskCancel" class="knopf-gefahr">Abbrechen</button>
-                            }
-                            else
-                            {
-                                <div role="alertdialog" aria-labelledby="abbrechen-frage" aria-describedby="abbrechen-folge" tabindex="-1" @ref="confirmation" class="rounded-xl border border-error/30 bg-error-soft p-4">
-                                    <p id="abbrechen-frage" class="font-semibold">Briefing wirklich abbrechen?</p>
-                                    <p id="abbrechen-folge" class="mt-1">Es entsteht kein Briefing. Die bisherigen Kosten bleiben, und es lässt sich nicht fortsetzen.</p>
-                                    <div class="mt-3 flex flex-wrap gap-3">
-                                        <Button Variant="ButtonVariant.Danger" OnClick="ConfirmCancel">Ja, abbrechen</Button>
-                                        <Button OnClick="KeepRunning">Weiterlaufen lassen</Button>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
-                </section>
-            }
-        </div>
-
-        <TechnicalDetails data-testid="technisch">
-            <dl class="space-y-2">
-                <div>
-                    <dt class="text-muted">Kosten</dt>
-                    <dd data-testid="kosten">@Usage.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD@(Usage.CostEstimated ? " (geschätzt)" : "")</dd>
-                </div>
-                <div>
-                    <dt class="text-muted">LLM-Aufrufe</dt>
-                    <dd data-testid="aufrufe">@Usage.LlmCalls von höchstens @Settings.Weibel.Budget.MaxLlmCalls</dd>
-                </div>
-                <div>
-                    <dt class="text-muted">Lauf-ID</dt>
-                    <dd class="font-mono text-[13px] break-all" data-testid="lauf-id">@runId</dd>
-                </div>
-                <div>
-                    <dt class="text-muted">@(TraceIds.Count > 1 ? "Traces im Aspire Dashboard" : "Trace im Aspire Dashboard")</dt>
-                    <dd data-testid="traces">
-                        @if (TraceIds.Count == 0)
-                        {
-                            <span>Zu diesem Lauf gibt es keinen Trace.</span>
-                        }
-                        @for (var i = 0; i < TraceIds.Count; i++)
-                        {
-                            @* One link per trace of the run (AK-4.3 of spec 002): the start and every continuation after a decision. *@
-                            @(i > 0 ? ", " : "")<a href="@TraceUrl(TraceIds[i])" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent hover:underline">@(TraceIds.Count == 1 ? "öffnen" : i == 0 ? "Start" : $"Fortsetzung {i}")</a>
-                        }
-                    </dd>
-                </div>
                 @foreach (var outage in view?.Outages ?? [])
                 {
-                    <div>
-                        <dt class="text-muted">@outage.Server.DisplayName nicht erreichbar</dt>
-                        <dd>@outage.Reason</dd>
-                    </div>
+                    <Notice Kind="NoticeKind.Warning" data-testid="ausfall">@OutageText(outage)</Notice>
                 }
-                @if (TechnicalMessage is { Length: > 0 } message)
-                {
-                    <div>
-                        <dt class="text-muted">Meldung</dt>
-                        <dd class="break-words" data-testid="technische-meldung">@message</dd>
-                    </div>
-                }
-            </dl>
-        </TechnicalDetails>
-    </div>
 
-    @if (!interrupted && Status == RunStatus.AwaitingApproval)
-    {
-        <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Locked="LockedElsewhere" OnDecided="Decided" />
-    }
-    else if (!interrupted && Status == RunStatus.Approved)
-    {
-        <RunResultView RunId="runId" />
+                @if (RunningElsewhere)
+                {
+                    <Notice data-testid="terminal">@RunPageText.InTerminal</Notice>
+                }
+
+                @if (interrupted)
+                {
+                    <Notice Kind="NoticeKind.Warning" Title="@RunPageText.InterruptedTitle" data-testid="meldung">
+                        <p class="mt-1">@RunPageText.InterruptedText</p>
+                        <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
+                    </Notice>
+                }
+                else if (Status == RunStatus.Rejected)
+                {
+                    <Notice Title="@RunPageText.RejectedTitle(Settings.Weibel.Workflow.MaxRejections)" data-testid="meldung">
+                        <p class="mt-1">@RunPageText.RejectedText</p>
+                        <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
+                    </Notice>
+                }
+                else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
+                {
+                    <Notice Kind="@(Status == RunStatus.Failed ? NoticeKind.Error : NoticeKind.Warning)" Title="@RunPageText.EndTitle(Status, Message)" data-testid="meldung">
+                        <p class="mt-1">@RunPageText.EndText(Status)</p>
+                        <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
+                    </Notice>
+                }
+
+                @if (view is not null)
+                {
+                    <section aria-labelledby="ablauf" class="karte">
+                        <h2 id="ablauf" class="karte-titel">Ablauf</h2>
+                        <Stepper Stages="Stages" class="mt-4" />
+
+                        @if (view.IsActive)
+                        {
+                            <div class="mt-5 border-t border-line pt-5">
+                                @if (!confirming)
+                                {
+                                    <button type="button" @ref="cancelButton" @onclick="AskCancel" class="knopf-gefahr">Abbrechen</button>
+                                }
+                                else
+                                {
+                                    <div role="alertdialog" aria-labelledby="abbrechen-frage" aria-describedby="abbrechen-folge" tabindex="-1" @ref="confirmation" class="rounded-xl border border-error/30 bg-error-soft p-4">
+                                        <p id="abbrechen-frage" class="font-semibold">Briefing wirklich abbrechen?</p>
+                                        <p id="abbrechen-folge" class="mt-1">Es entsteht kein Briefing. Die bisherigen Kosten bleiben, und es lässt sich nicht fortsetzen.</p>
+                                        <div class="mt-3 flex flex-wrap gap-3">
+                                            <Button Variant="ButtonVariant.Danger" OnClick="ConfirmCancel">Ja, abbrechen</Button>
+                                            <Button OnClick="KeepRunning">Weiterlaufen lassen</Button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+
+            @TechnicalPart
+        </div>
     }
 }
 
 @code {
+    /// <summary>«Technische Angaben»: in the right column of every state of the page (spec 003, AK-5.1).</summary>
+    private RenderFragment TechnicalPart => __builder =>
+    {
+            <TechnicalDetails data-testid="technisch">
+                <dl class="space-y-2">
+                    <div>
+                        <dt class="text-muted">Kosten</dt>
+                        <dd data-testid="kosten">@Usage.CostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD@(Usage.CostEstimated ? " (geschätzt)" : "")</dd>
+                    </div>
+                    <div>
+                        <dt class="text-muted">LLM-Aufrufe</dt>
+                        <dd data-testid="aufrufe">@Usage.LlmCalls von höchstens @Settings.Weibel.Budget.MaxLlmCalls</dd>
+                    </div>
+                    <div>
+                        <dt class="text-muted">Lauf-ID</dt>
+                        <dd class="font-mono text-[13px] break-all" data-testid="lauf-id">@runId</dd>
+                    </div>
+                    <div>
+                        <dt class="text-muted">@(TraceIds.Count > 1 ? "Traces im Aspire Dashboard" : "Trace im Aspire Dashboard")</dt>
+                        <dd data-testid="traces">
+                            @if (TraceIds.Count == 0)
+                            {
+                                <span>Zu diesem Lauf gibt es keinen Trace.</span>
+                            }
+                            @for (var i = 0; i < TraceIds.Count; i++)
+                            {
+                                @* One link per trace of the run (AK-4.3 of spec 002): the start and every continuation after a decision. *@
+                                @(i > 0 ? ", " : "")<a href="@TraceUrl(TraceIds[i])" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent hover:underline">@(TraceIds.Count == 1 ? "öffnen" : i == 0 ? "Start" : $"Fortsetzung {i}")</a>
+                            }
+                        </dd>
+                    </div>
+                    @if (Done && HasReport)
+                    {
+                        <div>
+                            <dt class="text-muted">Bericht des Laufs</dt>
+                            <dd><a href="@RunFiles.Url(runId!, RunOutput.ReportFile)" download="@RunOutput.ReportFile" class="font-semibold text-accent hover:underline" data-testid="bericht">@RunOutput.ReportFile</a></dd>
+                        </div>
+                    }
+                    @foreach (var outage in view?.Outages ?? [])
+                    {
+                        <div>
+                            <dt class="text-muted">@outage.Server.DisplayName nicht erreichbar</dt>
+                            <dd>@outage.Reason</dd>
+                        </div>
+                    }
+                    @if (TechnicalMessage is { Length: > 0 } message)
+                    {
+                        <div>
+                            <dt class="text-muted">Meldung</dt>
+                            <dd class="break-words" data-testid="technische-meldung">@message</dd>
+                        </div>
+                    }
+                </dl>
+            </TechnicalDetails>
+    };
+
+    private bool Deciding => !interrupted && Status == RunStatus.AwaitingApproval;
+
+    private bool Done => !interrupted && Status == RunStatus.Approved;
+
+    private bool HasReport => runId is not null && File.Exists(Path.Combine(Store.RunDirectory(runId), RunOutput.ReportFile));
+
     private static readonly RunStep[] SequentialSteps = [RunStep.Author, RunStep.FactCheck, RunStep.Reviewer, RunStep.Cleanup, RunStep.Approval, RunStep.Output];
 
     private RunId? runId;

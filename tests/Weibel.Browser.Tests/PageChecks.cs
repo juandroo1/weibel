@@ -69,7 +69,7 @@ internal static class PageChecks
             () => [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
               .filter(e => !e.disabled && e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true })
                 && !e.closest('details:not([open]) > :not(summary)'))
-              .map(e => e.outerHTML.slice(0, 80))
+              .map((e, i) => { e.dataset.e2e = i; return `${i}: ${e.outerHTML.slice(0, 80)}`; })
             """);
         var reached = new List<string>();
         string? previous = null;
@@ -90,7 +90,8 @@ internal static class PageChecks
                   const e = document.activeElement;
                   if (!e || e === document.body) return null;
                   const style = getComputedStyle(e);
-                  return [e.outerHTML.slice(0, 80), style.outlineStyle, style.outlineWidth];
+                  // Marked by the list above: equal beginnings of markup (e.g. the sections) stay apart.
+                  return [`${e.dataset.e2e ?? '?'}: ${e.outerHTML.slice(0, 80)}`, style.outlineStyle, style.outlineWidth];
                 }
                 """);
             // A date or time field takes several presses of Tab (day, month, year); the end is the page or the first again.

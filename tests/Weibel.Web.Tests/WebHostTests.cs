@@ -180,9 +180,9 @@ public partial class WebHostTests
         var css = await client.GetStringAsync(href, Token);
 
         Assert.StartsWith("css/app.", href, StringComparison.Ordinal);
-        // .bg-amber-100 and .text-amber-950 come only from the briefing renderer (Briefing/), .prose from the typography plugin;
+        // .bg-mark and .bg-warn-soft come also from the briefing renderer (Briefing/), .prose from the typography plugin;
         // .knopf-haupt and .karte from @layer components, the colours from @theme (design foundation of spec 003).
-        foreach (var name in (string[])[".bg-accent-soft", ".text-accent-strong", ".bg-warn-soft", ".knopf-haupt", ".knopf-gefahr", ".karte", ".abzeichen", ".sr-only", ".max-w-6xl", ".prose", ".bg-amber-100", ".text-inherit", ".bg-emerald-800", ".wrap-break-word", ".border-l-sky-800"])
+        foreach (var name in (string[])[".bg-accent-soft", ".text-accent-strong", ".bg-warn-soft", ".knopf-haupt", ".knopf-gefahr", ".karte", ".abzeichen", ".sr-only", ".max-w-6xl", ".prose", ".bg-mark", ".text-ink", ".bg-ok-soft", ".lg\\:sticky", ".group-open\\:rotate-180", ".wrap-break-word", ".border-l-sky-800"])
         {
             Assert.Contains(name, css, StringComparison.Ordinal);
         }

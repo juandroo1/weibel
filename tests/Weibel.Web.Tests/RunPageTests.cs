@@ -68,8 +68,9 @@ public sealed class RunPageTests : IAsyncDisposable
 
     private static string Text(IRenderedComponent<Run> page, string selector) => page.Find(selector).TextContent.Trim();
 
+    /// <summary>Clicks the first button with this label: «Deine Entscheidung» comes before the bar for phones.</summary>
     private static Task Click(IRenderedComponent<Run> page, string label) =>
-        page.InvokeAsync(() => page.FindAll("button").Single(button => button.TextContent.Trim() == label).ClickAsync(new MouseEventArgs()));
+        page.InvokeAsync(() => page.FindAll("button").First(button => button.TextContent.Trim() == label).ClickAsync(new MouseEventArgs()));
 
     private async Task<RunId> SaveAsync(RunStatus status, string? message = null, params string[] traces)
     {
@@ -279,19 +280,96 @@ public sealed class RunPageTests : IAsyncDisposable
         var page = Render(runId.Value);
 
         Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
-        Assert.Equal("Ablehnungen bisher: 0 von höchstens 3", Text(page, "[data-testid=ablehnungen]"));
-        Assert.StartsWith(
-            "Bitte genau prüfen: 2 offene Mängel des Prüf-Agents, 1 Satz ohne Beleg entfernt.", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
+        Assert.Equal("Abgelehnt: 0 von 3 Mal. Mit einem Kommentar schreibt Weibel das Briefing neu.", Text(page, "[data-testid=ablehnungen]"));
+        var notice = page.Find("[data-testid=hinweis]");
+        Assert.Equal("Bitte lies das Briefing und entscheide.", notice.QuerySelector("h2")!.TextContent);
+        Assert.Equal(
+            ["2 Mängel sind offen; die Sätze sind im Text markiert.", "1 Satz ohne Beleg wurde entfernt."],
+            notice.QuerySelectorAll(":scope > p").Select(p => p.TextContent.Trim()));
+        var issues = page.FindAll("[data-testid=maengel] li");
+        Assert.Equal(2, issues.Count);
+        Assert.StartsWith("schwer", issues[0].TextContent.Trim(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Satz im Text nicht gefunden", issues[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("Satz im Text nicht gefunden", issues[1].TextContent, StringComparison.Ordinal);
         Assert.Empty(page.FindAll("[data-testid=geprueft]"));
         Assert.Empty(page.FindAll("[data-testid=letzter-kommentar]"));
-        Assert.Contains("– Satz im Text nicht gefunden", Text(page, "[data-testid=hinweis]"), StringComparison.Ordinal);
-        Assert.StartsWith("Briefing:", Text(page, "article h1"), StringComparison.Ordinal);
+
+        // The reading view (spec 003, AK-2.5): the progress steps give way; the subject stands in the head of the page.
+        Assert.Empty(page.FindAll("[data-step]"));
+        Assert.Empty(page.FindAll("article h1"));
+        Assert.Equal("1 markierter Satz", Text(page, "article [data-testid=markiert]"));
         var mark = page.Find("article mark");
         Assert.Equal(RunFixture.Sentence.TrimEnd('.') + " [1].", mark.TextContent);
         Assert.Equal("Mangel (schwer): Problem 1", page.Find($"#{mark.GetAttribute("aria-describedby")}").TextContent);
+        Assert.True(mark.Closest("details")!.HasAttribute("open"));
         Assert.All(page.FindAll("article a[target]"), link => Assert.Equal("noopener noreferrer", link.GetAttribute("rel")));
+
+        // The decision in its column, and the same two actions in the bar for phones.
         Assert.True(HasButton(page, "Freigeben") && HasButton(page, "Ablehnen mit Kommentar") && HasButton(page, "Später entscheiden"));
+        var bar = page.Find("[data-testid=aktionsleiste]");
+        Assert.Equal(["Freigeben", "Ablehnen"], bar.QuerySelectorAll("button").Select(button => button.TextContent.Trim()));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
+
+    [Fact]
+    public async Task The_sections_of_the_briefing_are_closed_except_the_first_and_the_marked_ones()
+    {
+        var runId = await WaitingRunAsync(markdown: SectionedBriefing);
+
+        var page = Render(runId.Value);
+
+        var sections = page.FindAll("article details[data-abschnitt]");
+        Assert.Equal(["Worum geht es", "Positionen", "Anreise", "Quellen"], sections.Select(section => section.QuerySelector("summary h2 > span")!.TextContent.Trim()));
+        Assert.Equal([true, false, false, false], sections.Select(section => section.HasAttribute("open")));
+        Assert.Equal("4 Abschnitte", Text(page, "[data-testid=abschnitte]"));
+        Assert.Equal("Alle aufklappen", Text(page, "[data-alle-abschnitte]"));
+        Assert.Equal("false", page.Find("[data-alle-abschnitte]").GetAttribute("aria-expanded"));
+        Assert.Equal("ab 09:01, an 09:14", sections[2].QuerySelector("[data-testid=kurz]")!.TextContent);
+        Assert.Equal("2 Quellen", sections[3].QuerySelector("[data-testid=kurz]")!.TextContent);
+        Assert.Equal("Termin: 08.12.2026 10:00, Bundeshaus, Bern", Text(page, "[data-testid=einleitung]"));
+        Assert.Equal("Die Belege sind geprüft, es sind keine Mängel offen. Die Einzelheiten stehen im Prüfvermerk am Ende des Briefings.",
+            Text(page, "[data-testid=geprueft] > p"));
+    }
+
+    [Fact]
+    public async Task A_marked_sentence_opens_its_section()
+    {
+        var runId = await WaitingRunAsync(markdown: SectionedBriefing);
+        var approval = (await fixture.Store.LoadApprovalAsync(runId, Token))!;
+        await fixture.Store.SaveApprovalAsync(
+            runId, approval with { OpenReviewIssues = [new ReviewIssue("S1", "Die SVP lehnte den Ausbau ab [2].", "Quelle sagt das nicht.", ReviewSeverity.Minor)] }, Token);
+
+        var page = Render(runId.Value);
+
+        var sections = page.FindAll("article details[data-abschnitt]");
+        Assert.Equal([true, true, false, false], sections.Select(section => section.HasAttribute("open")));
+        Assert.Equal("1 markierter Satz", sections[1].QuerySelector("[data-testid=markiert]")!.TextContent);
+        Assert.Equal("4 Abschnitte · 1 markierter Satz", Text(page, "[data-testid=abschnitte]"));
+        Assert.Equal("leicht", Text(page, "[data-testid=maengel] .abzeichen"));
+    }
+
+    private const string SectionedBriefing = """
+        # Briefing: Ausbau Bahninfrastruktur
+
+        Termin: 08.12.2026 10:00, Bundeshaus, Bern
+
+        ## Worum geht es
+
+        Der Bundesrat beantragt 16,4 Milliarden Franken [1].
+
+        ## Positionen
+
+        Die SVP lehnte den Ausbau ab [2].
+
+        ## Anreise
+
+        **Empfehlung:** ab 08.12.2026 09:01 Muri bei Bern, an 09:14 Bern
+
+        ## Quellen
+
+        - [1] 23.055 Ausbau Bahninfrastruktur, https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20230055
+        - [2] Roth David (S), Nationalrat, 26.02.2024, https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin#votum3
+        """;
 
     [Fact]
     public async Task Approving_with_open_defects_asks_first_and_then_writes_the_output()
@@ -306,11 +384,12 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
 
         await Click(page, "Freigeben");
+        Assert.Empty(page.FindAll("[data-testid=aktionsleiste]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
         await Click(page, "Ja, freigeben");
 
-        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
-        Assert.Empty(page.FindAll("[data-step=Research]"));
-        Assert.Equal("done", page.Find("[data-step=Output]").GetAttribute("data-step-state"));
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+        Assert.Empty(page.FindAll("[data-step]"));
         Assert.True(File.Exists(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.BriefingFile)));
     }
 
@@ -323,9 +402,9 @@ public sealed class RunPageTests : IAsyncDisposable
 
         await Click(page, "Freigeben");
 
-        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
-        Assert.Equal("done", page.Find("[data-step=Output]").GetAttribute("data-step-state"));
-        Assert.Equal(["Approval", "Output"], page.FindAll("[data-step]").Select(step => step.GetAttribute("data-step")));
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+        Assert.Empty(page.FindAll("[data-step]"));
+        Assert.Equal("im Browser", Text(page, "[data-testid=freigegeben]")[^10..]);
         Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
     }
 
@@ -335,11 +414,12 @@ public sealed class RunPageTests : IAsyncDisposable
         var runId = await WaitingRunAsync();
         var page = Render(runId.Value);
         Assert.Empty(page.FindAll("[data-testid=hinweis]"));
-        Assert.StartsWith("Geprüft: Faktencheck bestanden, keine offenen Mängel.", Text(page, "[data-testid=geprueft]"), StringComparison.Ordinal);
+        Assert.StartsWith("Die Belege sind geprüft, es sind keine Mängel offen.", Text(page, "[data-testid=geprueft] > p"), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-testid=maengel]"));
 
         await Click(page, "Freigeben");
 
-        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
+        page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
     }
 
     [Fact]
@@ -349,8 +429,10 @@ public sealed class RunPageTests : IAsyncDisposable
         var page = Render(runId.Value);
 
         await Click(page, "Ablehnen mit Kommentar");
+        Assert.Empty(page.FindAll("[data-testid=aktionsleiste]"));
         await Click(page, "Ablehnung senden");
-        Assert.Equal("Bitte schreibe einen Kommentar: Was soll der Autor ändern?", Text(page, "#kommentar-fehler"));
+        Assert.Equal("Bitte schreibe einen Kommentar: Was soll Weibel ändern?", Text(page, "#kommentar-fehler"));
+        Assert.Empty(Blocklist.Words(page.Markup));
         Assert.Equal("true", page.Find("#kommentar").GetAttribute("aria-invalid"));
         Assert.Contains("kommentar-fehler", page.Find("#kommentar").GetAttribute("aria-describedby"), StringComparison.Ordinal);
         Assert.Equal(RunStatus.AwaitingApproval, (await fixture.Store.LoadAsync(runId, Token))!.Status);
@@ -358,16 +440,13 @@ public sealed class RunPageTests : IAsyncDisposable
         await Type(page, "#kommentar", "Bitte die Position des Bundesrats ergänzen.");
         await Click(page, "Ablehnung senden");
 
-        page.WaitForAssertion(() => Assert.Equal("Ablehnungen bisher: 1 von höchstens 3", Text(page, "[data-testid=ablehnungen]")), TimeSpan.FromSeconds(20));
-        Assert.Contains("Briefing überarbeiten", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
-        Assert.Contains("nach deinem Kommentar 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.StartsWith("Abgelehnt: 1 von 3 Mal.", Text(page, "[data-testid=ablehnungen]"), StringComparison.Ordinal), TimeSpan.FromSeconds(20));
         Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
 
         // Usability task 2.2, B2: the new version shows the comment it answers.
-        page.WaitForAssertion(() => Assert.StartsWith(
-            "Kommentar zur Ablehnung 1 «Bitte die Position des Bundesrats ergänzen.»",
-            string.Join(' ', page.Find("[data-testid=letzter-kommentar]").Children.Select(child => child.TextContent.Trim())),
-            StringComparison.Ordinal));
+        var comment = page.Find("[data-testid=letzter-kommentar]");
+        Assert.Contains("Dein Kommentar zur Ablehnung 1", comment.TextContent, StringComparison.Ordinal);
+        Assert.Contains("«Bitte die Position des Bundesrats ergänzen.»", comment.TextContent, StringComparison.Ordinal);
         Assert.Equal(1, (await fixture.Store.LoadAsync(runId, Token))!.Rejections);
     }
 
@@ -391,9 +470,11 @@ public sealed class RunPageTests : IAsyncDisposable
 
         var page = Render(runId.Value);
 
-        Assert.Contains("wartet im Terminal auf eine Entscheidung", Text(page, "[data-testid=gesperrt]"), StringComparison.Ordinal);
+        Assert.StartsWith("Dieses Briefing wartet im Terminal auf deine Entscheidung.", Text(page, "[data-testid=gesperrt]"), StringComparison.Ordinal);
         Assert.False(HasButton(page, "Freigeben"));
-        Assert.NotEmpty(page.FindAll("article h1"));
+        Assert.Empty(page.FindAll("[data-testid=aktionsleiste]"));
+        Assert.NotEmpty(page.FindAll("article details"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
@@ -419,27 +500,34 @@ public sealed class RunPageTests : IAsyncDisposable
         var page = Render(runId.Value);
 
         Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
-        Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]"));
+        Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind bereit.", Text(page, "[data-testid=ergebnis]"));
         Assert.Equal("0", Text(page, "[data-testid=revisionen]"));
         Assert.Equal("0", Text(page, "[data-testid=ablehnungen]"));
-        Assert.Equal("CLI", Text(page, "[data-testid=gestartet]"));
-        Assert.EndsWith("im CLI", Text(page, "[data-testid=freigegeben]"), StringComparison.Ordinal);
-        Assert.Matches(@"^\d+\.\d{2} USD", Text(page, "[data-testid=kosten-bericht]"));
+        Assert.Equal("im Terminal", Text(page, "[data-testid=gestartet]"));
+        Assert.EndsWith("im Terminal", Text(page, "[data-testid=freigegeben]"), StringComparison.Ordinal);
         Assert.Matches(@"^\d+:\d{2}$", Text(page, "[data-testid=dauer]"));
+        Assert.Empty(page.FindAll("[data-step]"));
 
+        // AK-4.4 of spec 003: the two files are the main action; the report of the run is a technical detail.
         var downloads = page.FindAll("[data-testid=downloads] a");
-        Assert.Equal(
-            [$"runs/{runId}/files/briefing.md", $"runs/{runId}/files/anreise.ics", $"runs/{runId}/files/run-report.json"],
-            downloads.Select(link => link.GetAttribute("href")));
-        Assert.Equal(["briefing.md", "anreise.ics", "run-report.json"], downloads.Select(link => link.GetAttribute("download")));
-        Assert.Equal("Briefing (briefing.md)", downloads[0].TextContent);
+        Assert.Equal([$"runs/{runId}/files/briefing.md", $"runs/{runId}/files/anreise.ics"], downloads.Select(link => link.GetAttribute("href")));
+        Assert.Equal(["briefing.md", "anreise.ics"], downloads.Select(link => link.GetAttribute("download")));
+        Assert.Equal(["Briefing herunterladen", "Kalenderdatei herunterladen"], downloads.Select(link => link.TextContent.Trim()));
+        Assert.All(downloads, link => Assert.Contains("knopf-haupt", link.ClassName, StringComparison.Ordinal));
+        var report = page.Find("[data-technisch] [data-testid=bericht]");
+        Assert.Equal("run-report.json", report.GetAttribute("download"));
+        Assert.Matches(@"^\d+\.\d{2} USD", Text(page, "[data-technisch] [data-testid=kosten]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
         Assert.Empty(page.FindAll("[data-testid=fehlend]"));
         Assert.StartsWith("Öffne die Kalenderdatei nach dem Herunterladen", Text(page, "[data-testid=kalender-hinweis]"), StringComparison.Ordinal);
 
         var article = page.Find("article[aria-label='Freigegebenes Briefing']");
         Assert.Contains("stolzes Eisenbahnland", article.TextContent, StringComparison.Ordinal);
         Assert.Empty(article.QuerySelectorAll("mark"));
-        Assert.Empty(page.FindAll("button"));
+
+        // No decision any more: the only button opens and closes the sections.
+        Assert.Equal(["Alle aufklappen"], page.FindAll("button").Select(button => button.TextContent.Trim()));
+        Assert.Equal([true], page.FindAll("article details").Take(1).Select(section => section.HasAttribute("open")));
     }
 
     [Fact]
@@ -452,8 +540,23 @@ public sealed class RunPageTests : IAsyncDisposable
 
         Assert.Contains("keine Zusammenfassung", Text(page, "[data-testid=ohne-bericht]"), StringComparison.Ordinal);
         Assert.Equal(["briefing.md", "anreise.ics"], page.FindAll("[data-testid=downloads] a").Select(link => link.GetAttribute("download")));
-        Assert.StartsWith("Nicht im Datenordner: run-report.json.", Text(page, "[data-testid=fehlend]"), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-testid=fehlend]"));
+        Assert.Empty(page.FindAll("[data-testid=bericht]"));
         Assert.NotEmpty(page.FindAll("article"));
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Fact]
+    public async Task An_approved_run_without_its_calendar_file_says_so()
+    {
+        var runId = await RunCoordinatorDecisionTests.ApprovedCliRunAsync(fixture);
+        File.Delete(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.CalendarFile));
+
+        var page = Render(runId.Value);
+
+        Assert.Equal(["briefing.md"], page.FindAll("[data-testid=downloads] a").Select(link => link.GetAttribute("download")));
+        Assert.StartsWith("Nicht vorhanden: anreise.ics.", Text(page, "[data-testid=fehlend]"), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-testid=kalender-hinweis]"));
     }
 
     [Fact]

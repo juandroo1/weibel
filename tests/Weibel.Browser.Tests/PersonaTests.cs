@@ -90,43 +90,71 @@ public sealed partial class PersonaTests
             await page.Locator("#thema").FillAsync("Ausbau Bahninfrastruktur");
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Briefing erstellen" }));
 
-            // 2. Lauf: progress until the run waits for the approval; the live region says so.
+            // 2. Briefing: progress until it waits for the decision; the live region says so.
             await Expect(page).ToHaveURLAsync(RunPage());
             var runUrl = page.Url;
             await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf dich");
             await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: wartet auf dich");
-            await Expect(page.Locator("#freigabe")).ToBeVisibleAsync();
-            await Expect(page.Locator("article mark")).ToHaveCountAsync(1);
-            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 0 von höchstens 3");
-            await PageChecks.CheckAsync(page, $"Lauf wartet, {screen}");
-            var approve = page.GetByRole(AriaRole.Button, new() { Name = "Freigeben", Exact = true });
+            await Expect(page.Locator("#entscheid")).ToHaveTextAsync("Bitte lies das Briefing und entscheide.");
+            await Expect(page.Locator("article mark")).ToBeVisibleAsync();
+            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync(new Regex("^Abgelehnt: 0 von 3 Mal\\."));
+            await PageChecks.CheckAsync(page, $"Briefing wartet, {screen}");
+            var sections = page.Locator("article details[data-abschnitt]");
+            var all = page.Locator("[data-alle-abschnitte]");
+
+            // Spec 003, AK-2.5: «Alle aufklappen» opens every section, and a reference opens the closed sources.
+            await Press(all);
+            await Expect(all).ToHaveTextAsync("Alle zuklappen");
+            Assert.All(await sections.EvaluateAllAsync<bool[]>("list => list.map(e => e.open)"), Assert.True);
+            await PageChecks.CheckAsync(page, $"Briefing aufgeklappt, {screen}");
+            await Press(all);
+            await Expect(all).ToHaveTextAsync("Alle aufklappen");
+            Assert.All(await sections.EvaluateAllAsync<bool[]>("list => list.map(e => e.open)"), Assert.False);
+            await Press(all);
+            var sources = page.Locator("article details:has(li[id^=quelle-])");
+            await Press(sources.Locator("summary"));
+            await Expect(sources).ToHaveJSPropertyAsync("open", false);
+            await Press(page.Locator("article details[open] a.quellenverweis").First);
+            await Expect(sources).ToHaveJSPropertyAsync("open", true);
+            await Expect(sources.Locator("li[id^=quelle-]").First).ToBeFocusedAsync();
+            await Expect(page).ToHaveURLAsync(runUrl);
+
+            ILocator approve;
             if (!keyboard)
             {
-                // The bar of actions stays at the bottom of the screen while the briefing is read (AK-7.3): scrolled to
-                // the start of the briefing, the bar lies over its text at the lower edge.
+                // AK-4.3: on phones the bar with the actions stays at the bottom of the screen while the briefing is read.
+                var bar = page.GetByTestId("aktionsleiste");
                 await page.Locator("article").EvaluateAsync("e => e.scrollIntoView({ block: 'start' })");
-                var bar = await page.Locator("section[aria-labelledby=freigabe] .sticky").EvaluateAsync<double[]>("e => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]");
+                var edges = await bar.EvaluateAsync<double[]>("e => [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]");
                 var article = await page.Locator("article").EvaluateAsync<double>("e => e.getBoundingClientRect().bottom");
-                Assert.True(bar[1] <= height + 0.5 && bar[1] >= height - 0.5, $"Aktionsleiste endet bei {bar[1]} Pixel, Fenster {height} Pixel hoch.");
-                Assert.True(article > bar[0], "Die Aktionsleiste liegt nicht über dem Briefing.");
+                Assert.True(edges[1] <= height + 0.5 && edges[1] >= height - 0.5, $"Aktionsleiste endet bei {edges[1]} Pixel, Fenster {height} Pixel hoch.");
+                Assert.True(article > edges[0], "Die Aktionsleiste liegt nicht über dem Briefing.");
+                approve = bar.GetByRole(AriaRole.Button, new() { Name = "Freigeben", Exact = true });
                 var box = (await approve.BoundingBoxAsync())!;
                 Assert.True(box.Y >= 0 && box.Y + box.Height <= height, $"Freigeben bei {box.Y} bis {box.Y + box.Height} Pixel.");
             }
             else
             {
-                await PageChecks.KeyboardReachesEverythingAsync(page, "Lauf wartet");
+                // AK-4.3: from 1024 pixels the decision stands beside the briefing and stays while scrolling.
+                await Expect(page.GetByTestId("aktionsleiste")).ToBeHiddenAsync();
+                approve = page.GetByRole(AriaRole.Complementary, new() { Name = "Prüfung und Entscheidung" }).GetByRole(AriaRole.Button, new() { Name = "Freigeben", Exact = true });
+                await page.Locator("footer").ScrollIntoViewIfNeededAsync();
+                var box = (await approve.BoundingBoxAsync())!;
+                Assert.True(box.Y >= 0 && box.Y + box.Height <= height, $"Freigeben nach dem Scrollen bei {box.Y} bis {box.Y + box.Height} Pixel.");
+                await PageChecks.KeyboardReachesEverythingAsync(page, "Briefing wartet");
             }
 
             // 3. Reject: the comment is required; then the author revises and the run waits again.
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnen mit Kommentar" }));
             await Expect(page.Locator("#kommentar")).ToBeFocusedAsync();
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnung senden" }));
-            await Expect(page.Locator("#kommentar-fehler")).ToHaveTextAsync("Bitte schreibe einen Kommentar: Was soll der Autor ändern?");
+            await Expect(page.Locator("#kommentar-fehler")).ToHaveTextAsync("Bitte schreibe einen Kommentar: Was soll Weibel ändern?");
             await Expect(page.Locator("#kommentar")).ToHaveAttributeAsync("aria-invalid", "true");
             await PageChecks.CheckAsync(page, $"Ablehnung ohne Kommentar, {screen}");
             await page.Locator("#kommentar").FillAsync("Bitte das Datum der Zustimmung belegen.");
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ablehnung senden" }));
-            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("Ablehnungen bisher: 1 von höchstens 3");
+            await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync(new Regex("^Abgelehnt: 1 von 3 Mal\\."));
+            await Expect(page.GetByTestId("letzter-kommentar")).ToContainTextAsync("Bitte das Datum der Zustimmung belegen.");
             await Expect(page.GetByTestId("status")).ToHaveTextAsync("wartet auf dich");
 
             // 4. Approve despite the open defect: the page asks first, with the focus on the question.
@@ -136,7 +164,8 @@ public sealed partial class PersonaTests
             await Expect(question.Locator("#freigeben-frage")).ToHaveTextAsync("Trotz 1 offenen Mangels freigeben?");
             await PageChecks.CheckAsync(page, $"Rückfrage vor der Freigabe, {screen}");
             await Press(page.GetByRole(AriaRole.Button, new() { Name = "Ja, freigeben" }));
-            await Expect(page.GetByTestId("ergebnis")).ToHaveTextAsync("Freigegeben: Briefing und Kalenderdatei sind geschrieben.");
+            await Expect(page.GetByTestId("ergebnis")).ToHaveTextAsync("Freigegeben: Briefing und Kalenderdatei sind bereit.");
+            await Expect(page.GetByTestId("downloads").Locator("a.knopf-haupt")).ToHaveCountAsync(2);
             await Expect(page.GetByTestId("ablehnungen")).ToHaveTextAsync("1");
             await Expect(page.Locator("p[role=status]")).ToHaveTextAsync("Status: freigegeben");
             await PageChecks.CheckAsync(page, $"Ergebnis, {screen}");

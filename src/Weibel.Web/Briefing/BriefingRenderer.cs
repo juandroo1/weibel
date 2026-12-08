@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
 
@@ -12,7 +13,22 @@ using Weibel.Agents.Review;
 namespace Weibel.Web.Briefing;
 
 /// <summary>A briefing as HTML, and the open defects whose sentence was not found in the text.</summary>
-public sealed record RenderedBriefing(string Html, IReadOnlyList<ReviewIssue> Unmarked);
+/// <param name="Html">The whole briefing.</param>
+/// <param name="IntroHtml">What stands before the first section, without the heading of the first level (spec 003, AK-2.5).</param>
+/// <param name="Sections">The sections from each heading of the second level on, for the reading view (spec 003, AK-2.5).</param>
+public sealed record RenderedBriefing(string Html, IReadOnlyList<ReviewIssue> Unmarked, string IntroHtml, IReadOnlyList<BriefingSection> Sections)
+{
+    /// <summary>Marked sentences in the whole briefing.</summary>
+    public int Marks => Sections.Sum(section => section.Marks);
+}
+
+/// <summary>A section of the reading view.</summary>
+/// <param name="Id">Id of its element, <c>abschnitt-n</c>.</param>
+/// <param name="TitleHtml">The heading, encoded by Markdig.</param>
+/// <param name="BodyHtml">The content below the heading.</param>
+/// <param name="Marks">Sentences with an open defect in it; such a section is open at first.</param>
+/// <param name="Summary">What a closed section shows next to its heading: departure and arrival, or the number of sources.</param>
+public sealed record BriefingSection(string Id, string TitleHtml, string BodyHtml, int Marks, string? Summary);
 
 /// <summary>
 /// Renders a briefing for the browser (spec 002, AK-3.1, AK-3.2, AK-3.7). The Markdown comes from tool results and an
@@ -75,17 +91,50 @@ public static partial class BriefingRenderer
             return sources.Contains(n) ? $"<a href=\"#quelle-{n}\" class=\"quellenverweis\">[{n}]</a>" : $"[{n}]";
         });
         html = MarkStartPlaceholder().Replace(html, match =>
-            $"<mark class=\"bg-amber-100 text-inherit\" aria-describedby=\"mangel-{match.Groups["i"].Value}\">");
+            $"<mark class=\"rounded-sm bg-mark px-0.5 text-ink\" aria-describedby=\"mangel-{match.Groups["i"].Value}\">");
         var issues = marked.ToDictionary(entry => entry.Index.ToString(CultureInfo.InvariantCulture), entry => entry.Issue);
         html = MarkEndPlaceholder().Replace(html, match => $"</mark>{Defect(match.Groups["i"].Value, issues[match.Groups["i"].Value])}");
 
         // A mark the Markdown structure split (e.g. across a list) would leave stray placeholders: never show them.
-        return new RenderedBriefing(PrivateUse().Replace(html, ""), unmarked);
+        html = PrivateUse().Replace(html, "");
+        var (intro, sections) = Split(html);
+        return new RenderedBriefing(html, unmarked, intro, sections);
+    }
+
+    /// <summary>
+    /// Splits the HTML at each heading of the second level (spec 003, AK-2.5). The heading of the first level is dropped
+    /// from the introduction: the head of the page names the subject already.
+    /// </summary>
+    private static (string Intro, IReadOnlyList<BriefingSection> Sections) Split(string html)
+    {
+        var parts = SectionHeading().Split(html);
+        var intro = FirstHeading().Replace(parts[0], "").Trim();
+        var sections = new List<BriefingSection>();
+        for (var i = 1; i + 1 < parts.Length; i += 2)
+        {
+            var body = parts[i + 1].Trim();
+            sections.Add(new BriefingSection($"abschnitt-{sections.Count + 1}", parts[i], body, MarkTag().Count(body), Summary(body)));
+        }
+
+        return (intro, sections);
+    }
+
+    /// <summary>The number of sources, or departure and arrival of the recommended connection; otherwise nothing.</summary>
+    private static string? Summary(string body)
+    {
+        var sources = SourceAnchor().Count(body);
+        if (sources > 0)
+        {
+            return sources == 1 ? "1 Quelle" : $"{sources} Quellen";
+        }
+
+        var journey = Journey().Match(WebUtility.HtmlDecode(Tag().Replace(body, "")));
+        return journey.Success ? $"ab {journey.Groups["ab"].Value}, an {journey.Groups["an"].Value}" : null;
     }
 
     /// <summary>The defect next to its sentence: text only, encoded.</summary>
     private static string Defect(string index, ReviewIssue issue) =>
-        $" <span id=\"mangel-{index}\" class=\"mangel rounded bg-amber-50 px-1 text-sm font-medium text-amber-950\">Mangel ({Severity(issue)}): {HtmlEncoder.Default.Encode(issue.Problem ?? "")}</span>";
+        $" <span id=\"mangel-{index}\" class=\"mangel rounded-sm bg-warn-soft px-1 text-sm font-medium text-warn\">Mangel ({Severity(issue)}): {HtmlEncoder.Default.Encode(issue.Problem ?? "")}</span>";
 
     public static string Severity(ReviewIssue issue)
     {
@@ -161,6 +210,26 @@ public static partial class BriefingRenderer
 
     [GeneratedRegex(@"\uE002(?<i>\d+)\uE003")]
     private static partial Regex MarkEndPlaceholder();
+
+    /// <summary>A heading of the second level as Markdig writes it; the title is captured, so Split keeps it.</summary>
+    [GeneratedRegex(@"<h2>(.*?)</h2>", RegexOptions.Singleline)]
+    private static partial Regex SectionHeading();
+
+    [GeneratedRegex(@"<h1>.*?</h1>", RegexOptions.Singleline)]
+    private static partial Regex FirstHeading();
+
+    [GeneratedRegex(@"<mark ")]
+    private static partial Regex MarkTag();
+
+    [GeneratedRegex(@"<li id=""quelle-\d{1,3}"">")]
+    private static partial Regex SourceAnchor();
+
+    [GeneratedRegex(@"<[^>]+>")]
+    private static partial Regex Tag();
+
+    /// <summary>\u00ABEmpfehlung: ab 08.12.2026 09:01 Muri bei Bern, an 09:14 Bern\u00BB, as the briefing writes the journey.</summary>
+    [GeneratedRegex(@"Empfehlung:\s*ab (?:\d{1,2}\.\d{1,2}\.\d{4} )?(?<ab>\d{1,2}:\d{2})[^\n]*?\ban (?:\d{1,2}\.\d{1,2}\.\d{4} )?(?<an>\d{1,2}:\d{2})")]
+    private static partial Regex Journey();
 
     /// <summary>A link with <c>http</c> or <c>https</c> opens in a new tab; any other link and every image is its text.</summary>
     private sealed class SafeLinkRenderer : LinkInlineRenderer
