@@ -95,16 +95,19 @@ public partial class ReadmeTests
     }
 
     [Fact]
-    public void Readme_shows_the_web_ui_of_spec_002()
+    public void Readme_shows_the_web_ui_of_spec_002_and_003()
     {
-        // Spec 002, task 3.1: section with a GIF of a run in the browser and screenshots of form, progress and approval.
+        // Spec 002, task 3.1: section with a GIF of a run in the browser and screenshots of form, progress and approval;
+        // spec 003, task 3.1: new pictures, also of the result and the overview, and the references to spec 003.
         const string Gif = "docs/images/web-demo.gif";
         var text = Repository.ReadText("README.md");
 
         Assert.Contains("\n## Web-UI\n", text, StringComparison.Ordinal);
         Assert.Contains("](specs/002-web-ui/spec.md)", text, StringComparison.Ordinal);
+        Assert.Contains("](specs/003-gestaltung/spec.md)", text, StringComparison.Ordinal);
+        Assert.Contains("](docs/gestaltung-003.md)", text, StringComparison.Ordinal);
         Assert.Contains("dotnet run --project src/Weibel.Web", text, StringComparison.Ordinal);
-        foreach (var image in new[] { Gif, "docs/images/web-formular.png", "docs/images/web-fortschritt.png", "docs/images/web-freigabe.png" })
+        foreach (var image in new[] { Gif, "docs/images/web-formular.png", "docs/images/web-fortschritt.png", "docs/images/web-freigabe.png", "docs/images/web-ergebnis.png", "docs/images/web-briefings.png" })
         {
             Assert.Contains($"]({image})", text, StringComparison.Ordinal);
         }
