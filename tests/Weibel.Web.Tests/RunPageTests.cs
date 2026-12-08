@@ -18,7 +18,10 @@ using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Tests;
 
-/// <summary>Page «Lauf» (spec 002, tasks 1.2 and 1.3, AK-2.1 to AK-2.5, AK-3.1 to AK-3.7) with fake models and the mocks, without cost.</summary>
+/// <summary>
+/// Page of a briefing (spec 002, tasks 1.2 and 1.3, AK-2.1 to AK-2.5, AK-3.1 to AK-3.7; spec 003, task 1.2, AK-4.1, AK-4.2,
+/// AK-5.1, AK-5.2) with fake models and the mocks, without cost.
+/// </summary>
 public sealed class RunPageTests : IAsyncDisposable
 {
     private const string Trace = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -56,7 +59,7 @@ public sealed class RunPageTests : IAsyncDisposable
         var page = context.Render<Run>(parameters => parameters.Add(page => page.Id, id));
         page.WaitForAssertion(() =>
         {
-            Assert.DoesNotContain("Lade Lauf", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Lade Briefing", page.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("Lade Fassung", page.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("Lade Ergebnis", page.Markup, StringComparison.Ordinal);
         });
@@ -79,63 +82,101 @@ public sealed class RunPageTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task An_active_run_shows_its_steps_and_counters_and_can_be_cancelled_after_a_question()
+    public async Task An_active_briefing_shows_its_course_in_plain_words_and_can_be_cancelled_after_a_question()
     {
         var runId = (await coordinator.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
         await RunCoordinatorTests.UntilAuthorStarted(coordinator, runId);
 
         var page = Render(runId.Value);
 
-        page.WaitForAssertion(() => Assert.Contains("läuft", Text(page, "[data-step=Author]"), StringComparison.Ordinal));
-        Assert.Contains("(Entwurf)", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
-        Assert.EndsWith("fertig", Text(page, "[data-step=Research]"), StringComparison.Ordinal);
-        Assert.EndsWith("fertig", Text(page, "[data-step=Travel]"), StringComparison.Ordinal);
-        Assert.EndsWith("wartet", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
-        Assert.Equal("in Arbeit", Text(page, "[data-testid=status]"));
-        Assert.Matches(@"^\d+ von 40$", Text(page, "[data-testid=aufrufe]"));
-        Assert.Equal("Status: in Arbeit, Autor", Text(page, "[role=status]"));
-        Assert.Contains("Du kannst die Seite verlassen", Text(page, "[data-testid=warten]"), StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Equal("active", page.Find("[data-step=Author]").GetAttribute("data-step-state")));
+        Assert.Equal("step", page.Find("[data-step=Author]").GetAttribute("aria-current"));
+        Assert.Equal("Briefing schreiben: in ArbeitEntwurf", Text(page, "[data-step=Author]"));
 
-        await Click(page, "Lauf abbrechen");
-        Assert.Equal("Lauf wirklich abbrechen?", Text(page, "[role=alertdialog] #abbrechen-frage"));
+        // AK-4.1: research and journey are one stage, at the same time; the rest follows one after the other.
+        var stages = page.FindAll("[data-stepper] > li");
+        Assert.Equal(7, stages.Count);
+        Assert.Equal(["Research", "Travel"], stages[0].QuerySelectorAll("[data-step]").Select(step => step.GetAttribute("data-step")));
+        Assert.Contains("Gleichzeitig:", stages[0].TextContent, StringComparison.Ordinal);
+        Assert.Equal(
+            ["Parlament durchsuchen", "Anreise planen", "Briefing schreiben", "Belege prüfen", "Inhalt prüfen", "Unbelegtes entfernen", "Deine Freigabe", "Dateien erstellen"],
+            page.FindAll("[data-step] > p:first-child").Select(name => name.FirstChild!.TextContent));
+        Assert.Equal("done", page.Find("[data-step=Research]").GetAttribute("data-step-state"));
+        Assert.Equal("done", page.Find("[data-step=Travel]").GetAttribute("data-step-state"));
+        Assert.Equal("pending", page.Find("[data-step=Output]").GetAttribute("data-step-state"));
+
+        // The workflow reports the fact check around the author; the page shows one step in progress at a time.
+        Assert.Equal("pending", page.Find("[data-step=FactCheck]").GetAttribute("data-step-state"));
+        Assert.Single(page.FindAll("[data-step-state=active]"));
+
+        // AK-4.2: status, appointment and time stay visible; counts and IDs only under «Technische Angaben», closed.
+        Assert.Equal("in Arbeit", Text(page, "[data-testid=status]"));
+        Assert.Equal(SwissTime.Format(RunFixture.Request.Appointment), Text(page, "[data-testid=termin]"));
+        Assert.Equal("Seit", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
+        var technical = page.Find("[data-testid=technisch]");
+        Assert.False(technical.HasAttribute("open"));
+        Assert.Matches(@"^\d+ von höchstens 40$", technical.QuerySelector("[data-testid=aufrufe]")!.TextContent);
+        Assert.Equal(runId.Value, technical.QuerySelector("[data-testid=lauf-id]")!.TextContent);
+        Assert.Equal("Status: in Arbeit, Briefing schreiben", Text(page, "[role=status]"));
+        Assert.Equal(RunPageText.Waiting, Text(page, "[data-testid=warten]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
+
+        await Click(page, "Abbrechen");
+        Assert.Equal("Briefing wirklich abbrechen?", Text(page, "[role=alertdialog] #abbrechen-frage"));
+        Assert.Empty(Blocklist.Words(page.Markup));
         await Click(page, "Weiterlaufen lassen");
         Assert.Empty(page.FindAll("[role=alertdialog]"));
         Assert.True(coordinator.Get(runId)!.IsActive);
 
-        await Click(page, "Lauf abbrechen");
+        await Click(page, "Abbrechen");
         await Click(page, "Ja, abbrechen");
 
         page.WaitForAssertion(() => Assert.Equal("abgebrochen", Text(page, "[data-testid=status]")), TimeSpan.FromSeconds(20));
-        Assert.Contains("Der Lauf wurde abgebrochen.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.EndsWith("abgebrochen", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        Assert.StartsWith(RunPageText.CancelledTitle, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.CancelledText, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Equal("failed", page.Find("[data-step=Author]").GetAttribute("data-step-state"));
+        Assert.Equal("pending", page.Find("[data-step=FactCheck]").GetAttribute("data-step-state"));
+        Assert.Contains(": abgebrochen", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        Assert.Equal("Dauer", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
         Assert.Empty(page.FindAll("button"));
+        Assert.Empty(page.FindAll("[data-testid=warten]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
-    public async Task A_failed_run_shows_its_message_in_plain_text_and_the_trace()
+    public async Task A_failed_briefing_says_what_happened_in_plain_words_and_keeps_the_technical_message()
     {
         var runId = await SaveAsync(RunStatus.Failed, "Claude-Code-CLI nicht gefunden.", Trace);
 
         var page = Render(runId.Value);
 
         Assert.Equal("Fehler", Text(page, "[data-testid=status]"));
-        Assert.Contains("Der Lauf ist mit einem Fehler beendet.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.Contains("Claude-Code-CLI nicht gefunden.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        var link = page.FindAll("a").Single(anchor => anchor.TextContent == "Trace im Aspire Dashboard");
+        var notice = page.Find("[data-testid=meldung]");
+        Assert.Equal("error", notice.GetAttribute("data-notice"));
+        Assert.StartsWith(RunPageText.FailedTitle, notice.TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.FailedText, notice.TextContent, StringComparison.Ordinal);
+        Assert.Equal("", notice.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("Neues Briefing", notice.QuerySelector("a")!.TextContent);
+        Assert.DoesNotContain("Claude-Code-CLI", notice.TextContent, StringComparison.Ordinal);
+
+        Assert.Equal("Claude-Code-CLI nicht gefunden.", Text(page, "details[data-technisch] [data-testid=technische-meldung]"));
+        var link = page.Find("[data-testid=traces] a");
+        Assert.Equal("öffnen", link.TextContent);
         Assert.Equal($"http://127.0.0.1:18888/traces/detail/{Trace}", link.GetAttribute("href"));
         Assert.Equal("noopener noreferrer", link.GetAttribute("rel"));
         Assert.Equal("0.42 USD (geschätzt)", Text(page, "[data-testid=kosten]"));
-        Assert.Equal("7 von 40", Text(page, "[data-testid=aufrufe]"));
+        Assert.Equal("7 von höchstens 40", Text(page, "[data-testid=aufrufe]"));
         Assert.Equal("1:35", Text(page, "[data-testid=zeit]"));
         Assert.Empty(page.FindAll("[data-step]"));
         Assert.Empty(page.FindAll("[data-testid=warten]"));
         Assert.Empty(page.FindAll("button"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
-    public async Task A_run_that_no_longer_works_shows_the_machine_time_of_the_whole_run()
+    public async Task A_briefing_that_no_longer_works_shows_the_machine_time_of_the_whole_run()
     {
-        // Usability task 2.2, B3: after an approval the head said 0:00, the result 1:55.
+        // Usability task 2.2 of spec 002, B3: after an approval the head said 0:00, the result 1:55.
         var runId = await SaveAsync(RunStatus.Failed, "Abgebrochen.");
         var record = (await fixture.Store.LoadAsync(runId, Token))!;
         await fixture.Store.SaveAsync(record with { ActiveSeconds = 115.4 }, Token);
@@ -147,18 +188,45 @@ public sealed class RunPageTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_run_over_budget_says_so()
+    public async Task A_briefing_over_budget_says_so_in_plain_words_and_how_to_try_again()
     {
         var runId = await SaveAsync(RunStatus.BudgetExceeded, "Budget erreicht: 40 von 40 LLM-Aufrufen.");
 
         var page = Render(runId.Value);
 
-        Assert.Contains("Budget erreicht", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.Contains("Einen Trace gibt es zu diesem Lauf nicht.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.StartsWith(RunPageText.BudgetTitle, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.BudgetText, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Equal("warning", page.Find("[data-testid=meldung]").GetAttribute("data-notice"));
+        Assert.Equal("Budget erreicht: 40 von 40 LLM-Aufrufen.", Text(page, "[data-testid=technische-meldung]"));
+        Assert.Equal("Zu diesem Lauf gibt es keinen Trace.", Text(page, "[data-testid=traces]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
-    public async Task A_run_of_the_cli_shows_that_it_runs_there()
+    public async Task A_briefing_stopped_with_the_web_ui_says_so()
+    {
+        var runId = await SaveAsync(RunStatus.Cancelled, RunCoordinator.ShutdownMessage);
+
+        var page = Render(runId.Value);
+
+        Assert.StartsWith(RunPageText.ShutdownTitle, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Fact]
+    public async Task A_briefing_rejected_as_often_as_allowed_says_so()
+    {
+        var runId = await SaveAsync(RunStatus.Rejected);
+
+        var page = Render(runId.Value);
+
+        Assert.StartsWith("Kein Briefing: Du hast es dreimal abgelehnt.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.RejectedText, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Fact]
+    public async Task A_briefing_of_the_terminal_shows_that_it_works_there()
     {
         var runId = await SaveAsync(RunStatus.Running);
         using var cliLock = fixture.Store.TryLock(runId);
@@ -166,8 +234,10 @@ public sealed class RunPageTests : IAsyncDisposable
         var page = Render(runId.Value);
 
         Assert.Equal("in Arbeit", Text(page, "[data-testid=status]"));
-        Assert.Contains("Der Lauf läuft im CLI.", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(RunPageText.InTerminal, Text(page, "[data-testid=terminal]"));
+        Assert.Equal("Seit", page.Find("[data-testid=zeit]").PreviousElementSibling!.TextContent);
         Assert.Empty(page.FindAll("button"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Fact]
@@ -240,7 +310,7 @@ public sealed class RunPageTests : IAsyncDisposable
 
         page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
         Assert.Empty(page.FindAll("[data-step=Research]"));
-        Assert.EndsWith("fertig", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
+        Assert.Equal("done", page.Find("[data-step=Output]").GetAttribute("data-step-state"));
         Assert.True(File.Exists(Path.Combine(fixture.Store.RunDirectory(runId), RunOutput.BriefingFile)));
     }
 
@@ -254,7 +324,7 @@ public sealed class RunPageTests : IAsyncDisposable
         await Click(page, "Freigeben");
 
         page.WaitForAssertion(() => Assert.Equal("Freigegeben: Briefing und Kalenderdatei sind geschrieben.", Text(page, "[data-testid=ergebnis]")), TimeSpan.FromSeconds(20));
-        Assert.EndsWith("fertig", Text(page, "[data-step=Output]"), StringComparison.Ordinal);
+        Assert.Equal("done", page.Find("[data-step=Output]").GetAttribute("data-step-state"));
         Assert.Equal(["Approval", "Output"], page.FindAll("[data-step]").Select(step => step.GetAttribute("data-step")));
         Assert.Equal("freigegeben", Text(page, "[data-testid=status]"));
     }
@@ -289,7 +359,8 @@ public sealed class RunPageTests : IAsyncDisposable
         await Click(page, "Ablehnung senden");
 
         page.WaitForAssertion(() => Assert.Equal("Ablehnungen bisher: 1 von höchstens 3", Text(page, "[data-testid=ablehnungen]")), TimeSpan.FromSeconds(20));
-        Assert.Contains("nach Ablehnung 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        Assert.Contains("Briefing überarbeiten", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
+        Assert.Contains("nach deinem Kommentar 1", Text(page, "[data-step=Author]"), StringComparison.Ordinal);
         Assert.Equal("wartet auf dich", Text(page, "[data-testid=status]"));
 
         // Usability task 2.2, B2: the new version shows the comment it answers.
@@ -399,33 +470,37 @@ public sealed class RunPageTests : IAsyncDisposable
             [$"http://127.0.0.1:18888/traces/detail/{Trace}", $"http://127.0.0.1:18888/traces/detail/{resumed}"],
             links.Select(link => link.GetAttribute("href")));
         Assert.All(links, link => Assert.Equal("_blank", link.GetAttribute("target")));
-        Assert.StartsWith("Traces im Aspire Dashboard:", Text(page, "[data-testid=traces]"), StringComparison.Ordinal);
+        Assert.Equal("Traces im Aspire Dashboard", page.Find("[data-testid=traces]").PreviousElementSibling!.TextContent);
+        Assert.NotNull(page.Find("[data-testid=traces]").Closest("details[data-technisch]"));
     }
 
     [Fact]
-    public async Task An_interrupted_run_says_so_and_offers_a_new_run()
+    public async Task An_interrupted_briefing_says_so_and_offers_a_new_one()
     {
         var runId = await SaveAsync(RunStatus.Running);
 
         var page = Render(runId.Value);
 
         Assert.Equal("unterbrochen", Text(page, "[data-testid=status]"));
-        Assert.StartsWith("Der Lauf wurde unterbrochen.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.Contains("Starte einen neuen Lauf.", Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
-        Assert.DoesNotContain("läuft im CLI", page.Markup, StringComparison.Ordinal);
+        Assert.StartsWith(RunPageText.InterruptedTitle, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.InterruptedText, Text(page, "[data-testid=meldung]"), StringComparison.Ordinal);
+        Assert.Equal("Neues Briefing", page.Find("[data-testid=meldung] a").TextContent);
+        Assert.Empty(page.FindAll("[data-testid=terminal]"));
         Assert.Equal("1:35", Text(page, "[data-testid=zeit]"));
         Assert.Empty(page.FindAll("button"));
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 
     [Theory]
     [InlineData("nicht-da")]
     [InlineData("..%2Frun.json")]
     [InlineData("20261203-090000-abcd")]
-    public void An_unknown_run_is_not_found_with_a_way_on(string id)
+    public void An_unknown_briefing_is_not_found_with_a_way_on(string id)
     {
         var page = Render(id);
 
         Assert.Equal("Briefing nicht gefunden", Text(page, "h1"));
-        Assert.Contains("Starte einen neuen Lauf.", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("Neues Briefing", page.Find("main a, p a").TextContent);
+        Assert.Empty(Blocklist.Words(page.Markup));
     }
 }

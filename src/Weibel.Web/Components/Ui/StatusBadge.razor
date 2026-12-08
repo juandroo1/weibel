@@ -2,19 +2,33 @@
 
 @* Status of a briefing as text, colour only in addition (AK-7.2 of spec 002). «wartet auf dich» in orange (design B).
    The classes are written out for Tailwind. *@
-<span class="abzeichen @Classes" data-testid="status">@Item.StatusText</span>
+<span class="abzeichen @Classes" data-testid="status">@Text</span>
 
 @code {
-    [Parameter, EditorRequired]
-    public RunListItem Item { get; set; } = default!;
+    /// <summary>A briefing of a list; alternatively <see cref="Status"/> and <see cref="Interrupted"/>.</summary>
+    [Parameter]
+    public RunListItem? Item { get; set; }
 
-    private string Classes => Item switch
+    /// <summary>Status of a briefing without a list item, e.g. on its own page while it works.</summary>
+    [Parameter]
+    public RunStatus Status { get; set; }
+
+    [Parameter]
+    public bool Interrupted { get; set; }
+
+    private RunStatus Current => Item?.Record.Status ?? Status;
+
+    private bool IsInterrupted => Item?.Interrupted ?? Interrupted;
+
+    private string Text => Item?.StatusText ?? (Interrupted ? WebStatusText.Interrupted : WebStatusText.Of(Status));
+
+    private string Classes => (IsInterrupted, Current) switch
     {
-        { Interrupted: true } => "bg-warn-soft text-warn",
-        { Waiting: true } => "bg-warn-soft text-warn",
-        { Record.Status: RunStatus.Running } => "bg-accent-soft text-accent-strong",
-        { Record.Status: RunStatus.Approved } => "bg-ok-soft text-ok",
-        { Record.Status: RunStatus.Failed } => "bg-error-soft text-error",
+        (true, _) => "bg-warn-soft text-warn",
+        (_, RunStatus.AwaitingApproval) => "bg-warn-soft text-warn",
+        (_, RunStatus.Running) => "bg-accent-soft text-accent-strong",
+        (_, RunStatus.Approved) => "bg-ok-soft text-ok",
+        (_, RunStatus.Failed) => "bg-error-soft text-error",
         _ => "bg-canvas text-muted",
     };
 }
