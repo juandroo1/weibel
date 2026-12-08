@@ -12,7 +12,7 @@
 @inject WebSettings Settings
 @inject TimeProvider Clock
 
-<PageTitle>@(Subject ?? "Lauf") – Weibel</PageTitle>
+<PageTitle>@(Subject ?? "Briefing") – Weibel</PageTitle>
 
 @if (!loaded)
 {
@@ -20,7 +20,7 @@
 }
 else if (runId is null || (view is null && record is null))
 {
-    <h1 class="text-2xl font-semibold">Lauf nicht gefunden</h1>
+    <h1 class="text-2xl font-semibold">Briefing nicht gefunden</h1>
     <p class="mt-3">Einen Lauf mit der Kennung «@Id» gibt es nicht. <a href="" class="underline">Starte einen neuen Lauf.</a></p>
 }
 else
@@ -129,7 +129,7 @@ else
     }
     else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
     {
-        <div class="mt-6 rounded-md border border-accent-700 bg-accent-50 p-3 text-accent-800" data-testid="meldung">
+        <div class="mt-6 rounded-md border border-accent bg-accent-soft p-3 text-accent-strong" data-testid="meldung">
             <p class="font-semibold">@EndTitle</p>
             @if (Message is { Length: > 0 } message)
             {
@@ -144,15 +144,15 @@ else
         <div class="mt-6">
             @if (!confirming)
             {
-                <button type="button" @ref="cancelButton" @onclick="AskCancel" class="rounded-md border border-accent-700 px-4 py-2 font-semibold text-accent-700 hover:bg-accent-50">Lauf abbrechen</button>
+                <button type="button" @ref="cancelButton" @onclick="AskCancel" class="rounded-md border border-accent px-4 py-2 font-semibold text-accent hover:bg-accent-soft">Lauf abbrechen</button>
             }
             else
             {
-                <div role="alertdialog" aria-labelledby="abbrechen-frage" aria-describedby="abbrechen-folge" tabindex="-1" @ref="confirmation" class="rounded-md border border-accent-700 p-4">
+                <div role="alertdialog" aria-labelledby="abbrechen-frage" aria-describedby="abbrechen-folge" tabindex="-1" @ref="confirmation" class="rounded-md border border-accent p-4">
                     <p id="abbrechen-frage" class="font-semibold">Lauf wirklich abbrechen?</p>
                     <p id="abbrechen-folge" class="mt-1">Es entsteht kein Briefing. Die bisherigen Kosten bleiben, und der Lauf lässt sich nicht fortsetzen.</p>
                     <div class="mt-3 flex flex-wrap gap-3">
-                        <button type="button" @onclick="ConfirmCancel" class="rounded-md bg-accent-700 px-4 py-2 font-semibold text-white hover:bg-accent-800">Ja, abbrechen</button>
+                        <button type="button" @onclick="ConfirmCancel" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-strong">Ja, abbrechen</button>
                         <button type="button" @onclick="KeepRunning" class="rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-slate-100">Weiterlaufen lassen</button>
                     </div>
                 </div>
@@ -389,12 +389,12 @@ else
     {
         null => ("○", "wartet", "text-slate-600"),
         StepState.Started when view?.Result is { Status: RunStatus.AwaitingApproval } => ("◔", "wartet auf dich", "font-semibold text-sky-800"),
-        StepState.Started when view?.Result is { Status: RunStatus.Cancelled } => ("✗", "abgebrochen", "text-accent-800"),
-        StepState.Started when view?.Result is not null => ("✗", "Fehler", "text-accent-800"),
+        StepState.Started when view?.Result is { Status: RunStatus.Cancelled } => ("✗", "abgebrochen", "text-accent-strong"),
+        StepState.Started when view?.Result is not null => ("✗", "Fehler", "text-accent-strong"),
         StepState.Started => ("◔", "läuft", "font-semibold text-sky-800"),
         StepState.Completed => ("✓", "fertig", "text-emerald-800"),
         StepState.Skipped => ("–", "entfallen", "text-slate-600"),
-        _ => ("✗", "Fehler", "text-accent-800"),
+        _ => ("✗", "Fehler", "text-accent-strong"),
     };
 
     private RenderFragment StepItem(RunStep step) => __builder =>

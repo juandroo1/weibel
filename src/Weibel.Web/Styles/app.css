@@ -8,20 +8,47 @@
 @source "../Components";
 @source "../Briefing";
 
-@theme {
-  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+/* Inter, delivered with the app (AK-2.3; licence in wwwroot/fonts/LICENSE-Inter.txt). */
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
-  /* Federal red as accent; text and button colours meet WCAG AA on white (AK-7.2). */
-  --color-accent-50: #fdf2f2;
-  --color-accent-600: #b91c1c;
-  --color-accent-700: #991b1b;
-  --color-accent-800: #7f1d1d;
+/* Design B «Arbeitsplatz» (docs/gestaltung-003.md). Every pair of colours used is listed there with its contrast and
+   checked by ContrastTests; new pairs go into that table first. */
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  --color-canvas: #f2f4f7;
+  --color-card: #ffffff;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-line: #e2e6ec;
+  --color-edge: #80899a;
+  --color-accent: #2050c8;
+  --color-accent-strong: #193fa0;
+  --color-accent-soft: #e8eefc;
+  --color-ok: #17703a;
+  --color-ok-soft: #dcf2e3;
+  --color-warn: #8f4700;
+  --color-warn-soft: #ffefd5;
+  --color-error: #b42318;
+  --color-error-soft: #fde6e3;
+  --color-mark: #ffe08a;
 }
 
 @layer base {
-  /* Visible keyboard focus everywhere (AK-7.2). */
+  html {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Visible keyboard focus everywhere (AK-7.2 of spec 002). */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent-700;
+    @apply outline-2 outline-offset-2 outline-accent;
   }
 
   /* After navigation Blazor puts the focus on the heading for screen readers (FocusOnNavigate); headings are never
@@ -31,9 +58,48 @@
   }
 }
 
+/* Basic forms that recur (plan.md of spec 003, section 3). Structures with markup are components in Components/Ui/. */
+@layer components {
+  .karte {
+    @apply rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6;
+  }
+
+  .karte-titel {
+    @apply text-base font-semibold;
+  }
+
+  .feld {
+    @apply mt-1.5 block w-full rounded-lg border border-edge bg-card px-3 py-2.5 text-ink shadow-xs;
+  }
+
+  .feld-hinweis {
+    @apply text-sm text-muted;
+  }
+
+  .knopf-haupt {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-muted;
+  }
+
+  .knopf-neben {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-edge bg-card px-5 py-2.5 font-semibold text-ink shadow-xs hover:bg-canvas disabled:cursor-not-allowed disabled:text-muted;
+  }
+
+  .knopf-gefahr {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-error bg-card px-5 py-2.5 font-semibold text-error shadow-xs hover:bg-error-soft disabled:cursor-not-allowed disabled:border-edge disabled:text-muted;
+  }
+
+  .knopf-link {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2.5 font-semibold text-accent hover:underline;
+  }
+
+  .abzeichen {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap;
+  }
+}
+
 /* Shown by Blazor (element style) after an unhandled error. */
 #blazor-error-ui {
-  @apply fixed inset-x-0 bottom-0 z-50 hidden bg-amber-100 px-5 py-3 text-amber-950 shadow-md;
+  @apply fixed inset-x-0 bottom-0 z-50 hidden border-t border-warn/30 bg-warn-soft px-5 py-3 text-ink shadow-md;
 }
 
 #blazor-error-ui .dismiss {

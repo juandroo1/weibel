@@ -1,0 +1,28 @@
+@* Costs, model calls, IDs, links to traces and technical messages (AK-4.2, AK-5.1 of spec 003): closed at first and
+   marked with data-technisch, the only place where words of the blocklist may appear. *@
+<details class="@ClassName" data-technisch open="@Open" @attributes="Attributes">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+        @Summary
+        <span class="group-open:rotate-180"><Icon Name="IconName.ChevronDown" Class="size-5 text-muted" /></span>
+    </summary>
+    <div class="mt-3">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter]
+    public string Summary { get; set; } = "Technische Angaben";
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string ClassName => "group karte text-sm" + (Class is null ? string.Empty : " " + Class);
+}

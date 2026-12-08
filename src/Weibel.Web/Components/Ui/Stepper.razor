@@ -1,0 +1,83 @@
+@* Course of a briefing as an ordered list of stages (AK-4.1 of spec 003). Steps of one stage run at the same time.
+   The state is in the text for screen readers; symbol and colour only add to it. *@
+<ol class="space-y-1" data-stepper @attributes="Attributes">
+    @foreach (var stage in Stages)
+    {
+        <li class="relative flex gap-3 pb-3 last:pb-0">
+            @if (stage.Steps.Count == 1)
+            {
+                @Step(stage.Steps[0])
+            }
+            else
+            {
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm text-muted">Gleichzeitig:</p>
+                    <ul class="mt-1.5 grid gap-2 sm:grid-cols-2">
+                        @foreach (var step in stage.Steps)
+                        {
+                            <li class="flex gap-3">@Step(step)</li>
+                        }
+                    </ul>
+                </div>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<StepperStage> Stages { get; set; } = [];
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    /// <summary>Words for screen readers; the state is never shown by colour alone.</summary>
+    public static string StateText(StepperState state) => state switch
+    {
+        StepperState.Active => "in Arbeit",
+        StepperState.Done => "erledigt",
+        StepperState.Failed => "fehlgeschlagen",
+        StepperState.Skipped => "übersprungen",
+        _ => "ausstehend",
+    };
+
+    private RenderFragment Step(StepperStep step) => __builder =>
+    {
+        <span class="@MarkerClass(step.State)">
+            @switch (step.State)
+            {
+                case StepperState.Done:
+                    <Icon Name="IconName.Check" Class="size-4" />
+                    break;
+                case StepperState.Failed:
+                    <Icon Name="IconName.Cross" Class="size-4" />
+                    break;
+                case StepperState.Active:
+                    <span class="size-2.5 rounded-full bg-white"></span>
+                    break;
+            }
+        </span>
+        <div class="min-w-0" data-step-state="@step.State.ToString().ToLowerInvariant()" aria-current="@(step.State == StepperState.Active ? "step" : null)">
+            <p class="@NameClass(step.State)">@step.Name<span class="sr-only">: @StateText(step.State)</span></p>
+            @if (step.Detail is not null)
+            {
+                <p class="text-sm text-muted">@step.Detail</p>
+            }
+        </div>
+    };
+
+    private static string MarkerClass(StepperState state) => "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full " + state switch
+    {
+        StepperState.Done => "bg-ok text-white",
+        StepperState.Active => "bg-accent",
+        StepperState.Failed => "bg-error text-white",
+        _ => "border-2 border-edge bg-card",
+    };
+
+    private static string NameClass(StepperState state) => state switch
+    {
+        StepperState.Active => "font-semibold text-ink",
+        StepperState.Pending or StepperState.Skipped => "text-muted",
+        _ => "text-ink",
+    };
+}

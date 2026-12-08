@@ -8,14 +8,14 @@
     <section aria-labelledby="letzte-laeufe" class="mt-10">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="letzte-laeufe" class="text-lg font-semibold">Letzte Läufe</h2>
-            <a href="runs" class="text-sm font-medium text-accent-700 underline">Alle Läufe</a>
+            <a href="runs" class="text-sm font-medium text-accent underline">Alle Läufe</a>
         </div>
         <ul class="mt-3 divide-y divide-slate-200 rounded-md border border-slate-300 bg-white" data-testid="letzte">
             @foreach (var item in items.Take(Shown))
             {
                 <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 @(item.Waiting ? "border-l-4 border-l-sky-800 bg-sky-50" : "")" data-run="@item.Record.RunId">
                     <StatusBadge Item="item" />
-                    <a href="runs/@item.Record.RunId" class="font-medium text-accent-700 underline">@item.Record.Subject</a>
+                    <a href="runs/@item.Record.RunId" class="font-medium text-accent underline">@item.Record.Subject</a>
                     <span class="text-sm text-slate-600">Termin am @SwissTime.Format(item.Record.Appointment)</span>
                 </li>
             }

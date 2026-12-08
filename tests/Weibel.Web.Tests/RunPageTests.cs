@@ -425,7 +425,7 @@ public sealed class RunPageTests : IAsyncDisposable
     {
         var page = Render(id);
 
-        Assert.Equal("Lauf nicht gefunden", Text(page, "h1"));
+        Assert.Equal("Briefing nicht gefunden", Text(page, "h1"));
         Assert.Contains("Starte einen neuen Lauf.", page.Markup, StringComparison.Ordinal);
     }
 }

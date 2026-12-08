@@ -14,9 +14,9 @@
 @inject RunCoordinator Coordinator
 @inject NavigationManager Navigation
 
-<PageTitle>Neuer Lauf – Weibel</PageTitle>
+<PageTitle>Neues Briefing – Weibel</PageTitle>
 
-<h1 class="text-2xl font-semibold">Neuer Lauf</h1>
+<h1 class="text-2xl font-semibold">Neues Briefing</h1>
 <p class="mt-3 max-w-prose">Weibel bereitet einen Termin im Bundeshaus vor: ein Briefing mit Quellenangaben und einen Anreiseplan. Nichts wird ausgegeben, bevor du freigegeben hast.</p>
 
 <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -68,18 +68,18 @@
         </details>
 
         <div class="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled="@(CannotStart || starting)" aria-describedby="@StartBlockedId" class="rounded-md bg-accent-700 px-5 py-2.5 font-semibold text-white hover:bg-accent-800 disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
+            <button type="submit" disabled="@(CannotStart || starting)" aria-describedby="@StartBlockedId" class="rounded-md bg-accent px-5 py-2.5 font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-slate-400">Lauf starten</button>
             @if (model is { IsReady: false })
             {
-                <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: <CodeText Text="@model.Message" /></p>
+                <p id="kein-lauf" class="font-medium text-accent-strong">Kein Lauf möglich: <CodeText Text="@model.Message" /></p>
             }
             else if (StartConditions.NoServerIn(servers))
             {
-                <p id="kein-lauf" class="font-medium text-accent-800">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
+                <p id="kein-lauf" class="font-medium text-accent-strong">Kein Lauf möglich: Parlament-RAG und Perron sind nicht erreichbar (siehe «Vor dem Start»).</p>
             }
             else if (Busy is { } active)
             {
-                <p id="kein-lauf" class="font-medium text-accent-800">Es läuft schon ein Lauf: <a href="@($"runs/{active}")" class="underline">Lauf @active</a>. Ein neuer Lauf ist möglich, sobald er wartet oder fertig ist.</p>
+                <p id="kein-lauf" class="font-medium text-accent-strong">Es läuft schon ein Lauf: <a href="@($"runs/{active}")" class="underline">Lauf @active</a>. Ein neuer Lauf ist möglich, sobald er wartet oder fertig ist.</p>
             }
         </div>
 
@@ -90,7 +90,7 @@
             }
             else if (startError is not null)
             {
-                <p class="font-medium text-accent-800"><CodeText Text="@startError" /></p>
+                <p class="font-medium text-accent-strong"><CodeText Text="@startError" /></p>
             }
         </div>
     </EditForm>
@@ -101,7 +101,7 @@
 <RecentRuns />
 
 @code {
-    private const string InputClass = "mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 aria-[invalid=true]:border-accent-700 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-accent-700";
+    private const string InputClass = "mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 aria-[invalid=true]:border-accent aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-accent";
 
     private static readonly string BufferHint = $"Zwischen Ankunft und Termin, 0 bis {BriefingRequest.MaxBufferMinutes}; Standard {BriefingRequest.DefaultBufferMinutes}";
 

@@ -1,0 +1,43 @@
+@* Simple symbols as inline SVG (plan.md of spec 003, section 3): no symbol font, no package. Always decorative: the
+   meaning is in the text next to it. *@
+<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="@Class" data-icon="@Name.ToString().ToLowerInvariant()">
+    @switch (Name)
+    {
+        case IconName.Check:
+            <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+            break;
+        case IconName.Cross:
+            <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+            break;
+        case IconName.Alert:
+            <path d="M10 3l7.5 13.5h-15z" /><path d="M10 8.5v3.5M10 14.5v.01" />
+            break;
+        case IconName.Info:
+            <circle cx="10" cy="10" r="7.5" /><path d="M10 9v4.5M10 6.5v.01" />
+            break;
+        case IconName.ChevronDown:
+            <path d="M5 7.5l5 5 5-5" />
+            break;
+        case IconName.ArrowLeft:
+            <path d="M16 10H4M9 5l-5 5 5 5" />
+            break;
+        case IconName.Download:
+            <path d="M10 3v9.5M6 9l4 4 4-4M4 16.5h12" />
+            break;
+        case IconName.External:
+            <path d="M11 4h5v5M16 4l-7 7M14 12v4H4V6h4" />
+            break;
+        case IconName.Clock:
+            <circle cx="10" cy="10" r="7.5" /><path d="M10 6v4l2.5 2.5" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired]
+    public IconName Name { get; set; }
+
+    /// <summary>Size and colour, e.g. <c>size-5 text-ok</c>.</summary>
+    [Parameter]
+    public string Class { get; set; } = "size-5";
+}

@@ -1,0 +1,20 @@
+@using Weibel.Web.Runs
+
+@* Status of a briefing as text, colour only in addition (AK-7.2 of spec 002). «wartet auf dich» in orange (design B).
+   The classes are written out for Tailwind. *@
+<span class="abzeichen @Classes" data-testid="status">@Item.StatusText</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public RunListItem Item { get; set; } = default!;
+
+    private string Classes => Item switch
+    {
+        { Interrupted: true } => "bg-warn-soft text-warn",
+        { Waiting: true } => "bg-warn-soft text-warn",
+        { Record.Status: RunStatus.Running } => "bg-accent-soft text-accent-strong",
+        { Record.Status: RunStatus.Approved } => "bg-ok-soft text-ok",
+        { Record.Status: RunStatus.Failed } => "bg-error-soft text-error",
+        _ => "bg-canvas text-muted",
+    };
+}
