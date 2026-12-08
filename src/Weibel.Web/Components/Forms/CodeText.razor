@@ -1,0 +1,19 @@
+@* A message with commands in backticks, as the readiness check writes them: the commands as code (spec 003, AK-6.2). *@
+@for (var i = 0; i < Parts.Length; i++)
+{
+    if (i % 2 == 1)
+    {
+        <code class="font-mono text-[0.95em]">@Parts[i]</code>
+    }
+    else
+    {
+        @Parts[i]
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    private string[] Parts => Text.Split('`');
+}

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 
 using OpenTelemetry.Trace;
 
+using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Core.Telemetry;
 using Weibel.Web.Components;
@@ -19,6 +20,7 @@ public static class WebApp
     public static WebApplicationBuilder AddWeibelWeb(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        LocalDefaults.Apply(builder.Configuration, builder.Configuration, builder.Environment.ContentRootPath);
         var services = builder.Services;
 
         // Loaded on first use, after the host has its final configuration (tests override it); Program asks for it
@@ -28,6 +30,11 @@ public static class WebApp
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new McpServerCheck());
         services.AddSingleton<McpStatus>();
+
+        // Readiness of the language model without a model call (spec 003, AK-6.1).
+        services.AddSingleton(provider => new LlmReadiness(
+            provider.GetRequiredService<WebSettings>().Weibel.Llm, LoopbackGuard.InContainer(provider.GetRequiredService<IConfiguration>())));
+        services.AddSingleton<LlmStatus>();
 
         // Runs of the web UI (plan.md of spec 002, section 4): one launcher for the configured backend, one
         // coordinator that also cancels the active runs on shutdown.
