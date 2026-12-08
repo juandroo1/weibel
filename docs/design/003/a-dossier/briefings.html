@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Briefings – Weibel (Entwurf A)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="flex min-h-screen flex-col">
+  <p class="bg-[#efe8dc] px-5 py-1.5 text-center text-sm text-muted">Entwurf A «Dossier» · statische Seite ohne Funktion</p>
+
+  <header class="border-b border-line">
+    <div class="mx-auto flex max-w-3xl flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 pt-6 pb-4">
+      <a href="neues-briefing.html" class="block">
+        <span class="font-serif text-[1.7rem] leading-none font-semibold tracking-tight">Weibel</span>
+        <span class="mt-1 block text-sm text-muted">Briefings für Termine im Bundeshaus</span>
+      </a>
+      <nav aria-label="Hauptnavigation">
+        <ul class="flex gap-6">
+          <li><a href="neues-briefing.html" class="pb-1 text-muted hover:text-ink">Neues Briefing</a></li>
+          <li><a href="briefings.html" aria-current="page" class="border-b-2 border-accent pb-1 font-semibold">Briefings <span class="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">1<span class="sr-only"> wartet auf dich</span></span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhalt" class="mx-auto w-full flex-1 max-w-3xl px-5 pt-8 pb-16">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <h1 class="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Briefings</h1>
+      <a href="neues-briefing.html" class="knopf-haupt">Neues Briefing</a>
+    </div>
+
+    <nav aria-label="Filter" class="mt-6">
+      <ul class="flex flex-wrap gap-x-5 gap-y-2 border-b border-line text-[15px]">
+        <li><a href="#" aria-current="page" class="-mb-px inline-block border-b-2 border-ink pb-2 font-semibold">Alle <span class="text-muted">5</span></a></li>
+        <li><a href="#" class="inline-block pb-2 text-muted hover:text-ink">Wartet auf dich <span>1</span></a></li>
+        <li><a href="#" class="inline-block pb-2 text-muted hover:text-ink">In Arbeit <span>1</span></a></li>
+        <li><a href="#" class="inline-block pb-2 text-muted hover:text-ink">Freigegeben <span>1</span></a></li>
+        <li><a href="#" class="inline-block pb-2 text-muted hover:text-ink">Nicht abgeschlossen <span>2</span></a></li>
+      </ul>
+    </nav>
+
+    <ul class="mt-2 divide-y divide-line">
+      <li class="-mx-5 border-l-4 border-accent bg-accent-soft px-5 py-4 sm:mx-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="abzeichen bg-accent text-white">wartet auf dich</span>
+          <span class="text-[15px] text-muted">seit heute 10:15</span>
+        </div>
+        <a href="freigabe.html" class="mt-1.5 block font-serif text-xl font-semibold underline decoration-line underline-offset-4 hover:decoration-accent">Armeebotschaft 2026</a>
+        <p class="text-[15px] text-muted">Termin 14.12.2026, 14:30 · ab St. Gallen</p>
+        <a href="freigabe.html" class="mt-2 inline-block font-semibold text-accent underline underline-offset-4">Lesen und entscheiden →</a>
+      </li>
+      <li class="py-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="abzeichen bg-accent-soft text-accent-strong">in Arbeit</span>
+          <span class="text-[15px] text-muted">gestartet heute 10:21</span>
+        </div>
+        <a href="#" class="mt-1.5 block font-serif text-xl font-semibold underline decoration-line underline-offset-4 hover:decoration-accent">Ausbau Bahninfrastruktur</a>
+        <p class="text-[15px] text-muted">Termin 15.12.2026, 10:00 · ab Muri bei Bern</p>
+      </li>
+      <li class="py-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="abzeichen bg-ok-soft text-ok">freigegeben</span>
+          <span class="text-[15px] text-muted">gestern 21:02</span>
+        </div>
+        <a href="#" class="mt-1.5 block font-serif text-xl font-semibold underline decoration-line underline-offset-4 hover:decoration-accent">13. AHV-Rente</a>
+        <p class="text-[15px] text-muted">Termin 10.12.2026, 09:00 · ab Thun</p>
+      </li>
+      <li class="py-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="abzeichen bg-error-soft text-error">Fehler</span>
+          <span class="text-[15px] text-muted">gestern 19:44</span>
+        </div>
+        <a href="#" class="mt-1.5 block font-serif text-xl font-semibold underline decoration-line underline-offset-4 hover:decoration-accent">Entlastungspaket 2027</a>
+        <p class="text-[15px] text-muted">Termin 09.12.2026, 08:15 · ab Biel/Bienne</p>
+        <p class="mt-1 text-[15px] text-error">Der Fahrplan war nicht erreichbar und die Parlamentsdaten auch nicht.</p>
+      </li>
+      <li class="py-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="abzeichen bg-[#ece8e1] text-muted">abgebrochen</span>
+          <span class="text-[15px] text-muted">03.12.2026 16:30</span>
+        </div>
+        <a href="#" class="mt-1.5 block font-serif text-xl font-semibold underline decoration-line underline-offset-4 hover:decoration-accent">Individualbesteuerung</a>
+        <p class="text-[15px] text-muted">Termin 04.12.2026, 11:00 · ab Luzern</p>
+      </li>
+    </ul>
+
+    <p class="mt-8 text-[15px] text-muted">Kosten und technische Angaben stehen bei jedem Briefing unter «Technische Angaben».</p>
+  </main>
+
+  <footer class="border-t border-line">
+    <p class="mx-auto max-w-3xl px-5 py-5 text-sm text-muted">Nur öffentliche Daten aus dem Parlament und dem Fahrplan. <a href="https://github.com/juandroo1/weibel" class="underline underline-offset-4">Quellcode</a></p>
+  </footer>
+</body>
+</html>

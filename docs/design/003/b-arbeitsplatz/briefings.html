@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Briefings – Weibel (Entwurf B)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="flex min-h-screen flex-col">
+  <p class="bg-ink px-5 py-1.5 text-center text-[13px] text-white">Entwurf B «Arbeitsplatz» · statische Seite ohne Funktion</p>
+
+  <header class="border-b border-line bg-white">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-3">
+      <a href="neues-briefing.html" class="flex items-baseline gap-3">
+        <span class="text-xl font-bold tracking-tight">Weibel</span>
+        <span class="hidden text-sm text-muted sm:inline">Briefings für Termine im Bundeshaus</span>
+      </a>
+      <nav aria-label="Hauptnavigation">
+        <ul class="flex gap-1 text-[15px]">
+          <li><a href="neues-briefing.html" class="block rounded-lg px-3 py-2 font-medium text-muted hover:bg-canvas hover:text-ink">Neues Briefing</a></li>
+          <li><a href="briefings.html" aria-current="page" class="flex items-center gap-2 rounded-lg bg-accent-soft px-3 py-2 font-semibold text-accent-strong">Briefings <span class="rounded-md bg-warn-soft px-1.5 text-[13px] font-semibold text-warn">1<span class="sr-only"> wartet auf dich</span></span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhalt" class="mx-auto w-full flex-1 max-w-6xl px-5 pt-8 pb-16">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Briefings</h1>
+      <a href="neues-briefing.html" class="knopf-haupt">+ Neues Briefing</a>
+    </div>
+
+    <nav aria-label="Filter" class="mt-5">
+      <ul class="flex flex-wrap gap-2 text-sm">
+        <li><a href="#" aria-current="page" class="block rounded-full bg-ink px-3.5 py-1.5 font-semibold text-white">Alle · 5</a></li>
+        <li><a href="#" class="block rounded-full border border-line bg-white px-3.5 py-1.5 font-medium hover:border-[#c5ccd6]">Wartet auf dich · 1</a></li>
+        <li><a href="#" class="block rounded-full border border-line bg-white px-3.5 py-1.5 font-medium hover:border-[#c5ccd6]">In Arbeit · 1</a></li>
+        <li><a href="#" class="block rounded-full border border-line bg-white px-3.5 py-1.5 font-medium hover:border-[#c5ccd6]">Freigegeben · 1</a></li>
+        <li><a href="#" class="block rounded-full border border-line bg-white px-3.5 py-1.5 font-medium hover:border-[#c5ccd6]">Nicht abgeschlossen · 2</a></li>
+      </ul>
+    </nav>
+
+    <!-- Ab 1024 Pixeln als Tabelle -->
+    <div class="karte mt-5 hidden overflow-hidden p-0 sm:p-0 lg:block">
+      <table class="w-full text-left text-[15px]">
+        <thead class="border-b border-line bg-canvas/60 text-[13px] text-muted">
+          <tr>
+            <th scope="col" class="px-6 py-3 font-semibold">Status</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Thema</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Termin</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Zuletzt geändert</th>
+            <th scope="col" class="px-6 py-3 text-right font-semibold" data-technisch>Kosten</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          <tr class="bg-warn-soft/50">
+            <td class="border-l-4 border-warn px-5 py-3.5"><span class="abzeichen bg-warn-soft text-warn"><span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>wartet auf dich</span></td>
+            <td class="px-3 py-3.5"><a href="freigabe.html" class="font-semibold text-accent hover:underline">Armeebotschaft 2026</a><span class="block text-[13px] text-muted">ab St. Gallen</span></td>
+            <td class="px-3 py-3.5">14.12.2026, 14:30</td>
+            <td class="px-3 py-3.5 text-muted">heute 10:15</td>
+            <td class="px-6 py-3.5 text-right text-muted tabular-nums" data-technisch>0.84 USD</td>
+          </tr>
+          <tr>
+            <td class="px-6 py-3.5"><span class="abzeichen bg-accent-soft text-accent-strong"><span aria-hidden="true" class="size-1.5 animate-pulse rounded-full bg-accent"></span>in Arbeit</span></td>
+            <td class="px-3 py-3.5"><a href="#" class="font-semibold hover:underline">Ausbau Bahninfrastruktur</a><span class="block text-[13px] text-muted">ab Muri bei Bern</span></td>
+            <td class="px-3 py-3.5">15.12.2026, 10:00</td>
+            <td class="px-3 py-3.5 text-muted">heute 10:21</td>
+            <td class="px-6 py-3.5 text-right text-muted tabular-nums" data-technisch>0.31 USD</td>
+          </tr>
+          <tr>
+            <td class="px-6 py-3.5"><span class="abzeichen bg-ok-soft text-ok"><span aria-hidden="true" class="size-1.5 rounded-full bg-ok"></span>freigegeben</span></td>
+            <td class="px-3 py-3.5"><a href="#" class="font-semibold hover:underline">13. AHV-Rente</a><span class="block text-[13px] text-muted">ab Thun</span></td>
+            <td class="px-3 py-3.5">10.12.2026, 09:00</td>
+            <td class="px-3 py-3.5 text-muted">gestern 21:02</td>
+            <td class="px-6 py-3.5 text-right text-muted tabular-nums" data-technisch>0.66 USD</td>
+          </tr>
+          <tr>
+            <td class="px-6 py-3.5"><span class="abzeichen bg-error-soft text-error"><span aria-hidden="true" class="size-1.5 rounded-full bg-error"></span>Fehler</span></td>
+            <td class="px-3 py-3.5"><a href="#" class="font-semibold hover:underline">Entlastungspaket 2027</a><span class="block text-[13px] text-error">Fahrplan und Parlamentsdaten nicht erreichbar</span></td>
+            <td class="px-3 py-3.5">09.12.2026, 08:15</td>
+            <td class="px-3 py-3.5 text-muted">gestern 19:44</td>
+            <td class="px-6 py-3.5 text-right text-muted tabular-nums" data-technisch>0.00 USD</td>
+          </tr>
+          <tr>
+            <td class="px-6 py-3.5"><span class="abzeichen bg-[#eceff3] text-muted"><span aria-hidden="true" class="size-1.5 rounded-full bg-muted"></span>abgebrochen</span></td>
+            <td class="px-3 py-3.5"><a href="#" class="font-semibold hover:underline">Individualbesteuerung</a><span class="block text-[13px] text-muted">ab Luzern</span></td>
+            <td class="px-3 py-3.5">04.12.2026, 11:00</td>
+            <td class="px-3 py-3.5 text-muted">03.12.2026 16:30</td>
+            <td class="px-6 py-3.5 text-right text-muted tabular-nums" data-technisch>0.12 USD</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bis 1024 Pixel als Karten -->
+    <ul class="mt-5 space-y-3 lg:hidden">
+      <li><a href="freigabe.html" class="karte block border-l-4 border-l-warn p-4 sm:p-4">
+        <span class="abzeichen bg-warn-soft text-warn"><span aria-hidden="true" class="size-1.5 rounded-full bg-warn"></span>wartet auf dich</span>
+        <span class="mt-2 block font-semibold">Armeebotschaft 2026</span>
+        <span class="block text-sm text-muted">14.12.2026, 14:30 · ab St. Gallen</span>
+        <span class="mt-2 block text-sm font-semibold text-accent">Lesen und entscheiden →</span>
+      </a></li>
+      <li><a href="#" class="karte block p-4 sm:p-4">
+        <span class="abzeichen bg-accent-soft text-accent-strong"><span aria-hidden="true" class="size-1.5 rounded-full bg-accent"></span>in Arbeit</span>
+        <span class="mt-2 block font-semibold">Ausbau Bahninfrastruktur</span>
+        <span class="block text-sm text-muted">15.12.2026, 10:00 · ab Muri bei Bern</span>
+      </a></li>
+      <li><a href="#" class="karte block p-4 sm:p-4">
+        <span class="abzeichen bg-ok-soft text-ok"><span aria-hidden="true" class="size-1.5 rounded-full bg-ok"></span>freigegeben</span>
+        <span class="mt-2 block font-semibold">13. AHV-Rente</span>
+        <span class="block text-sm text-muted">10.12.2026, 09:00 · ab Thun</span>
+      </a></li>
+      <li><a href="#" class="karte block p-4 sm:p-4">
+        <span class="abzeichen bg-error-soft text-error"><span aria-hidden="true" class="size-1.5 rounded-full bg-error"></span>Fehler</span>
+        <span class="mt-2 block font-semibold">Entlastungspaket 2027</span>
+        <span class="block text-sm text-muted">09.12.2026, 08:15 · ab Biel/Bienne</span>
+        <span class="mt-1 block text-sm text-error">Fahrplan und Parlamentsdaten nicht erreichbar</span>
+      </a></li>
+      <li><a href="#" class="karte block p-4 sm:p-4">
+        <span class="abzeichen bg-[#eceff3] text-muted"><span aria-hidden="true" class="size-1.5 rounded-full bg-muted"></span>abgebrochen</span>
+        <span class="mt-2 block font-semibold">Individualbesteuerung</span>
+        <span class="block text-sm text-muted">04.12.2026, 11:00 · ab Luzern</span>
+      </a></li>
+    </ul>
+  </main>
+
+  <footer class="border-t border-line bg-white">
+    <p class="mx-auto max-w-6xl px-5 py-4 text-sm text-muted">Nur öffentliche Daten aus dem Parlament und dem Fahrplan · <a href="https://github.com/juandroo1/weibel" class="hover:underline">Quellcode</a></p>
+  </footer>
+</body>
+</html>

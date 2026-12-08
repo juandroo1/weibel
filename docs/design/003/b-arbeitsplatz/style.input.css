@@ -1,0 +1,74 @@
+/* Entwurf B «Arbeitsplatz» (Spec 003, Task 0.2): klare App-Oberfläche mit deutlicher Führung. */
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@source "./";
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  --color-canvas: #f2f4f7;
+  --color-card: #ffffff;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-line: #e2e6ec;
+  --color-accent: #2050c8;
+  --color-accent-strong: #193fa0;
+  --color-accent-soft: #e8eefc;
+  --color-ok: #17703a;
+  --color-ok-soft: #dcf2e3;
+  --color-warn: #8f4700;
+  --color-warn-soft: #ffefd5;
+  --color-error: #b42318;
+  --color-error-soft: #fde6e3;
+  --color-mark: #ffe08a;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas font-sans text-[16px] text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@layer components {
+  .karte {
+    @apply rounded-xl border border-line bg-card p-5 shadow-sm sm:p-6;
+  }
+
+  .karte-titel {
+    @apply text-base font-semibold;
+  }
+
+  .feld {
+    @apply mt-1.5 block w-full rounded-lg border border-[#c5ccd6] bg-white px-3 py-2.5 text-ink shadow-xs;
+  }
+
+  .feld-hinweis {
+    @apply text-sm text-muted;
+  }
+
+  .knopf-haupt {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-accent-strong;
+  }
+
+  .knopf-neben {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-[#c5ccd6] bg-white px-5 py-2.5 font-semibold text-ink shadow-xs hover:bg-canvas;
+  }
+
+  .abzeichen {
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap;
+  }
+}

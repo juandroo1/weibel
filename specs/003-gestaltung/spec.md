@@ -40,20 +40,26 @@ Als Nutzerin will ich eine Oberfläche, die aufgeräumt wirkt und mich führt.
 - AK-2.2: Jede Seite hat eine klare Hauptaktion, die sich optisch von den Nebenaktionen abhebt.
 - AK-2.3: Die Schrift ist lokal ausgeliefert (keine externen Schriftdienste, die CSP bleibt unverändert streng); Lizenz und Herkunft stehen in `docs/gestaltung-003.md`.
 - AK-2.4: Das Briefing hat eine eigene Lesesicht mit angenehmer Zeilenlänge (höchstens etwa 75 Zeichen), klarer Gliederung der Abschnitte und gut erkennbaren Quellenverweisen.
+- AK-2.5: In der Lesesicht lässt sich jeder Abschnitt des Briefings (Überschrift zweiter Ebene) einzeln auf- und zuklappen, mit der Tastatur bedienbar; «Alle aufklappen» bzw. «Alle zuklappen» schaltet alle um. Offen sind zu Beginn «Worum es geht» und jeder Abschnitt mit einem markierten Satz (ein Mangel wird nie verborgen); zugeklappte Abschnitte zeigen in der Kopfzeile, was sie enthalten, wo es sich anbietet (z. B. Abfahrt und Ankunft, Zahl der Quellen). Die Dateien zum Herunterladen bleiben unverändert.
 
 ### US-3 Neues Briefing anfordern
 Als Nutzerin will ich auf einen Blick sehen, was ich angeben muss und ob alles bereit ist.
 
-- AK-3.1: Das Formular gruppiert die Angaben in «Wann», «Woher» und «Worum es geht»; optionale Angaben bleiben aufklappbar. Funktionen und Prüfregeln aus Spec 002 (AK-1.1 bis AK-1.5) bleiben unverändert.
+- AK-3.1: Das Formular gruppiert die Angaben in «Wann», «Woher» und «Worum es geht»; optionale Angaben bleiben aufklappbar. Funktionen und Prüfregeln aus Spec 002 (AK-1.1 bis AK-1.5) bleiben unverändert, ausser dem gemeinsamen Feld für Thema und Geschäftsnummer (AK-3.4).
 - AK-3.2: Die Startbereitschaft (Parlament-RAG, Perron, Sprachmodell; siehe US-6) steht kompakt beim Formular, nicht als halb leere Spalte. Budget und Angaben zum Sprachmodell stehen unter «Technische Angaben», eingeklappt.
 - AK-3.3: Die letzten Briefings unter dem Formular zeigen Status, Thema und Termin in der neuen Gestaltung.
+- AK-3.4: Thema und Geschäftsnummer stehen in einem Feld «Thema oder Geschäftsnummer».
+  - Besteht die Eingabe nur aus einer Nummer im Format der Geschäftsnummern (zwei Ziffern, Punkt, drei oder vier Ziffern, z. B. `24.012`), gilt sie als Geschäftsnummer, sonst als Thema. Leerzeichen am Anfang und Ende zählen nicht.
+  - Unter dem Feld steht beim Tippen, was erkannt wurde («Erkannt: Geschäftsnummer 24.012» bzw. «Erkannt: Thema»).
+  - Besteht die Eingabe nur aus Ziffern und Punkten, ohne das Format zu treffen (z. B. `1234`, `24.12`), erscheint beim Feld die Meldung «Geschäftsnummern haben die Form 24.012.»; sie wird nicht als Thema verwendet.
+  - Meldungen des Intake zu Thema oder Geschäftsnummer stehen bei diesem Feld. Intake, CLI (`--topic`, `--business`) und die Daten der Läufe bleiben unverändert.
 
 ### US-4 Verfolgen und freigeben
 Als Nutzerin will ich verstehen, was gerade passiert und was ich entscheiden soll.
 
 - AK-4.1: Der Fortschritt erscheint als Ablauf (Zeitleiste oder Schrittanzeige) mit verständlichen Schrittnamen (US-5), nicht als Liste gleicher Kästen. Recherche und Reise sind als gleichzeitige Schritte erkennbar.
 - AK-4.2: Kosten, Anzahl Modellaufrufe, Lauf-ID und Links zum Trace stehen unter «Technische Angaben», eingeklappt. Sichtbar bleiben Status, Termin, Thema und die verstrichene Zeit.
-- AK-4.3: Wartet ein Briefing auf Freigabe, steht oben in einem Satz, was zu tun ist, und das Ergebnis der Prüfung (bestanden oder Anzahl offener Mängel). Das Briefing folgt in der Lesesicht (AK-2.4), die Aktionen in einer Leiste, die beim Lesen erreichbar bleibt (AK-7.3 von Spec 002 gilt weiter).
+- AK-4.3: Wartet ein Briefing auf Freigabe, steht oben in einem Satz, was zu tun ist, und das Ergebnis der Prüfung (bestanden oder Anzahl offener Mängel). Das Briefing folgt in der Lesesicht (AK-2.4, AK-2.5), die Aktionen in einer Leiste, die beim Lesen erreichbar bleibt (AK-7.3 von Spec 002 gilt weiter); ab 1024 Pixeln steht die Entscheidung in einer Spalte neben dem Briefing, die beim Scrollen stehen bleibt.
 - AK-4.4: Das Ergebnis nach der Freigabe stellt die beiden Downloads (Briefing, Kalenderdatei) als Hauptaktion dar.
 
 ### US-5 Verständliche Sprache
