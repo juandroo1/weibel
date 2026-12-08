@@ -17,7 +17,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 2 – Qualität
 
-- [ ] 2.1 Abnahme der Gestaltung: Bildschirmfotos aller Seiten und Zustände auf 1280 und 360 Pixeln (Fake-Modell, keine Kosten), Prüfung gegen die Gestaltungsgrundlage, Abnahme durch Sandro, Korrekturen in höchstens einer Iteration; Browser-Durchgang mit axe grün (AK-7.1, AK-7.2, Qualitätsziel «Gestaltung»)
+- [x] 2.1 Abnahme der Gestaltung: Bildschirmfotos aller Seiten und Zustände auf 1280 und 360 Pixeln (Fake-Modell, keine Kosten), Prüfung gegen die Gestaltungsgrundlage, Abnahme durch Sandro, Korrekturen in höchstens einer Iteration; Browser-Durchgang mit axe grün (AK-7.1, AK-7.2, Qualitätsziel «Gestaltung»)
 - [x] 2.2 Usability-Test mit einer Person ohne Projektkenntnis nach plan.md, Abschnitt 7, mit echtem Lauf über das Abo (Kosten vorher bestätigen lassen), Protokoll in `docs/usability-003.md`
 
 ## Phase 3 – Portfolio
