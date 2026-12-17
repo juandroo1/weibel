@@ -44,6 +44,14 @@ Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `lo
 - **Sperren** setzt `LockoutEnd` auf unbegrenzt und erneuert den Security-Stamp; laufende Briefings der Person werden über den `RunCoordinator` abgebrochen.
 - **Löschen** entfernt das Konto, seinen Schlüssel und den Ordner jedes Briefings mit `owner` = Konto (AK-2.5). Laufende Briefings werden vorher abgebrochen.
 
+### Zwei-Faktor-Anmeldung (US-8)
+
+- Eingebaut in Identity: Authenticator-Schlüssel (`ResetAuthenticatorKeyAsync`, `GetAuthenticatorKeyAsync`), Prüfung mit `VerifyTwoFactorTokenAsync`, Anmeldung mit `TwoFactorAuthenticatorSignInAsync` und `TwoFactorRecoveryCodeSignInAsync`, 10 Wiederherstellungscodes (`GenerateNewTwoFactorRecoveryCodesAsync`). Kein eigener Code für TOTP.
+- QR-Code serverseitig als SVG mit **QRCoder** (MIT, ohne JavaScript, passt zur CSP), Inhalt `otpauth://totp/Weibel:<E-Mail>?secret=…&issuer=Weibel&digits=6`. Der Schlüssel steht zusätzlich als Text in Vierergruppen daneben.
+- Seiten: `/konto/zwei-faktor` (einrichten, ausschalten, neue Codes; interaktiv) und `/konto/anmelden/code` (Code nach dem Passwort; statisch, Option «Wiederherstellungscode verwenden»).
+- Administratoren setzen sie mit `SetTwoFactorEnabledAsync(false)` und `ResetAuthenticatorKeyAsync` zurück; der Security-Stamp wird erneuert.
+- Der Authenticator-Schlüssel liegt in der Identity-Tabelle `AspNetUserTokens`; er wird wie der API-Schlüssel mit Data Protection verschlüsselt (eigener `ILookupProtector`, `ProtectPersonalData` für Tokens), damit eine Kopie der Datenbank allein nicht genügt.
+
 ### Autorisierung
 
 - Richtlinien: `Angemeldet` (Fallback-Policy für alle Endpunkte ausser den freigegebenen) und `Administrator`. `/health`, `/konto/anmelden`, `/einrichtung`, `_framework`, `css`, `fonts`, `js` sind `AllowAnonymous`.
@@ -79,6 +87,8 @@ Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `lo
 | Adresse | Seite | Render-Modus |
 |---|---|---|
 | `/konto/anmelden` | Anmelden | statisch (SSR) |
+| `/konto/anmelden/code` | Code der Authenticator-App oder Wiederherstellungscode | statisch (SSR) |
+| `/konto/zwei-faktor` | Zwei-Faktor-Anmeldung einrichten, ausschalten, neue Codes | interaktiv |
 | `/konto/abmelden` | Abmelden (POST) | Endpunkt |
 | `/konto/passwort` | Passwort festlegen oder ändern | statisch |
 | `/einrichtung` | Ersteinrichtung | statisch |
@@ -86,7 +96,7 @@ Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `lo
 | `/verwaltung` | Konten verwalten | interaktiv |
 
 - Gestaltung nach `docs/gestaltung-003.md` mit den Bausteinen aus `Components/Ui/`. Kopf: rechts die E-Mail-Adresse, «Konto», bei Administratoren «Verwaltung», «Abmelden».
-- **Glossar (Ergänzung):** Konto, Anmelden, Abmelden, Ersteinrichtung, Verwaltung, Administrator, API-Schlüssel, Modell, Kostenlimit, Einmal-Passwort, gesperrt. Die Sperrliste aus Spec 003 gilt für die neuen Seiten; «API» ist nicht gesperrt.
+- **Glossar (Ergänzung):** Konto, Anmelden, Abmelden, Ersteinrichtung, Verwaltung, Administrator, API-Schlüssel, Modell, Kostenlimit, Einmal-Passwort, gesperrt, Zwei-Faktor-Anmeldung, Authenticator-App, Code, Wiederherstellungscode. Die Sperrliste aus Spec 003 gilt für die neuen Seiten; «API» ist nicht gesperrt.
 - Das Formular «Neues Briefing» zeigt unter «Weitere Angaben» die Auswahl «Modell» (AK-4.3). Die Startbereitschaft nennt in `accounts` Modell und «dein Schlüssel» (AK-5.2).
 
 ## 8. Modellvergleich (Task 0.1)
@@ -95,7 +105,7 @@ Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `lo
 - Vorher `--dry-run` je Modell; die geschätzten Kosten lege ich Sandro zur Bestätigung vor (Richtwert aus Spec 002: Sonnet etwa 1.70 USD inklusive Judge für die Smoke-Suite).
 - Ergebnis: Erfolgsquote, Faktentreue, Kosten und Latenz pro Briefing je Modell in `evals/results/` und `docs/modellvergleich-004.md`. Besteht Haiku die Prüfungen nicht verlässlich, steht das im Text zur Modellwahl, und Sandro entscheidet, ob Haiku wählbar bleibt (Entscheidungsprotokoll).
 
-## 9. Sicherheit (AK-8.1)
+## 9. Sicherheit (AK-9.1)
 
 Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
 
@@ -107,16 +117,17 @@ Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
 | CSRF | Antiforgery auf jedem Formular-POST | Test ohne Token ergibt 400 |
 | Zugriff | Fallback-Policy, 404 für fremde Briefings und für «Verwaltung» ohne Rolle | Tests mit zwei Konten |
 | Weiterleitung | `returnUrl` nur lokal (`LocalRedirect`) | Test mit externer Adresse |
-| Geheimnisse | API-Schlüssel verschlüsselt, maskiert, nie in Logs, Traces und Dateien | Test mit Testschlüssel (AK-3.5) |
+| Zwei Faktoren | TOTP mit Toleranz von einem Zeitschritt; Wiederherstellungscodes einmalig; Fehlversuche zählen zur Sperre | Integrationstests mit fester Uhr |
+| Geheimnisse | API-Schlüssel und Authenticator-Schlüssel verschlüsselt; API-Schlüssel maskiert, nie in Logs, Traces und Dateien | Test mit Testschlüssel (AK-3.5) |
 | Header | CSP und Sicherheits-Header aus Spec 002 auch auf den neuen Seiten | bestehender Test erweitert |
 
 ## 10. Tests
 
-- **Unit:** Betriebsart, Einmal-Passwort, Maskierung, Filter für Schlüssel, abgeleitete Konfiguration, Zuordnung der Fehler von Anthropic, `IApiKeyCheck` mit Fake-Handler.
-- **Integration (`WebApplicationFactory`, SQLite in einem temporären Ordner):** Ersteinrichtung, Anmeldung, Sperre, Rate-Limit, Abmelden, Rollen, Verwaltung, Schlüssel speichern und löschen, Briefing mit Fake-Chat-Client und zwei Konten (Trennung, Modell, Kostenlimit, Fortsetzen), Löschen eines Kontos.
+- **Unit:** Betriebsart, Einmal-Passwort, Inhalt des QR-Codes, Maskierung, Filter für Schlüssel, abgeleitete Konfiguration, Zuordnung der Fehler von Anthropic, `IApiKeyCheck` mit Fake-Handler.
+- **Integration (`WebApplicationFactory`, SQLite in einem temporären Ordner):** Ersteinrichtung, Anmeldung, Zwei-Faktor-Anmeldung mit Code aus einem TOTP-Generator im Test und mit Wiederherstellungscode, Zurücksetzen durch Administratoren, Sperre, Rate-Limit, Abmelden, Rollen, Verwaltung, Schlüssel speichern und löschen, Briefing mit Fake-Chat-Client und zwei Konten (Trennung, Modell, Kostenlimit, Fortsetzen), Löschen eines Kontos.
 - **bUnit:** Konto, Verwaltung, Startbereitschaft pro Person, Modellauswahl im Formular, Sperrliste.
 - **Browser (Playwright, axe):** Ersteinrichtung, Anmelden, Schlüssel hinterlegen (Fake-Prüfung), Briefing, Abmelden; 1280 und 360 Pixel.
-- Kein Test ruft Anthropic auf; `IApiKeyCheck` und der Chat-Client sind in allen Tests Fakes (AK-8.3).
+- Kein Test ruft Anthropic auf; `IApiKeyCheck` und der Chat-Client sind in allen Tests Fakes (AK-9.3).
 
 ## 11. Docker, CI und Konfiguration
 
@@ -141,7 +152,9 @@ Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
 
 | Datum | Entscheid | Begründung |
 |---|---|---|
-| 2026-12-17 | Spec 004 umfasst Konten, eigenen API-Schlüssel und Modellwahl; Betrieb im Internet bleibt ausgeklammert | Wunsch Sandro; Internetbetrieb braucht TLS, Missbrauchsschutz und Datenschutz und ist eine eigene Spec |
+| 2026-12-17 | Spec 004 umfasst Konten, eigenen API-Schlüssel und Modellwahl; Betrieb im Internet bleibt ausgeklammert (bestätigt von Sandro) | Wunsch Sandro; Internetbetrieb braucht TLS, Missbrauchsschutz und Datenschutz und ist eine eigene Spec |
+| 2026-12-17 | Zwei-Faktor-Anmeldung mit Authenticator-App (TOTP) und Wiederherstellungscodes, freiwillig (Entscheid Sandro: «das einfachste») | in Identity eingebaut; schützt den kostenpflichtigen Schlüssel; SMS und E-Mail bräuchten externe Dienste |
+| 2026-12-17 | QR-Code mit QRCoder als SVG auf dem Server | kein JavaScript nötig, CSP bleibt unverändert |
 | 2026-12-17 | Lokale Konten mit ASP.NET Core Identity, EF Core und SQLite statt externer Anmeldung | im Framework enthalten, läuft offline und im Container, kein externer Dienst |
 | 2026-12-17 | Konten legt ein Administrator an, keine Selbstregistrierung, kein E-Mail-Versand | jede Person bringt einen kostenpflichtigen Schlüssel mit; kein Mailserver nötig |
 | 2026-12-17 | Ein Modell für alle Rollen, Haiku 5.5, Sonnet 5.5 oder Opus 5.5, Standard Sonnet 5.5 | Wunsch Sandro; einfache Wahl, Preise schon in `ModelPrices` |

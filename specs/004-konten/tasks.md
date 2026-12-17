@@ -6,8 +6,9 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 - [ ] 0.1 Modellvergleich: Smoke-Eval `recorded`, Variante `workflow`, mit Haiku 5.5, Sonnet 5.5 und Opus 5.5 über das Abo, Kosten vorher mit `--dry-run` schätzen und bestätigen lassen; Ergebnis in `evals/results/` und `docs/modellvergleich-004.md`, Texte zur Modellwahl, Entscheid zu Haiku im Entscheidungsprotokoll (AK-4.2; plan.md, Abschnitt 8)
 - [ ] 0.2 Betriebsarten und Datenhaltung: `WEIBEL_WEB_AUTH` (`local`, `accounts`), Prüfung beim Start, `/health` pro Betriebsart; EF Core mit SQLite, `WeibelUser`, Rollen, Migrationen beim Start, Data Protection mit Schlüsselring im Datenordner; Pakete, `.env.example`, `docker-compose.yml`, CI-Smoke-Test (AK-7.1, AK-7.2; plan.md, Abschnitt 2, 3 und 11)
-- [ ] 0.3 Anmeldung: Ersteinrichtung, Anmelden, Abmelden, Passwort festlegen und ändern, Cookie, Sperre nach Fehlversuchen, Rate-Limit, Fallback-Policy, Kopf mit Konto; Spans (AK-1.1 bis AK-1.6, AK-8.4)
-- [ ] 0.4 Verwaltung: Konten auflisten, anlegen mit Einmal-Passwort, Rolle, sperren, entsperren, Einmal-Passwort erneuern, löschen, Schutz des letzten Administrators; Spans (AK-2.1 bis AK-2.7, AK-8.4)
+- [ ] 0.3 Anmeldung: Ersteinrichtung, Anmelden, Abmelden, Passwort festlegen und ändern, Cookie, Sperre nach Fehlversuchen, Rate-Limit, Fallback-Policy, Kopf mit Konto; Spans (AK-1.1 bis AK-1.6, AK-9.4)
+- [ ] 0.4 Verwaltung: Konten auflisten, anlegen mit Einmal-Passwort, Rolle, sperren, entsperren, Einmal-Passwort erneuern, löschen, Schutz des letzten Administrators; Spans (AK-2.1 bis AK-2.7, AK-9.4)
+- [ ] 0.5 Zwei-Faktor-Anmeldung: einrichten mit QR-Code (QRCoder), Wiederherstellungscodes, Code bei der Anmeldung, ausschalten, neue Codes, Zurücksetzen durch Administratoren, Anzeige in der Verwaltung, Authenticator-Schlüssel verschlüsselt; Spans (AK-8.1 bis AK-8.6, AK-9.4)
 
 ## Phase 1 – Schlüssel, Modell und Briefings
 
@@ -18,8 +19,8 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 2 – Qualität
 
-- [ ] 2.1 Sicherheitsprüfung nach der Prüfliste in plan.md, Abschnitt 9, mit Tests; Befunde behoben oder begründet (AK-8.1)
-- [ ] 2.2 Barrierefreiheit und Browser-Durchgang der neuen Seiten mit axe auf 1280 und 360 Pixeln; Bildschirmfotos zur Abnahme durch Sandro (AK-8.2)
+- [ ] 2.1 Sicherheitsprüfung nach der Prüfliste in plan.md, Abschnitt 9, mit Tests; Befunde behoben oder begründet (AK-9.1)
+- [ ] 2.2 Barrierefreiheit und Browser-Durchgang der neuen Seiten mit axe auf 1280 und 360 Pixeln; Bildschirmfotos zur Abnahme durch Sandro (AK-9.2)
 
 ## Phase 3 – Portfolio
 

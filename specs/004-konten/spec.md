@@ -20,8 +20,9 @@ Spec 002 hat das unter «Offene Fragen» festgehalten: «Hosting für mehrere Pe
 2. Jede Person hinterlegt im Konto ihren eigenen Claude-API-Schlüssel. Weibel verwendet ihn für sämtliche Anfragen an Claude, die für ihre Briefings nötig sind, und für nichts anderes.
 3. Jede Person wählt ihr Modell: Haiku 5.5, Sonnet 5.5 oder Opus 5.5. Standard ist Sonnet 5.5. Die Wahl gilt für alle Rollen eines Briefings und lässt sich pro Briefing ändern.
 4. Jede Person sieht, startet, entscheidet und lädt nur ihre eigenen Briefings herunter.
-5. Der Schlüssel ist sicher aufbewahrt: verschlüsselt gespeichert, nach dem Speichern nie mehr im Klartext sichtbar, nie in Logs, Traces oder Dateien der Briefings.
-6. Der lokale Betrieb ohne Anmeldung mit dem Abo aus Spec 003 bleibt für die Entwicklung erhalten.
+5. Wer will, schützt sein Konto zusätzlich mit einer Authenticator-App (Zwei-Faktor-Anmeldung).
+6. Der Schlüssel ist sicher aufbewahrt: verschlüsselt gespeichert, nach dem Speichern nie mehr im Klartext sichtbar, nie in Logs, Traces oder Dateien der Briefings.
+7. Der lokale Betrieb ohne Anmeldung mit dem Abo aus Spec 003 bleibt für die Entwicklung erhalten.
 
 ## 3. Zielgruppe
 
@@ -101,12 +102,23 @@ Als Entwickler will ich lokal weiter ohne Anmeldung mit dem Abo arbeiten, damit 
 - **AK-7.2** `dotnet run --project src/Weibel.Web` startet in der Betriebsart `local`; der Container `weibel-web` in der Betriebsart `accounts`. `WEIBEL_WEB_AUTH` überschreibt beides.
 - **AK-7.3** CLI und Evals bleiben unverändert: Sie kennen keine Konten und lesen Backend, Schlüssel und Modelle weiterhin aus `.env`.
 
-### US-8 Qualität und Sicherheit
+### US-8 Zwei-Faktor-Anmeldung
 
-- **AK-8.1** Die Prüfliste in plan.md, Abschnitt 9 (Auszug aus OWASP ASVS 5.0, Level 1, für Anmeldung, Sitzung, Zugriff und gespeicherte Geheimnisse) ist abgearbeitet; jeder Punkt hat einen Test oder eine Begründung.
-- **AK-8.2** Die neuen Seiten (Anmelden, Ersteinrichtung, Konto, Verwaltung) folgen der Gestaltungsgrundlage aus Spec 003 und dem Glossar, erfüllen WCAG 2.2 AA (axe ohne Verstösse «serious» oder «critical», Tastatur, 360 Pixel ohne waagrechtes Scrollen) und sind im Browser-Durchgang abgedeckt.
-- **AK-8.3** Tests verursachen keine Kosten: Prüfung des Schlüssels und Anfragen an Claude laufen in Tests gegen Fakes.
-- **AK-8.4** Anmeldung, Abmeldung, gescheiterte Anmeldung, Sperre, Anlegen, Sperren und Löschen von Konten sowie Speichern und Löschen eines Schlüssels erscheinen als Spans im Aspire Dashboard, mit einer pseudonymen Kennung der Person, ohne E-Mail-Adresse, Passwort oder Schlüssel.
+Als Person will ich mein Konto mit einer Authenticator-App schützen, damit ein gestohlenes Passwort allein nicht reicht, um meinen kostenpflichtigen Schlüssel zu verwenden.
+
+- **AK-8.1** Im Konto lässt sich die Zwei-Faktor-Anmeldung einschalten: Die Web-UI zeigt einen QR-Code und den Schlüssel als Text für eine Authenticator-App (TOTP nach RFC 6238, z. B. Microsoft Authenticator, Google Authenticator). Eingeschaltet ist sie erst, wenn ein Code aus der App bestätigt wurde.
+- **AK-8.2** Beim Einschalten erzeugt Weibel 10 Wiederherstellungscodes und zeigt sie genau einmal an. Jeder Code gilt einmal und ersetzt einen Code aus der App.
+- **AK-8.3** Ist sie eingeschaltet, verlangt die Anmeldung nach dem Passwort einen Code aus der App oder einen Wiederherstellungscode. Fehlversuche zählen zur Sperre nach AK-1.2.
+- **AK-8.4** Die Person kann die Zwei-Faktor-Anmeldung ausschalten und neue Wiederherstellungscodes erzeugen; beides verlangt einen gültigen Code.
+- **AK-8.5** Ein Administrator kann sie für ein Konto zurücksetzen (Telefon verloren); danach meldet sich die Person nur mit dem Passwort an und kann sie neu einrichten.
+- **AK-8.6** Sie ist freiwillig, auch für Administratoren. Die Verwaltung zeigt pro Konto, ob sie eingeschaltet ist.
+
+### US-9 Qualität und Sicherheit
+
+- **AK-9.1** Die Prüfliste in plan.md, Abschnitt 9 (Auszug aus OWASP ASVS 5.0, Level 1, für Anmeldung, Sitzung, Zugriff und gespeicherte Geheimnisse) ist abgearbeitet; jeder Punkt hat einen Test oder eine Begründung.
+- **AK-9.2** Die neuen Seiten (Anmelden, Code eingeben, Ersteinrichtung, Konto, Verwaltung) folgen der Gestaltungsgrundlage aus Spec 003 und dem Glossar, erfüllen WCAG 2.2 AA (axe ohne Verstösse «serious» oder «critical», Tastatur, 360 Pixel ohne waagrechtes Scrollen) und sind im Browser-Durchgang abgedeckt.
+- **AK-9.3** Tests verursachen keine Kosten: Prüfung des Schlüssels und Anfragen an Claude laufen in Tests gegen Fakes.
+- **AK-9.4** Anmeldung, Abmeldung, gescheiterte Anmeldung, Sperre, Ein- und Ausschalten der Zwei-Faktor-Anmeldung, Anlegen, Sperren und Löschen von Konten sowie Speichern und Löschen eines Schlüssels erscheinen als Spans im Aspire Dashboard, mit einer pseudonymen Kennung der Person, ohne E-Mail-Adresse, Passwort oder Schlüssel.
 
 ## 5. Qualitätsziele
 
@@ -114,8 +126,8 @@ Als Entwickler will ich lokal weiter ohne Anmeldung mit dem Abo arbeiten, damit 
 |---|---|
 | Schlüssel bleibt geheim | Test durchsucht Logs, Traces, Datenbank und Dateien eines Briefings nach dem Schlüssel eines Testkontos: kein Treffer (AK-3.5) |
 | Trennung der Personen | Tests mit zwei Konten: jede Seite und jeder Download eines fremden Briefings ergibt 404 (AK-6.2) |
-| Keine Kosten in Tests | Kein Test ruft Anthropic auf (AK-8.3) |
-| Barrierefreiheit | axe im Browser-Durchgang für alle neuen Seiten auf 1280 und 360 Pixeln (AK-8.2) |
+| Keine Kosten in Tests | Kein Test ruft Anthropic auf (AK-9.3) |
+| Barrierefreiheit | axe im Browser-Durchgang für alle neuen Seiten auf 1280 und 360 Pixeln (AK-9.2) |
 | Modellwahl begründet | Modellvergleich mit Faktentreue und Kosten pro Briefing für alle drei Modelle (Task 0.1) |
 
 ## 6. Nicht-Ziele
@@ -123,7 +135,7 @@ Als Entwickler will ich lokal weiter ohne Anmeldung mit dem Abo arbeiten, damit 
 - Betrieb im Internet: öffentliche Adresse, TLS, Reverse Proxy, Domain, Schutz vor Missbrauch aus dem Internet. Die Web-UI bleibt an `127.0.0.1` gebunden (eigene Spec).
 - Anmeldung über einen externen Anbieter (OpenID Connect, Microsoft, Google), Single Sign-on.
 - Selbstregistrierung, E-Mail-Versand (Einladung, Passwort zurücksetzen per Mail).
-- Zwei-Faktor-Anmeldung (siehe «Offene Fragen»).
+- Zwei-Faktor-Anmeldung per SMS, E-Mail oder Passkey; Pflicht zur Zwei-Faktor-Anmeldung.
 - Bezahlung, Abrechnung oder Weiterverrechnung von Kosten. Die Kosten trägt das Konto bei Anthropic, dem der Schlüssel gehört; Weibel zeigt nur seine Schätzung.
 - Modelle ausser Haiku 5.5, Sonnet 5.5 und Opus 5.5; ein Modell pro Rolle; Amazon Bedrock, Google Cloud oder andere Anbieter.
 - Konten im CLI und in den Evals.
@@ -132,7 +144,7 @@ Als Entwickler will ich lokal weiter ohne Anmeldung mit dem Abo arbeiten, damit 
 
 ## 7. Offene Fragen
 
-- Zwei-Faktor-Anmeldung mit einer Authenticator-App (TOTP), Pflicht für Administratoren?
+- Zwei-Faktor-Anmeldung als Pflicht für Administratoren; Passkeys.
 - Betrieb im Internet (siehe Nicht-Ziele) als Spec 005, mit Rate-Limit pro Person und Tagesbudget.
 - Anmeldung über OpenID Connect statt eigener Passwörter.
 - Briefings im Team teilen.
