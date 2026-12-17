@@ -1,0 +1,163 @@
+# Plan 004 – Benutzerkonten (IAM), eigener API-Schlüssel und Modellwahl
+
+Gehört zu `spec.md` in diesem Ordner. Was in den Plänen 001 bis 003 steht, gilt weiter, solange dieser Plan nichts anderes sagt.
+
+## 1. Vorgehen
+
+1. **Zuerst messen (Task 0.1):** Smoke-Eval mit Haiku 5.5, Sonnet 5.5 und Opus 5.5 über das Abo. Das Ergebnis begründet die Texte bei der Modellwahl (AK-4.2) und zeigt, ob Haiku die Prüfungen besteht. Kosten vorher mit `--dry-run` schätzen und bestätigen lassen.
+2. **Dann die Grundlage:** Betriebsarten, Datenbank, Identity, Anmeldung, Verwaltung (Phase 0).
+3. **Dann Schlüssel, Modell und Briefings pro Person** (Phase 1).
+4. **Dann Sicherheit und Barrierefreiheit prüfen** (Phase 2), zuletzt README und Bilder (Phase 3).
+
+Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `local`) oder gegen Fakes. Claude sieht, liest und speichert nie einen echten API-Schlüssel; einen echten Durchgang mit eigenem Schlüssel macht Sandro selbst im Browser.
+
+## 2. Betriebsarten
+
+`WEIBEL_WEB_AUTH` wählt die Betriebsart der Web-UI:
+
+| Betriebsart | Anmeldung | Backend und Modell | Briefings | Wo |
+|---|---|---|---|---|
+| `local` | keine | aus `.env` wie in Spec 003 (`claude-code` oder `api`, `WEIBEL_MODEL_*`) | alle sichtbar | nur `127.0.0.1`; Standard bei `dotnet run` (`LocalDefaults`) |
+| `accounts` | Konto (Identity) | `api` mit dem Schlüssel der Person, ein Modell für alle Rollen | nur eigene | Standard im Container `weibel-web` |
+
+- Ohne gesetzte Variable gilt `local` mit `WEIBEL_WEB_LOCAL_DEFAULTS`, sonst `accounts`. Ein ungültiger Wert verhindert den Start mit einer Meldung.
+- `local` an einer anderen Adresse als `127.0.0.1` verhindert den Start (AK-7.1). Die bestehende Prüfung der Bindung (`LoopbackGuard`) bleibt für beide Betriebsarten.
+- In `accounts` prüft die Startbereitschaft das Sprachmodell pro Person (AK-5.2). `/health` meldet das Sprachmodell dann als `Healthy` mit der Beschreibung «pro Person», damit der Container ohne Claude-Code-CLI `Healthy` wird, sobald beide Server erreichbar sind. `/health` bleibt ohne Anmeldung und enthält keine Daten von Personen.
+
+## 3. Konten und Anmeldung
+
+### Datenhaltung
+
+- **ASP.NET Core Identity** mit **EF Core und SQLite**, Datei `weibel.db` im Datenordner (`WEIBEL_DATA_DIR`, im Container das Volume `weibel-data`). Pakete: `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Design` (nur für Migrationen), Versionen fixiert in `Directory.Packages.props`. Vor der Umsetzung die aktuelle Doku zu Identity in Blazor Web Apps (.NET 10) prüfen.
+- **Migrationen** liegen im Projekt `Weibel.Web` und werden beim Start angewendet (`Database.MigrateAsync`). Ein Test prüft, dass das Modell keine ausstehenden Änderungen hat.
+- **`WeibelUser : IdentityUser`** mit zusätzlichen Feldern: `ApiKeyProtected` (verschlüsselt, Abschnitt 4), `ApiKeyHint` (letzte vier Zeichen), `ApiKeyCheckedAt`, `Model` (Standard `claude-sonnet-5-5`), `MaxCostUsd` (leer = Server-Standard), `MustChangePassword`, `CreatedAt`, `LastSignInAt`.
+- **Rollen:** `Administrator` und `Benutzer` (Identity-Rollen), beim Start angelegt.
+
+### Anmeldung und Sitzung
+
+- Anmeldung über Identity mit Cookie: `HttpOnly`, `SameSite=Strict`, `Secure`, sobald die Anfrage HTTPS ist (lokal HTTP an `127.0.0.1`), Gültigkeit 8 Stunden gleitend, Name `__Host-weibel` bei HTTPS, sonst `weibel-auth`.
+- Die Seiten Anmelden, Abmelden, Ersteinrichtung und Passwort ändern sind statisch gerenderte Razor-Komponenten mit Formular-POST (Identity setzt Cookies nur ausserhalb der interaktiven Verbindung). Die übrigen Seiten bleiben Interactive Server; `AuthenticationStateProvider` mit Revalidierung alle 5 Minuten und bei jedem Seitenaufruf über den Security-Stamp (AK-2.3).
+- **Sperre:** `MaxFailedAccessAttempts = 5`, `DefaultLockoutTimeSpan = 15 min` (AK-1.2). Zusätzlich Rate-Limit (`Microsoft.AspNetCore.RateLimiting`, im Framework) auf dem POST der Anmeldung: 10 Versuche pro Minute und Adresse.
+- **Passwortregeln:** mindestens 12 Zeichen, keine weiteren Zeichenklassen (NIST SP 800-63B); Hash mit dem Standard von Identity (PBKDF2).
+- **Ersteinrichtung** `/einrichtung`: nur solange kein Konto existiert; legt das erste Konto mit Rolle Administrator an. Der Zugriff ist auf Anfragen von `127.0.0.1` begrenzt; ein Rennen zweier Anfragen verhindert eine Sperre im Speicher plus eine erneute Prüfung in der Transaktion.
+- **Einmal-Passwort** (AK-2.2, AK-2.4): 20 Zeichen aus einem Alphabet ohne verwechselbare Zeichen, mit `RandomNumberGenerator`; `MustChangePassword = true`. Nach der Anmeldung führt jede Seite auf «Passwort festlegen», bis ein eigenes Passwort gesetzt ist.
+- **Sperren** setzt `LockoutEnd` auf unbegrenzt und erneuert den Security-Stamp; laufende Briefings der Person werden über den `RunCoordinator` abgebrochen.
+- **Löschen** entfernt das Konto, seinen Schlüssel und den Ordner jedes Briefings mit `owner` = Konto (AK-2.5). Laufende Briefings werden vorher abgebrochen.
+
+### Zwei-Faktor-Anmeldung (US-8)
+
+- Eingebaut in Identity: Authenticator-Schlüssel (`ResetAuthenticatorKeyAsync`, `GetAuthenticatorKeyAsync`), Prüfung mit `VerifyTwoFactorTokenAsync`, Anmeldung mit `TwoFactorAuthenticatorSignInAsync` und `TwoFactorRecoveryCodeSignInAsync`, 10 Wiederherstellungscodes (`GenerateNewTwoFactorRecoveryCodesAsync`). Kein eigener Code für TOTP.
+- QR-Code serverseitig als SVG mit **QRCoder** (MIT, ohne JavaScript, passt zur CSP), Inhalt `otpauth://totp/Weibel:<E-Mail>?secret=…&issuer=Weibel&digits=6`. Der Schlüssel steht zusätzlich als Text in Vierergruppen daneben.
+- Seiten: `/konto/zwei-faktor` (einrichten, ausschalten, neue Codes; interaktiv) und `/konto/anmelden/code` (Code nach dem Passwort; statisch, Option «Wiederherstellungscode verwenden»).
+- Administratoren setzen sie mit `SetTwoFactorEnabledAsync(false)` und `ResetAuthenticatorKeyAsync` zurück; der Security-Stamp wird erneuert.
+- Der Authenticator-Schlüssel liegt in der Identity-Tabelle `AspNetUserTokens`; er wird wie der API-Schlüssel mit Data Protection verschlüsselt (eigener `ILookupProtector`, `ProtectPersonalData` für Tokens), damit eine Kopie der Datenbank allein nicht genügt.
+
+### Autorisierung
+
+- Richtlinien: `Angemeldet` (Fallback-Policy für alle Endpunkte ausser den freigegebenen) und `Administrator`. `/health`, `/konto/anmelden`, `/einrichtung`, `_framework`, `css`, `fonts`, `js` sind `AllowAnonymous`.
+- Fremde Ressourcen ergeben 404, nicht 403 (AK-2.7, AK-6.2), damit nichts über ihre Existenz verraten wird.
+- In der Betriebsart `local` sind Authentifizierung und Autorisierung nicht registriert; alle Seiten verhalten sich wie in Spec 003.
+
+## 4. API-Schlüssel
+
+- **Verschlüsselung:** ASP.NET Core Data Protection, `IDataProtector` mit dem Zweck `Weibel.ApiKey.v1`. Der Schlüsselring liegt in `keys/` im Datenordner (`PersistKeysToFileSystem`), Anwendungsname `Weibel`. Unter Windows zusätzlich mit DPAPI geschützt; im Container ohne zusätzlichen Schutz, darum gehört der Datenordner nur dem Container-User. Geht der Schlüsselring verloren, sind gespeicherte API-Schlüssel nicht mehr lesbar: Die Web-UI meldet dann «Bitte API-Schlüssel neu hinterlegen» statt eines Fehlers.
+- **Prüfung** (AK-3.1, AK-3.2): `IApiKeyCheck` ruft mit dem Schlüssel die Liste der Modelle ab (`GET /v1/models`, kostet keine Tokens), über das Anthropic-SDK, das `Microsoft.Agents.AI.Anthropic` mitbringt (vorher Doku des SDK prüfen), mit einem `HttpClient` aus der Factory, Zeitlimit 10 Sekunden. Ergebnisse: gültig, 401 ungültig, 403 keine Berechtigung, Modell fehlt in der Liste, nicht erreichbar oder 5xx. Tests ersetzen den `HttpMessageHandler`.
+- **Anzeige:** nur `sk-ant-…abcd` (letzte vier Zeichen) und das Datum der letzten Prüfung. Das Eingabefeld ist `type=password` mit `autocomplete=off`; nach dem Speichern wird es geleert.
+- **Verwendung:** Der Schlüssel wird erst beim Start oder Fortsetzen eines Briefings entschlüsselt, an die abgeleitete Konfiguration des Briefings übergeben (Abschnitt 5) und nirgends zwischengespeichert. `AnthropicClient` erhält ihn direkt.
+- **Nie ausgeben** (AK-3.5): Ein Filter für Logs und Spans ersetzt Zeichenfolgen der Form `sk-ant-[A-Za-z0-9_-]{8,}` durch `sk-ant-***`, als zweite Sicherung. Fehlermeldungen des SDK werden vor dem Speichern in `run.json` durch denselben Filter geschickt.
+
+## 5. Modell, Kostenlimit und Briefings mit eigenem Schlüssel
+
+- **Modelle:** feste Liste in `WebModels`: `claude-haiku-5-5` («Haiku 5.5»), `claude-sonnet-5-5` («Sonnet 5.5», Standard), `claude-opus-5-5` («Opus 5.5»). Preise kommen aus der bestehenden Tabelle `ModelPrices` (Spec 001, alle drei sind eingebaut). Ein unbekannter Wert in der Datenbank fällt auf Sonnet 5.5 zurück.
+- **Texte zur Modellwahl** (AK-4.2) entstehen in Task 0.1 aus dem Modellvergleich, z. B. «Haiku 5.5: am günstigsten, etwa 0.10 USD pro Briefing; prüft weniger gründlich.» Die Zahlen stehen mit Datum in `docs/modellvergleich-004.md`.
+- **Abgeleitete Konfiguration pro Briefing:** Der `RunCoordinator` baut in `accounts` aus der `WeibelConfiguration` des Servers eine Kopie mit `Llm.Kind = Api`, `Llm.ApiKey` = Schlüssel der Person, allen Rollenmodellen = gewähltes Modell und `Budget.MaxCostUsd` = Kostenlimit der Person, und übergibt sie dem `RunLauncher`. Workflow, Agenten und Budgetprüfung bleiben unverändert.
+- **`run.json`** erhält `owner` (Id des Kontos, leer bei CLI, Evals und `local`) und `model`. Beim Fortsetzen liest der `RunCoordinator` das Modell aus `run.json` (AK-4.5) und den aktuellen Schlüssel aus dem Konto. Fehlt der Schlüssel, bleibt das Briefing bei «wartet auf dich», und die Seite sagt, was zu tun ist.
+- **Kostenlimit** (AK-4.6): `WEIBEL_WEB_MAX_COST_USD_LIMIT` (Standard 5.00) ist die Obergrenze für die Einstellung im Konto; Untergrenze 0.10 USD.
+- **Fehler von Anthropic** (AK-5.3): Der `RunCoordinator` ordnet die Ausnahmen des SDK nach Status und Fehlertyp zu: 401 `authentication_error`, 403 `permission_error`, 400 mit Hinweis auf Guthaben, 429 `rate_limit_error`, 529 `overloaded_error`. Die Texte kommen in `RunPageText`.
+- **Pro Person höchstens ein Briefing in Arbeit** (AK-5.4): Der `RunCoordinator` zählt aktive Briefings pro `owner` zusätzlich zur globalen Höchstzahl.
+
+## 6. Briefings pro Person
+
+- `RunStore.ListAsync` und das Laden einzelner Briefings bekommen in der Web-UI einen Filter `owner`. `RunOverview`, `WaitingCount`, `RecentRuns`, die Seite `/runs/{id}`, `RunFiles` und alle Aktionen des `RunCoordinator` prüfen den Besitz; ein fremdes Briefing verhält sich wie ein unbekanntes (AK-6.2).
+- Die Id der Person kommt aus dem `AuthenticationState` der Verbindung, nie aus der Adresse oder einem Formularfeld.
+- In `local` ist der Filter leer: alle Briefings wie bisher (AK-7.1).
+
+## 7. Seiten und Sprache
+
+| Adresse | Seite | Render-Modus |
+|---|---|---|
+| `/konto/anmelden` | Anmelden | statisch (SSR) |
+| `/konto/anmelden/code` | Code der Authenticator-App oder Wiederherstellungscode | statisch (SSR) |
+| `/konto/zwei-faktor` | Zwei-Faktor-Anmeldung einrichten, ausschalten, neue Codes | interaktiv |
+| `/konto/abmelden` | Abmelden (POST) | Endpunkt |
+| `/konto/passwort` | Passwort festlegen oder ändern | statisch |
+| `/einrichtung` | Ersteinrichtung | statisch |
+| `/konto` | Konto: API-Schlüssel, Modell, Kostenlimit, Passwort | interaktiv |
+| `/verwaltung` | Konten verwalten | interaktiv |
+
+- Gestaltung nach `docs/gestaltung-003.md` mit den Bausteinen aus `Components/Ui/`. Kopf: rechts die E-Mail-Adresse, «Konto», bei Administratoren «Verwaltung», «Abmelden».
+- **Glossar (Ergänzung):** Konto, Anmelden, Abmelden, Ersteinrichtung, Verwaltung, Administrator, API-Schlüssel, Modell, Kostenlimit, Einmal-Passwort, gesperrt, Zwei-Faktor-Anmeldung, Authenticator-App, Code, Wiederherstellungscode. Die Sperrliste aus Spec 003 gilt für die neuen Seiten; «API» ist nicht gesperrt.
+- Das Formular «Neues Briefing» zeigt unter «Weitere Angaben» die Auswahl «Modell» (AK-4.3). Die Startbereitschaft nennt in `accounts` Modell und «dein Schlüssel» (AK-5.2).
+
+## 8. Modellvergleich (Task 0.1)
+
+- `evals --suite smoke --mode recorded --variant workflow`, je einmal mit `WEIBEL_MODEL_RESEARCH/TRAVEL/AUTHOR/REVIEWER` = Haiku 5.5, Sonnet 5.5 und Opus 5.5, über das Abo (`claude-code`), Judge unverändert Opus 5.5.
+- Vorher `--dry-run` je Modell; die geschätzten Kosten lege ich Sandro zur Bestätigung vor (Richtwert aus Spec 002: Sonnet etwa 1.70 USD inklusive Judge für die Smoke-Suite).
+- Ergebnis: Erfolgsquote, Faktentreue, Kosten und Latenz pro Briefing je Modell in `evals/results/` und `docs/modellvergleich-004.md`. Besteht Haiku die Prüfungen nicht verlässlich, steht das im Text zur Modellwahl, und Sandro entscheidet, ob Haiku wählbar bleibt (Entscheidungsprotokoll).
+
+## 9. Sicherheit (AK-9.1)
+
+Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
+
+| Bereich | Punkt | Nachweis |
+|---|---|---|
+| Passwörter | mindestens 12 Zeichen, keine Komplexitätsregeln, Hash mit Salt | Unit-Test der Optionen |
+| Anmeldung | gleiche Meldung für unbekanntes Konto und falsches Passwort; Sperre nach 5 Fehlversuchen; Rate-Limit | Integrationstests |
+| Sitzung | Cookie `HttpOnly`, `SameSite=Strict`; neue Sitzung nach Anmeldung; Abmelden beendet sie; Sperren beendet sie | Integrationstests |
+| CSRF | Antiforgery auf jedem Formular-POST | Test ohne Token ergibt 400 |
+| Zugriff | Fallback-Policy, 404 für fremde Briefings und für «Verwaltung» ohne Rolle | Tests mit zwei Konten |
+| Weiterleitung | `returnUrl` nur lokal (`LocalRedirect`) | Test mit externer Adresse |
+| Zwei Faktoren | TOTP mit Toleranz von einem Zeitschritt; Wiederherstellungscodes einmalig; Fehlversuche zählen zur Sperre | Integrationstests mit fester Uhr |
+| Geheimnisse | API-Schlüssel und Authenticator-Schlüssel verschlüsselt; API-Schlüssel maskiert, nie in Logs, Traces und Dateien | Test mit Testschlüssel (AK-3.5) |
+| Header | CSP und Sicherheits-Header aus Spec 002 auch auf den neuen Seiten | bestehender Test erweitert |
+
+## 10. Tests
+
+- **Unit:** Betriebsart, Einmal-Passwort, Inhalt des QR-Codes, Maskierung, Filter für Schlüssel, abgeleitete Konfiguration, Zuordnung der Fehler von Anthropic, `IApiKeyCheck` mit Fake-Handler.
+- **Integration (`WebApplicationFactory`, SQLite in einem temporären Ordner):** Ersteinrichtung, Anmeldung, Zwei-Faktor-Anmeldung mit Code aus einem TOTP-Generator im Test und mit Wiederherstellungscode, Zurücksetzen durch Administratoren, Sperre, Rate-Limit, Abmelden, Rollen, Verwaltung, Schlüssel speichern und löschen, Briefing mit Fake-Chat-Client und zwei Konten (Trennung, Modell, Kostenlimit, Fortsetzen), Löschen eines Kontos.
+- **bUnit:** Konto, Verwaltung, Startbereitschaft pro Person, Modellauswahl im Formular, Sperrliste.
+- **Browser (Playwright, axe):** Ersteinrichtung, Anmelden, Schlüssel hinterlegen (Fake-Prüfung), Briefing, Abmelden; 1280 und 360 Pixel.
+- Kein Test ruft Anthropic auf; `IApiKeyCheck` und der Chat-Client sind in allen Tests Fakes (AK-9.3).
+
+## 11. Docker, CI und Konfiguration
+
+- **Neue Variablen** in `.env.example`: `WEIBEL_WEB_AUTH` (`local` oder `accounts`), `WEIBEL_WEB_MAX_COST_USD_LIMIT` (5.00).
+- **`docker-compose.yml`:** `weibel-web` mit `WEIBEL_WEB_AUTH: accounts`. Datenbank und Schlüsselring liegen im Volume `weibel-data`.
+- **`Dockerfile`:** keine neue Stufe; die SQLite-Bibliothek kommt mit dem NuGet-Paket.
+- **CI-Smoke-Test:** erwartet in `accounts` `/health` = `Healthy` (beide Server erreichbar, Sprachmodell pro Person), `/` leitet auf `/konto/anmelden` weiter, die Anmeldeseite lädt. Der bisherige Fall «Sprachmodell nicht bereit» bleibt als Test in `local` erhalten.
+- **`.gitignore`/`.dockerignore`:** `data/` ist schon ausgeschlossen (Datenbank und Schlüsselring liegen dort).
+
+## 12. Risiken
+
+| Risiko | Gegenmassnahme |
+|---|---|
+| Schlüssel gelangt in Logs oder Traces | Schlüssel nur kurz im Speicher, Filter als zweite Sicherung, Test mit Testschlüssel |
+| Verlust des Schlüsselrings macht Schlüssel unlesbar | Meldung «neu hinterlegen», Hinweis im README zur Sicherung des Volumes |
+| Haiku besteht die Faktenprüfung schlechter | Modellvergleich vor der Umsetzung, ehrliche Texte zur Wahl, Entscheid durch Sandro |
+| Opus überschreitet das Kostenlimit | Kostenlimit pro Person, Texte mit typischen Kosten |
+| Blazor-Interaktivität und Identity-Cookies | Anmeldeseiten statisch gerendert, Vorlage der Doku für .NET 10 |
+| Kosten bei der Entwicklung | Entwicklung in `local` mit Abo, Tests mit Fakes, echter Schlüssel nur durch Sandro |
+
+## 13. Entscheidungsprotokoll
+
+| Datum | Entscheid | Begründung |
+|---|---|---|
+| 2026-12-17 | Spec 004 umfasst Konten, eigenen API-Schlüssel und Modellwahl; Betrieb im Internet bleibt ausgeklammert (bestätigt von Sandro) | Wunsch Sandro; Internetbetrieb braucht TLS, Missbrauchsschutz und Datenschutz und ist eine eigene Spec |
+| 2026-12-17 | Zwei-Faktor-Anmeldung mit Authenticator-App (TOTP) und Wiederherstellungscodes, freiwillig (Entscheid Sandro: «das einfachste») | in Identity eingebaut; schützt den kostenpflichtigen Schlüssel; SMS und E-Mail bräuchten externe Dienste |
+| 2026-12-17 | QR-Code mit QRCoder als SVG auf dem Server | kein JavaScript nötig, CSP bleibt unverändert |
+| 2026-12-17 | Lokale Konten mit ASP.NET Core Identity, EF Core und SQLite statt externer Anmeldung | im Framework enthalten, läuft offline und im Container, kein externer Dienst |
+| 2026-12-17 | Konten legt ein Administrator an, keine Selbstregistrierung, kein E-Mail-Versand | jede Person bringt einen kostenpflichtigen Schlüssel mit; kein Mailserver nötig |
+| 2026-12-17 | Ein Modell für alle Rollen, Haiku 5.5, Sonnet 5.5 oder Opus 5.5, Standard Sonnet 5.5 | Wunsch Sandro; einfache Wahl, Preise schon in `ModelPrices` |
+| 2026-12-17 | Betriebsart `local` bleibt für die Entwicklung | LLM-Aufrufe in der Entwicklung nur über das Abo (`CLAUDE.md`) |
+| 2026-12-17 | Kostenlimit pro Person im Konto | ein Briefing mit Opus kostet etwa doppelt so viel wie mit Sonnet und würde das Limit des Servers von 1.50 USD erreichen |
+| 2026-12-17 | Modellvergleich als erster Task | die Texte zur Modellwahl brauchen Zahlen; ob Haiku taugt, entscheidet über die Auswahl |

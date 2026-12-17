@@ -1,6 +1,6 @@
 # Spec 003 – Gestaltung und Bedienung der Web-UI
 
-Status: Entwurf · Version 0.1
+Status: Abgeschlossen · Version 0.1
 
 Baut auf Spec 001 (`specs/001-weibel/`) und Spec 002 (`specs/002-web-ui/`) auf. Agenten, Workflow, Freigabe, Budget und die Funktionen der Web-UI bleiben, wie sie dort beschrieben sind. Diese Spec ändert, wie die Web-UI aussieht, wie sie spricht und wie sie sich vor dem Start verhält.
 
