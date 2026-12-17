@@ -105,6 +105,8 @@ Für die Entwicklung gilt weiter: LLM-Aufrufe nur über das Abo (Betriebsart `lo
 - Vorher `--dry-run` je Modell; die geschätzten Kosten lege ich Sandro zur Bestätigung vor (Richtwert aus Spec 002: Sonnet etwa 1.70 USD inklusive Judge für die Smoke-Suite).
 - Ergebnis: Erfolgsquote, Faktentreue, Kosten und Latenz pro Briefing je Modell in `evals/results/` und `docs/modellvergleich-004.md`. Besteht Haiku die Prüfungen nicht verlässlich, steht das im Text zur Modellwahl, und Sandro entscheidet, ob Haiku wählbar bleibt (Entscheidungsprotokoll).
 
+- Umsetzung (Task 0.1): Drei Durchgänge der Smoke-Suite am 17.12.2026 (Haiku `20261217-144453`, Opus `20261217-145058`, Sonnet `20261217-145416`), alle 4 von 4 bestanden. Kosten pro vollem Briefing: Haiku etwa 0.04 USD, Sonnet 0.55 bis 0.86 USD, Opus 1.88 bis 2.37 USD; Latenz p50 87 s, 72 s, 149 s. Auswertung und Vorschlag für die Texte in `docs/modellvergleich-004.md`. Kosten des Vergleichs 6.73 USD Abo-Kontingent (geschätzt 5.15 USD). `report-smoke-recorded.md` bleibt unverändert; der neueste Lauf der Variante `workflow` ist Sonnet.
+
 ## 9. Sicherheit (AK-9.1)
 
 Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
@@ -161,3 +163,4 @@ Prüfliste, Auszug aus OWASP ASVS 5.0 Level 1:
 | 2026-12-17 | Betriebsart `local` bleibt für die Entwicklung | LLM-Aufrufe in der Entwicklung nur über das Abo (`CLAUDE.md`) |
 | 2026-12-17 | Kostenlimit pro Person im Konto | ein Briefing mit Opus kostet etwa doppelt so viel wie mit Sonnet und würde das Limit des Servers von 1.50 USD erreichen |
 | 2026-12-17 | Modellvergleich als erster Task | die Texte zur Modellwahl brauchen Zahlen; ob Haiku taugt, entscheidet über die Auswahl |
+| 2026-12-17 | Task 0.1 (Vorschlag, Entscheid Sandro ausstehend): Opus braucht ein Kostenlimit von mindestens 3 USD; Task 1.2 zeigt das bei der Wahl von Opus und schlägt das Limit vor | beide vollen Briefings mit Opus kosteten mehr als das Standardlimit von 1.50 USD |

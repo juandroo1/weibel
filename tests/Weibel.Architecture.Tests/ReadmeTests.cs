@@ -5,7 +5,7 @@ namespace Weibel.Architecture.Tests;
 /// <summary>README as the portfolio page of Tasks 5.1 and 5.2 and of spec 002, task 3.1: required sections, diagrams, demos and working links.</summary>
 public partial class ReadmeTests
 {
-    private static readonly string[] Documents = ["README.md", "docs/beispiel-briefing.md"];
+    private static readonly string[] Documents = ["README.md", "docs/beispiel-briefing.md", "docs/modellvergleich-004.md"];
 
     [GeneratedRegex(@"!?\[[^\]]*\]\(([^)\s]+)\)")]
     private static partial Regex LinkPattern();

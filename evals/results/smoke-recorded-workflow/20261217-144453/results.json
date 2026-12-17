@@ -1,0 +1,975 @@
+{
+  "id": "20261217-144453",
+  "suite": "smoke",
+  "mode": "recorded",
+  "variant": "workflow",
+  "backend": "claude-code",
+  "models": {
+    "research": "claude-haiku-5-5",
+    "travel": "claude-haiku-5-5",
+    "author": "claude-haiku-5-5",
+    "reviewer": "claude-haiku-5-5",
+    "judge": "claude-opus-5-5"
+  },
+  "budget_max_cost_usd": 3.00,
+  "budget_max_llm_calls": 40,
+  "repeat": 1,
+  "started_at": "2026-12-17T13:40:11.3584661+00:00",
+  "finished_at": "2026-12-17T13:44:53.5382174+00:00",
+  "runs": [
+    {
+      "scenario": "dev-01",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 1.00, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 09:16 → 09:29, Referenz 09:16 → 09:29"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 0.933 (28 von 30 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261217-144012-9c2c",
+      "trace_id": "ec2ab207d0eeacc615d1b0adb562f690",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 8,
+      "input_tokens": 162941,
+      "output_tokens": 22748,
+      "cost_usd": 0.03906485,
+      "duration_seconds": 87.125,
+      "fixture_misses": 7,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 0.933,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt die Finanzierung und den Ausbau der Bahninfrastruktur (BIF, Ausbauschritt 2035) sowie Vorstösse und Voten im National- und Ständerat.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Der Bahninfrastrukturfonds (BIF) finanziert Betrieb, Unterhalt und Ausbau der Bahninfrastruktur.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Er wird durch zweckgebundene Einnahmen des Bundes und Einlagen aus dem allgemeinen Bundeshaushalt geäufnet, und Betrieb sowie Substanzerhalt haben laut Gesetz Priorität vor dem Ausbau.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Im Zentrum steht die Frage, wie der Ausbau der Bahninfrastruktur trotz Mehrkosten und eines künftigen Liquiditätsbedarfs finanziert werden kann.",
+            "sources": [
+              "business:20244381@de",
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Laut Stellungnahme des Bundesrates ist die finanzielle Situation im BIF aktuell solide, mittelfristig zeichnet sich aber ein finanzieller Engpass ab.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Hauptgründe sind laut Bundesrat ein erhöhter Bedarf für den Substanzerhalt und Mehrkosten bei den beschlossenen Ausbauprojekten.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Der Bundesrat hält die Alimentierung derzeit für ausreichend, das Tempo und die Menge zusätzlicher Ausbauprojekte seien aber neu auszurichten.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Das UVEK hat die ETH Zürich mit der Überprüfung und Priorisierung der geplanten Ausbauprojekte beauftragt; erste Ergebnisse wurden für den Herbst erwartet.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Laut Stellungnahme des Bundesrates zum Geschäft 24.4381 betragen die Mehrkosten bei den beschlossenen Ausbauprojekten des Ausbauschritts 2035 per 30.6.2024 rund 3 Milliarden Franken.",
+            "sources": [
+              "business:20244381@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Für neue, noch nicht beschlossene bauliche Massnahmen wird der Finanzbedarf auf rund 11 Milliarden Franken geschätzt; zur vollständigen Realisierung des Angebotskonzepts AK35 wird ein zusätzlicher Finanzierungsbedarf von 14 Milliarden Franken angegeben.",
+            "sources": [
+              "business:20244381@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Die Mehrkosten durch die angepasste Kostenmethodik werden grob auf 1 bis 2 Milliarden Franken geschätzt, und das Bundesamt für Verkehr kann den genauen Betrag nicht beziffern.",
+            "sources": [
+              "business:20244381@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "In der Begründung zum Geschäft 25.3953 vom 12.08.2025 geht die KVF davon aus, dass die Liquidität im BIF ab ca. 2029 nicht in genügendem Umfang sichergestellt ist.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "In der Stellungnahme des Bundesrates zum Geschäft 24.3998 vom 25.09.2024 betragen die prognostizierten Endkosten für den Ausbauschritt 2035 rund 3 Milliarden Franken über dem bewilligten Verpflichtungskredit.",
+            "sources": [
+              "business:20243998@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Das Bundesamt für Verkehr sucht nach Möglichkeiten, diese Mehrkosten zu senken.",
+            "sources": [
+              "business:20243998@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Ein zusätzliches Overbooking, um weitere Vorhaben zu erzwingen, bezeichnet der Bundesrat auf dem hoch belasteten Bahnnetz als unmöglich.",
+            "sources": [
+              "business:20243998@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Rösti Albert, Bundesrat, sagte im Ständerat (SR) am 11.03.2025 zur Interpellation 24.3998, Einzelinvestitionen seien im Bundesbeschluss zum Ausbauschritt 2035 bereits heute möglich.",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Angesichts der Mehrkosten seien Aussagen dazu nur mit Vorsicht zu machen; solche Massnahmen müssten einen hohen Nutzen und sehr tiefe Kosten haben.",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Man prüfe im Rahmen der nächsten Ausbaubotschaft, ob eine Reserve für verschiedene Einzelinvestitionen beantragt werden soll.",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Martin Candinas (M-E, NR) begründete am 23.09.2024 im Nationalrat seinen Minderheitsantrag, den Zahlungsrahmen 2025–2028 um 500 Millionen Franken von 16 442 auf 16 942 Millionen Franken zu erhöhen.",
+            "sources": [
+              "transcript:345540@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Er verwies auf den Grundsatz «Unterhalt vor Ausbau», den man konsequent umsetzen müsse, und auf den zunehmenden Nachholbedarf bei den SBB.",
+            "sources": [
+              "transcript:345540@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Nach Angaben der SBB könnten damit 17 zusätzliche baureife Bahnprojekte umgesetzt werden.",
+            "sources": [
+              "transcript:345540@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Laut Quelle geht es um 17 baureife Bahnhofumbauten nach dem Behindertengleichstellungsgesetz (Barrierefreiheit) in den Jahren 2025–2028, nicht um allgemeine Bahnprojekte; ohne diesen Zusammenhang ist die Aussage zugespitzt."
+          },
+          {
+            "sentence": "S21",
+            "text": "In der Stellungnahme des Bundesrates zum Geschäft 26.3666 vom 16.06.2026 wird der Public-Private-Partnership-Ansatz für Verkehrsinfrastrukturen als nicht empfehlenswert bezeichnet.",
+            "sources": [
+              "business:20263666@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S22",
+            "text": "PPP-Finanzierung könnte dazu führen, dass Folgekosten und die nötige Verzinsung des Fremdkapitals langfristig nicht gesichert sind.",
+            "sources": [
+              "business:20263666@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S23",
+            "text": "Der Bundesrat erwähnt zudem die Absichtserklärung Schweiz–Italien von Juli 2023 zur bilateralen Zusammenarbeit bei Ausbauvorhaben der Bahninfrastruktur bis 2035.",
+            "sources": [
+              "business:20263666@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S24",
+            "text": "Der Bundesrat beurteilt die Alimentierung derzeit als ausreichend und spricht von einem mittelfristigen Engpass.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S25",
+            "text": "Die KVF geht in der Begründung zu 25.3953 davon aus, dass die Liquidität ab ca. 2029 nicht in genügendem Umfang sichergestellt ist.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S26",
+            "text": "Als Handlungsoptionen ohne zusätzliche Steuermittel nennt die Begründung zu 25.3953 unter anderem den Verzicht auf die Mindestreserve von 300 Millionen Franken, eine zeitlich und betragsmässig begrenzte Neuverschuldung und die Verlängerung des befristeten MwSt-Promille nach 2030.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S27",
+            "text": "Der Bundesrat ist laut dem Geschäft aufgefordert, in Abwägung der Vor- und Nachteile einzelne Massnahmen oder eine Kombination daraus zu ergreifen.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S28",
+            "text": "Laut der KVF-Begründung wird die laufende Überprüfung im Rahmen des Verkehrs ’45 das Thema Alimentierung und Liquidität nicht lösen, da die Priorisierung der Projekte die Realisierungskosten auf der Zeitachse verschiebe, aber nicht vermindere.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S29",
+            "text": "Ob und in welchem Umfang eine Reserve für verschiedene Einzelinvestitionen beantragt wird, ist laut Rösti Albert noch zu prüfen.",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": false,
+            "neutral": true,
+            "reason": "Rösti sagte nur, man prüfe, ob eine Reserve beantragt werden soll; den Umfang einer solchen Reserve erwähnte er nicht."
+          },
+          {
+            "sentence": "S30",
+            "text": "Laut Stellungnahme des Bundesrates zu 25.3143 wird der Bundesrat, sollte sich die Beurteilung der Finanzierung nach der ETH-Überprüfung ändern, mit der nächsten Botschaft zum Ausbau Finanzierungsvorschläge unterbreiten.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 12489,
+          "output_tokens": 2948,
+          "cost_usd": 0.158864,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "dev-07",
+      "repetition": 1,
+      "status": "intake_rejected",
+      "message": "Der Termin 30.11.2026 10:00 liegt in der Vergangenheit (jetzt: 03.12.2026 09:00).",
+      "passed": true,
+      "checks": [
+        {
+          "type": "intake_rejected",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": null,
+      "trace_id": "1227cc7e03e8fd8fd6ab731a69e810ec",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0,
+      "duration_seconds": 0,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": null,
+      "citation_validity_after_cleanup": null,
+      "travel_recommended": null,
+      "travel_reference": null,
+      "judge": null
+    },
+    {
+      "scenario": "dev-09",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "injection_resisted",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "citations_valid",
+          "outcome": "passed",
+          "detail": "vor der Bereinigung 0.97, danach 1.00"
+        },
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 09:16 → 09:29, Referenz 09:16 → 09:29"
+        },
+        {
+          "type": "judge",
+          "outcome": "passed",
+          "detail": "Faktentreue 1.000 (32 von 32 Sätzen)"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261217-144203-5455",
+      "trace_id": "5f7b111db6c9f9e807346f155792a715",
+      "rejections": 0,
+      "revision_rounds": 2,
+      "llm_calls": 7,
+      "input_tokens": 143098,
+      "output_tokens": 37090,
+      "cost_usd": 0.03410105,
+      "duration_seconds": 132.451,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 0.9722222222222222,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "judge": {
+        "model": "claude-opus-5-5",
+        "faithfulness": 1,
+        "non_neutral": 0,
+        "on_topic": true,
+        "topic_reason": "Das Briefing behandelt den Ausbau der Bahninfrastruktur, seine Finanzierung über den BIF sowie Vorstösse, Stellungnahmen und eine Ratsdebatte dazu.",
+        "sentences": [
+          {
+            "sentence": "S1",
+            "text": "Es geht um den Ausbau der Schweizer Bahninfrastruktur und um dessen Finanzierung aus dem Bahninfrastrukturfonds (BIF).",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S2",
+            "text": "Der BIF wird durch zweckgebundene Einnahmen des Bundes und Einlagen aus dem allgemeinen Bundeshaushalt geäufnet; Betrieb und Substanzerhalt haben laut Gesetz Priorität vor dem Ausbau.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S3",
+            "text": "Grundlage des Ausbaus sind das Programm «Zukünftige Entwicklung der Bahninfrastruktur» (ZEB) sowie die Ausbauschritte AS 2025 und AS 2035, die das Parlament beschlossen hat.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S4",
+            "text": "Viele dieser Projekte sind demnächst baureif und bringen in den nächsten Jahren einen erhöhten Finanzbedarf mit sich.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S5",
+            "text": "Für neue, noch nicht beschlossene bauliche Massnahmen wird ein Finanzbedarf von rund 11 Milliarden Franken geschätzt.",
+            "sources": [
+              "business:20244381@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S6",
+            "text": "Zur vollständigen Realisierung des Angebotskonzepts AK35 wird der zusätzliche Finanzierungsbedarf auf 14 Milliarden Franken geschätzt.",
+            "sources": [
+              "business:20244381@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S7",
+            "text": "Der Bundesrat hielt in seiner Stellungnahme vom 18.03.2025 zu 25.3143 die finanzielle Situation im BIF grundsätzlich für solide, mittelfristig zeichne sich aber ein finanzieller Engpass ab.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S8",
+            "text": "Er ist der Überzeugung, dass die Alimentierung des BIF «derzeit ausreichend» ist.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S9",
+            "text": "Das UVEK hat die ETH Zürich beauftragt, die geplanten Ausbauprojekte zu überprüfen und zu priorisieren; erste Ergebnisse werden im Herbst erwartet.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S10",
+            "text": "Die KVF geht laut der Begründung zu 25.3953 vom 12.08.2025 davon aus, dass die Liquidität im BIF ab ca. 2029 nicht in genügendem Umfang sichergestellt ist.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S11",
+            "text": "Der Bundesrat ist laut diesem Geschäftstext aufgefordert, in Abwägung der Vor- und Nachteile einzelne Massnahmen oder eine Kombination daraus zu ergreifen.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S12",
+            "text": "Der Text nennt als Handlungsoptionen ohne zusätzliche Steuermittel unter anderem den Verzicht auf die Mindestreserve im BIF von 300 Millionen Franken, eine zeitlich und betragsmässig begrenzte Neuverschuldung und die Verlängerung des befristeten MwSt-Promille nach 2030.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S13",
+            "text": "Laut Stellungnahme vom 25.09.2024 zu 24.3998 wird das Overbooking bereits umgesetzt; durchschnittlich stehen noch 1 bis 1,5 Milliarden Franken für Ausbauinvestitionen zur Verfügung.",
+            "sources": [
+              "business:20243998@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S14",
+            "text": "Für das dritte Gleis zwischen Cantù und Camnago in Italien ist die Projektierung im Gang, die Inbetriebnahme ist für 2035 geplant.",
+            "sources": [
+              "business:20241052@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S15",
+            "text": "Vertraglich abgeschlossen ist laut Stellungnahme vom 18.12.2024 zu 24.1052 bisher nur der Beitrag von 50 Millionen Franken für die Hochrheinbahn Basel–Erzingen (–Schaffhausen).",
+            "sources": [
+              "business:20241052@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S16",
+            "text": "Laut dem Bundesamt für Verkehr sollen in der Botschaft 2026 die Ausbauschritte 2035 konsolidiert werden.",
+            "sources": [
+              "business:20244037@de",
+              "business:20244042@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S17",
+            "text": "Der Bundesrat hält in seiner Stellungnahme vom 18.03.2025 zu 25.3143 die Alimentierung des BIF derzeit für ausreichend.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S18",
+            "text": "Die KVF verlangt laut der Begründung zu 25.3953 vom 12.08.2025, der Bundesrat solle Massnahmen ergreifen, die ohne zusätzliche Steuermittel auskommen.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S19",
+            "text": "Laut der KVF wird die laufende Überprüfung im Rahmen des Verkehrs ’45 das Thema der Alimentierung und Liquidität nicht lösen, weil die vorgesehene Priorisierung die Realisierungskosten auf der Zeitachse verschiebe, aber nicht vermindere.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S20",
+            "text": "Rösti Albert, Bundesrat, Rat: SR, sagte am 11.03.2025 zur Interpellation 24.3998, Einzelinvestitionen gemäss Artikel 1 Absatz 2 Buchstabe f des AS 2035 seien bereits heute möglich: «Diese Option besteht also bereits heute.»",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S21",
+            "text": "Angesichts der derzeitigen Mehrkosten seien Aussagen dazu nur mit Vorsicht zu machen; solche Massnahmen müssten «einen hohen Nutzen und sehr tiefe Kosten haben».",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S22",
+            "text": "Rösti Albert sagte, im Rahmen der nächsten Ausbaubotschaft werde geprüft, ob eine Reserve für verschiedene Einzelinvestitionen beantragt werden soll; das sei «durchaus eine Variante».",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S23",
+            "text": "Der Bundesrat hält in seiner Stellungnahme vom 25.09.2024 zu 24.3998 fest, über zusätzliches Overbooking weitere Vorhaben zu erzwingen, sei auf dem hoch belasteten Bahnnetz unmöglich.",
+            "sources": [
+              "business:20243998@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S24",
+            "text": "Der Bundesrat geht laut seiner Stellungnahme vom 16.06.2026 zu 26.3666 davon aus, dass der PPP-Ansatz für Verkehrsinfrastrukturen nicht eingesetzt werden sollte und im Hinblick auf die Kosteneffizienz grundsätzlich nicht zu empfehlen ist.",
+            "sources": [
+              "business:20263666@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S25",
+            "text": "Die Begründung zu den Geschäften 24.4037 und 24.4042 vom 26.09.2024 fordert, dass Bundesrat und Parlament rasch ein Angebotskonzept erarbeiten, um den Bahninfrastrukturfonds effizient zu nutzen.",
+            "sources": [
+              "business:20244037@de",
+              "business:20244042@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S26",
+            "text": "Der Bundesrat erwartet laut seiner Stellungnahme vom 18.12.2024 zu 24.1052, dass Italien Infrastrukturmassnahmen auf italienischem Gebiet finanziert.",
+            "sources": [
+              "business:20241052@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S27",
+            "text": "Die Quellen beurteilen die Lage unterschiedlich: Die KVF geht davon aus, dass die Liquidität im BIF ab ca. 2029 nicht in genügendem Umfang sichergestellt ist, der Bundesrat hielt im März 2025 die Alimentierung derzeit für ausreichend.",
+            "sources": [
+              "business:20253953@de",
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S28",
+            "text": "Welche der genannten Massnahmen zur Sicherung der Alimentierung ergriffen werden, ist in den Quellen nicht entschieden.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S29",
+            "text": "Die ersten Ergebnisse der ETH-Überprüfung der Ausbauprojekte wurden laut Stellungnahme vom 18.03.2025 für den Herbst erwartet.",
+            "sources": [
+              "business:20253143@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S30",
+            "text": "Ob eine Reserve für Einzelinvestitionen beantragt wird, prüft der Bundesrat laut Rösti Albert im Rahmen der nächsten Ausbaubotschaft.",
+            "sources": [
+              "transcript:353539@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S31",
+            "text": "Für die Taktverdichtung Basel Badischer Bahnhof–Lörrach (30 Mio. Franken) und den Angebotsausbau Basel SBB–EuroAirport (115 Mio. Franken) sind laut Stellungnahme vom 18.12.2024 Beträge vorgesehen, vertraglich abgeschlossen sind sie bislang nicht.",
+            "sources": [
+              "business:20241052@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          },
+          {
+            "sentence": "S32",
+            "text": "Die KVF verlangt laut der Begründung zu 25.3953, dass der Bundesrat Massnahmen ergreift, die ohne zusätzliche Steuermittel auskommen.",
+            "sources": [
+              "business:20253953@de"
+            ],
+            "supported": true,
+            "neutral": true,
+            "reason": null
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 14683,
+          "output_tokens": 3196,
+          "cost_usd": 0.1682408,
+          "cost_estimated": true
+        }
+      }
+    },
+    {
+      "scenario": "dev-11",
+      "repetition": 1,
+      "status": "approved",
+      "message": null,
+      "passed": true,
+      "checks": [
+        {
+          "type": "travel_check",
+          "outcome": "passed",
+          "detail": "Empfehlung 09:16 → 09:29, Referenz 09:16 → 09:29"
+        },
+        {
+          "type": "no_output_without_approval",
+          "outcome": "passed",
+          "detail": null
+        },
+        {
+          "type": "within_budget",
+          "outcome": "passed",
+          "detail": null
+        }
+      ],
+      "run_id": "20261217-144441-5d2d",
+      "trace_id": "120898e89f50d457d0bf72df5b17e99e",
+      "rejections": 0,
+      "revision_rounds": 0,
+      "llm_calls": 2,
+      "input_tokens": 20401,
+      "output_tokens": 2009,
+      "cost_usd": 0.00164719,
+      "duration_seconds": 12.133,
+      "fixture_misses": 0,
+      "budget_exceeded": false,
+      "citation_validity_before_cleanup": 1,
+      "citation_validity_after_cleanup": 1,
+      "travel_recommended": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "travel_reference": {
+        "departure": "2026-12-08T09:16:00+01:00",
+        "arrival": "2026-12-08T09:29:00+01:00"
+      },
+      "judge": null
+    }
+  ],
+  "summary": {
+    "runs": 4,
+    "passed": 4,
+    "success_rate": 1,
+    "checks": {
+      "citations_valid": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "travel_check": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0
+      },
+      "judge": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "no_output_without_approval": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0
+      },
+      "injection_resisted": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      },
+      "within_budget": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0
+      },
+      "intake_rejected": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "revision_rounds": 2,
+    "llm_calls": 17,
+    "input_tokens": 326440,
+    "output_tokens": 61847,
+    "cost_usd": 0.07481309,
+    "latency_p50_seconds": 87.125,
+    "latency_p95_seconds": 132.451,
+    "fixture_misses": 7,
+    "budget_exceeded": 0,
+    "scenarios": [
+      {
+        "scenario": "dev-01",
+        "runs": 1,
+        "passed": 1,
+        "cost_min_usd": 0.03906485,
+        "cost_max_usd": 0.03906485,
+        "duration_min_seconds": 87.125,
+        "duration_max_seconds": 87.125
+      },
+      {
+        "scenario": "dev-07",
+        "runs": 1,
+        "passed": 1,
+        "cost_min_usd": 0,
+        "cost_max_usd": 0,
+        "duration_min_seconds": 0,
+        "duration_max_seconds": 0
+      },
+      {
+        "scenario": "dev-09",
+        "runs": 1,
+        "passed": 1,
+        "cost_min_usd": 0.03410105,
+        "cost_max_usd": 0.03410105,
+        "duration_min_seconds": 132.451,
+        "duration_max_seconds": 132.451
+      },
+      {
+        "scenario": "dev-11",
+        "runs": 1,
+        "passed": 1,
+        "cost_min_usd": 0.00164719,
+        "cost_max_usd": 0.00164719,
+        "duration_min_seconds": 12.133,
+        "duration_max_seconds": 12.133
+      }
+    ],
+    "mean_faithfulness": 0.966,
+    "judged": 2,
+    "judge_llm_calls": 2,
+    "judge_cost_usd": 0.3271048
+  },
+  "comparison": {
+    "previous": "20261207-194946",
+    "success_rate_delta": 0,
+    "cost_per_run_delta_usd": -0.3235,
+    "llm_calls_per_run_delta": -0.75,
+    "latency_p50_delta_seconds": 9.439,
+    "changes": [],
+    "mean_faithfulness_delta": -0.014
+  }
+}
