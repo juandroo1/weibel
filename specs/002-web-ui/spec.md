@@ -108,7 +108,7 @@ Die Qualität der Briefings misst weiterhin Spec 001 mit den Evals. Die Web-UI �
 
 ## 7. Offene Fragen
 
-- Hosting für mehrere Personen: Login (z. B. OpenID Connect), Läufe pro Person, Budget pro Person und Tag, Backend `api` mit Schlüssel nur auf dem Server, Datenschutz und Aufbewahrung der Läufe, Schutz vor Missbrauch (Rate-Limit). Als eigene Spec, wenn es so weit ist.
+- Hosting für mehrere Personen: Login (z. B. OpenID Connect), Läufe pro Person, Budget pro Person und Tag, Backend `api` mit Schlüssel nur auf dem Server, Datenschutz und Aufbewahrung der Läufe, Schutz vor Missbrauch (Rate-Limit). Als eigene Spec, wenn es so weit ist. → Konten, eigener API-Schlüssel und Modellwahl: Spec 004 (`specs/004-konten/`); Betrieb im Internet bleibt offen.
 - Vorschläge für Startort und Zielhaltestelle beim Tippen über `find_stops` von Perron (ohne LLM)?
 - Vorschläge für Geschäftsnummern oder Titel über Parlament-RAG?
 - Briefing als PDF herunterladen?
