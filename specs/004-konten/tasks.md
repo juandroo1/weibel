@@ -13,7 +13,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 ## Phase 1 – Schlüssel, Modell und Briefings
 
 - [x] 1.1 API-Schlüssel im Konto: Prüfung über die Liste der Modelle (Fake in Tests), verschlüsselt speichern, maskiert anzeigen, ersetzen, löschen, Filter für Logs und Spans, Test gegen Klartext (AK-3.1 bis AK-3.6)
-- [ ] 1.2 Modell und Kostenlimit im Konto: Auswahl mit Texten aus Task 0.1, Standard Sonnet 5.5, Kostenlimit mit Grenzen, mit Opus mindestens 3 USD; Auswahl im Formular «Neues Briefing» (AK-4.1 bis AK-4.3, AK-4.6)
+- [x] 1.2 Modell und Kostenlimit im Konto: Auswahl mit Texten aus Task 0.1, Standard Sonnet 5.5, Kostenlimit mit Grenzen, mit Opus mindestens 3 USD; Auswahl im Formular «Neues Briefing» (AK-4.1 bis AK-4.3, AK-4.6)
 - [ ] 1.3 Briefings mit eigenem Schlüssel und Modell: abgeleitete Konfiguration pro Briefing, `owner` und `model` in `run.json`, Fortsetzen mit Modell aus `run.json`, Startbereitschaft pro Person, Fehler von Anthropic in Alltagssprache, ein Briefing pro Person in Arbeit, Sperren eines Kontos bricht seine laufenden Briefings ab (AK-2.3, AK-4.4, AK-4.5, AK-5.1 bis AK-5.4)
 - [ ] 1.4 Nur eigene Briefings: Filter in Übersicht, Zähler, letzten Briefings, Seite, Aktionen und Downloads; 404 für fremde; Löschen eines Kontos löscht seine Briefings (AK-2.5, AK-6.1 bis AK-6.3)
 
