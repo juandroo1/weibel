@@ -433,12 +433,17 @@ public partial class SignInTests
         Assert.Empty(Blocklist.Words(await client.PageAsync(AccountPipeline.AccountPath)));
     }
 
-    private static Dictionary<string, string> PasswordFields(string? current, string next) => new()
+    /// <summary>Without <paramref name="current"/> as on «Passwort festlegen», which has no field for it.</summary>
+    private static Dictionary<string, string> PasswordFields(string? current, string next)
     {
-        ["Input.Current"] = current ?? string.Empty,
-        ["Input.Next"] = next,
-        ["Input.Repeat"] = next,
-    };
+        var fields = new Dictionary<string, string> { ["Input.Next"] = next, ["Input.Repeat"] = next };
+        if (current is not null)
+        {
+            fields["Input.Current"] = current;
+        }
+
+        return fields;
+    }
 }
 
 /// <summary>Spans of the accounts (AK-9.4): alone, so that no other test adds spans.</summary>
