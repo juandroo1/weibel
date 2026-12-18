@@ -10,11 +10,13 @@
     <dl class="space-y-3">
         <div>
             <dt class="text-muted">Budget pro Briefing</dt>
-            <dd>höchstens @Settings.Weibel.Budget.MaxCostUsd.ToString("0.00", CultureInfo.InvariantCulture) USD und @Settings.Weibel.Budget.MaxLlmCalls LLM-Aufrufe; wird es erreicht, bricht Weibel das Briefing ab.</dd>
+            <dd>höchstens @((CostLimit ?? Settings.Weibel.Budget.MaxCostUsd).ToString("0.00", CultureInfo.InvariantCulture)) USD und @Settings.Weibel.Budget.MaxLlmCalls LLM-Aufrufe; wird es erreicht, bricht Weibel das Briefing ab.</dd>
         </div>
         <div>
             <dt class="text-muted">Sprachmodell</dt>
             <dd>@Backend</dd>
+            @if (PersonalModel is null)
+            {
             <dd data-llm="@(Model is null ? "pending" : Model.IsReady ? "ready" : "not-ready")">
                 @if (Model is null)
                 {
@@ -25,6 +27,7 @@
                     <CodeText Text="@Model.Message" />
                 }
             </dd>
+            }
         </div>
         <div>
             <dt class="text-muted">Dienste</dt>
@@ -53,7 +56,17 @@
     [Parameter]
     public string? Class { get; set; }
 
-    private string Backend => Settings.Weibel.Llm.Kind == LlmBackend.ClaudeCode
+    /// <summary>With accounts (spec 004): the model of the form for every role, with the person's key.</summary>
+    [Parameter]
+    public string? PersonalModel { get; set; }
+
+    /// <summary>With accounts: the cost limit of the person.</summary>
+    [Parameter]
+    public decimal? CostLimit { get; set; }
+
+    private string Backend => PersonalModel is not null
+        ? $"Anthropic API mit deinem API-Schlüssel, {Weibel.Web.Accounts.WeibelModels.DisplayName(PersonalModel)} für alle Schritte. Die Kosten werden aus den Tokens und den Preisen berechnet und deinem Anthropic-Konto belastet."
+        : Settings.Weibel.Llm.Kind == LlmBackend.ClaudeCode
         ? "Claude-Abo über die Claude-Code-CLI. Die Kosten sind geschätzt: Die CLI meldet sie, abgerechnet wird über das Abo."
         : "Anthropic API mit API-Key. Die Kosten werden aus den Tokens und den Preisen berechnet.";
 }

@@ -7,6 +7,7 @@ using Microsoft.Agents.AI.Workflows.Checkpointing;
 
 using Weibel.Agents.Review;
 using Weibel.Core.Budget;
+using Weibel.Core.Llm;
 using Weibel.Core.Requests;
 
 namespace Weibel.Workflow.Runs;
@@ -16,6 +17,9 @@ namespace Weibel.Workflow.Runs;
 /// <param name="Message">Why the run ended with an error or at the budget; null otherwise.</param>
 /// <param name="ActiveSeconds">Machine time of the run, without waiting for the approval (plan.md, section 8).</param>
 /// <param name="Origin">Where the run was started (spec 002, AK-6.2).</param>
+/// <param name="Owner">Id of the account that started the run in the web UI with accounts (spec 004); null otherwise.</param>
+/// <param name="Model">The model of every role, when a person chose it (spec 004, AK-4.4); null otherwise.</param>
+/// <param name="LlmFailure">Why Anthropic refused the run (spec 004, AK-5.3); null for any other end.</param>
 public sealed record RunRecord(
     string RunId,
     RunStatus Status,
@@ -30,7 +34,10 @@ public sealed record RunRecord(
     string? Message,
     double ActiveSeconds = 0,
     RunVariant Variant = RunVariant.Workflow,
-    RunSurface Origin = RunSurface.Cli);
+    RunSurface Origin = RunSurface.Cli,
+    string? Owner = null,
+    string? Model = null,
+    LlmFailure? LlmFailure = null);
 
 /// <summary>
 /// <c>approval.json</c>: the view of a run that waits for approval (spec 002, plan.md, section 3.3), so that a surface

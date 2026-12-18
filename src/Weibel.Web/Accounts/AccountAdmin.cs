@@ -45,7 +45,8 @@ public sealed record AdminResult(bool Succeeded, string? Error = null, string? O
 /// the acting person is an administrator and not locked, runs in its own scope (the interactive connection would
 /// otherwise keep stale data) and, one at a time, so that two administrators cannot remove the last one together.
 /// </summary>
-public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time)
+/// <param name="runs">Cancels the briefings in work of a locked account (AK-2.3).</param>
+public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time, Weibel.Web.Runs.RunCoordinator? runs = null)
 {
     public const string NotAllowed = "Nur Administratoren können Konten verwalten.";
     public const string Gone = "Dieses Konto gibt es nicht mehr.";
@@ -115,13 +116,14 @@ public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time)
             return AdminResult.Ok(password);
         });
 
-    /// <summary>Locks the account until unlocked; its sessions end at the next page (AK-2.3).</summary>
+    /// <summary>Locks the account until unlocked; its sessions end at the next page and its briefings in work are cancelled (AK-2.3).</summary>
     public Task<AdminResult> LockAsync(ClaimsPrincipal actor, string accountId) =>
         OnOtherAccountAsync(actor, accountId, protectLastAdministrator: true, async (users, acting, target) =>
         {
             await users.SetLockoutEnabledAsync(target, true);
             await users.SetLockoutEndDateAsync(target, LockedForever);
             await users.UpdateSecurityStampAsync(target);
+            runs?.CancelOwnedBy(target.Id);
             AccountTelemetry.Record(AccountTelemetry.Locked, target.Id, acting.Id);
             return AdminResult.Ok();
         });

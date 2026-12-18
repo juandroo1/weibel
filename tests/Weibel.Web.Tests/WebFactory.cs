@@ -21,6 +21,9 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
     /// <summary>What Anthropic answers to the check of a key; by default nothing leaves the test (no network, no cost).</summary>
     public HttpMessageHandler? Anthropic { get; init; }
 
+    /// <summary>The models of the briefings; by default the fakes of <see cref="RunFixture"/>.</summary>
+    public AgentBackends? Backends { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
@@ -38,6 +41,6 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
             .Services
             .AddSingleton(new McpServerCheck(fixture.Http))
             .AddSingleton(Model ?? FakeModelReadiness.Ready())
-            .AddSingleton(new RunLauncher(fixture.Configuration(more), TimeProvider.System, RunFixture.Backends(), fixture.Http, RunSurface.Web)));
+            .AddSingleton(new RunLauncher(fixture.Configuration(more), TimeProvider.System, Backends ?? RunFixture.Backends(), fixture.Http, RunSurface.Web)));
     }
 }

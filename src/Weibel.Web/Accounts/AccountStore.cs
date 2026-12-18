@@ -91,6 +91,7 @@ public static class AccountStore
         services.AddSingleton<IApiKeyCheck, ApiKeyCheck>();
         services.AddSingleton<ApiKeyStore>();
         services.AddSingleton<AccountSettings>();
+        services.AddSingleton<PersonalRuns>();
         services.AddSingleton<SetupCode>();
         services.AddAccountRateLimit();
         return services;

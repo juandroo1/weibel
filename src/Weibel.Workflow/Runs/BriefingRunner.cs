@@ -1,7 +1,9 @@
 using Microsoft.Agents.AI.Workflows;
 
 using Weibel.Core.Budget;
+using Weibel.Core.Llm;
 using Weibel.Core.Requests;
+using Weibel.Core.Telemetry;
 using Weibel.Workflow.Output;
 
 namespace Weibel.Workflow.Runs;
@@ -41,7 +43,8 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         var now = clock.GetUtcNow();
         var record = new RunRecord(
             runId.Value, RunStatus.Running, request.Subject, request.Appointment, request.Language.ToString().ToLowerInvariant(), now, now,
-            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null, Variant: services.Variant, Origin: services.Surface);
+            services.Budget.Usage, 0, traceId is null ? [] : [traceId], null, Variant: services.Variant, Origin: services.Surface,
+            Owner: services.Owner, Model: services.Model);
         await store.SaveAsync(record, CancellationToken.None);
 
         var (manager, checkpoints) = store.Checkpoints(runId);
@@ -53,7 +56,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception, cancellationToken), active);
+            return await FailAsync(record, services, exception, cancellationToken, active);
         }
 
         await using (run)
@@ -112,7 +115,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return await EndAsync(record, services, Failure(exception, cancellationToken), active);
+            return await FailAsync(record, services, exception, cancellationToken, active);
         }
 
         await using (run)
@@ -164,7 +167,7 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
 
             if (failure is not null)
             {
-                return await EndAsync(record, services, Failure(failure, cancellationToken), active);
+                return await FailAsync(record, services, failure, cancellationToken, active);
             }
 
             if (outcome is not null)
@@ -241,16 +244,26 @@ public sealed class BriefingRunner(RunStore store, TimeProvider clock)
         }
     }
 
-    private async Task<RunResult> EndAsync(RunRecord record, RunServices services, (RunStatus Status, string? Message) end, long active)
+    private async Task<RunResult> EndAsync(RunRecord record, RunServices services, (RunStatus Status, string? Message) end, long active, LlmFailure? llmFailure = null)
     {
-        await store.SaveAsync(Final(record, services, end, active), CancellationToken.None);
-        return new RunResult(Id(record), end.Status, end.Message);
+        var final = Final(record, services, end, active) with { LlmFailure = llmFailure };
+        await store.SaveAsync(final, CancellationToken.None);
+        return new RunResult(Id(record), end.Status, final.Message);
+    }
+
+    /// <summary>An error or the budget; for Anthropic errors also their kind (spec 004, AK-5.3).</summary>
+    private Task<RunResult> FailAsync(RunRecord record, RunServices services, Exception exception, CancellationToken cancellationToken, long active)
+    {
+        var end = Failure(exception, cancellationToken);
+        return EndAsync(record, services, end, active, end.Item1 == RunStatus.Failed ? LlmFailures.Classify(exception) : null);
     }
 
     private RunRecord Final(RunRecord record, RunServices services, (RunStatus Status, string? Message) end, long active) => record with
     {
         Status = end.Status,
-        Message = end.Message,
+
+        // A message of the SDK must never carry a key into run.json (spec 004, AK-5.3).
+        Message = SecretRedaction.Redact(end.Message),
         Usage = services.Budget.Usage,
         UpdatedAt = clock.GetUtcNow(),
         ActiveSeconds = record.ActiveSeconds + clock.GetElapsedTime(active).TotalSeconds,

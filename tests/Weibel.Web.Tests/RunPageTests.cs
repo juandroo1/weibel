@@ -177,6 +177,41 @@ public sealed class RunPageTests : IAsyncDisposable
         Assert.Empty(Blocklist.Words(page.Markup));
     }
 
+    [Theory]
+    [InlineData(Weibel.Core.Llm.LlmFailure.InvalidKey, "«Konto»")]
+    [InlineData(Weibel.Core.Llm.LlmFailure.NoPermission, "anderes Modell")]
+    [InlineData(Weibel.Core.Llm.LlmFailure.NoCredit, "Anthropic Console auf")]
+    [InlineData(Weibel.Core.Llm.LlmFailure.RateLimited, "einige Minuten")]
+    [InlineData(Weibel.Core.Llm.LlmFailure.Overloaded, "später")]
+    public async Task An_error_of_anthropic_says_what_happened_and_the_next_step(Weibel.Core.Llm.LlmFailure failure, string nextStep)
+    {
+        const string Original = "401 Unauthorized: invalid x-api-key sk-ant-***";
+        var runId = await SaveAsync(RunStatus.Failed, Original, Trace);
+        var record = (await fixture.Store.LoadAsync(runId, Token))!;
+        await fixture.Store.SaveAsync(record with { LlmFailure = failure }, Token);
+
+        var page = Render(runId.Value);
+
+        var notice = page.Find("[data-testid=meldung]");
+        Assert.Equal("error", notice.GetAttribute("data-notice"));
+        Assert.StartsWith(RunPageText.Anthropic(failure).Title, notice.TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Contains(RunPageText.Anthropic(failure).Text, notice.TextContent, StringComparison.Ordinal);
+        Assert.Contains(nextStep, notice.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("x-api-key", notice.TextContent, StringComparison.Ordinal);
+        Assert.Equal(Original, Text(page, "details[data-technisch] [data-testid=technische-meldung]"));
+        Assert.Empty(Blocklist.Words(page.Markup));
+    }
+
+    [Fact]
+    public async Task A_briefing_cancelled_by_a_locked_account_says_so()
+    {
+        var runId = await SaveAsync(RunStatus.Cancelled, RunCoordinator.LockedMessage);
+
+        var page = Render(runId.Value);
+
+        Assert.StartsWith(RunPageText.LockedTitle, page.Find("[data-testid=meldung]").TextContent.Trim(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_briefing_that_no_longer_works_shows_the_machine_time_of_the_whole_run()
     {

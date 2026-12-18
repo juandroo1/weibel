@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Bunit;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 
 using Weibel.Core.Mcp;
@@ -250,6 +251,7 @@ public sealed class ModelSettingsTests : IAsyncDisposable
         if (user is not null)
         {
             context.Services.AddSingleton(web!.Services.GetRequiredService<AccountSettings>());
+            context.Services.AddSingleton(web.Services.GetRequiredService<PersonalRuns>());
             Authorize(user);
         }
 
@@ -301,6 +303,7 @@ public sealed class ModelSettingsTests : IAsyncDisposable
     public async Task Sonnet_within_the_cost_limit_starts_the_briefing()
     {
         var (_, andrea) = await StartAsync();
+        await StoreKeyAsync();
         var page = RenderForm(andrea);
 
         await FillAndSubmit(page, WeibelModels.Sonnet);
@@ -308,6 +311,53 @@ public sealed class ModelSettingsTests : IAsyncDisposable
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         page.WaitForAssertion(() => Assert.Matches("/runs/[^/]+$", navigation.Uri));
         Assert.Empty(page.FindAll("[data-testid=modell-fehler]"));
+    }
+
+    private Task StoreKeyAsync() => AccountTestClient.WithUsersAsync(web!, async users =>
+    {
+        var user = (await users.FindByEmailAsync(Andrea))!;
+        user.ApiKeyProtected = web!.Services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector(ApiKeyStore.Purpose).Protect("sk-ant-api03-FormTestKey0123456789abcdefWXYZ");
+        user.ApiKeyHint = "WXYZ";
+        return await users.UpdateAsync(user);
+    });
+
+    private static AngleSharp.Dom.IElement ModelLine(IRenderedComponent<NewRun> page) =>
+        page.FindAll("[data-testid=bereit] [data-readiness] li").Last();
+
+    [Fact]
+    public async Task With_a_key_the_language_model_is_ready_with_the_model_of_the_form()
+    {
+        var (_, andrea) = await StartAsync();
+        await StoreKeyAsync();
+        var page = RenderForm(andrea);
+
+        Assert.Equal("ready", ModelLine(page).GetAttribute("data-state"));
+        Assert.Equal("Sonnet 5.5, dein Schlüssel", ModelLine(page).QuerySelector("[data-testid=bereit-notiz]")!.TextContent.Trim());
+        Assert.False(page.Find("button[type=submit]").HasAttribute("disabled"));
+
+        await page.InvokeAsync(() => page.Find("#modell").ChangeAsync(new ChangeEventArgs { Value = WeibelModels.Haiku }));
+
+        Assert.Equal("Haiku 5.5, dein Schlüssel", ModelLine(page).QuerySelector("[data-testid=bereit-notiz]")!.TextContent.Trim());
+        Assert.Contains("Haiku 5.5 für alle Schritte", page.Find("[data-testid=technisch]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(Blocklist.Words(page.Find("[data-testid=bereit]").OuterHtml));
+    }
+
+    [Fact]
+    public async Task Without_a_key_the_start_is_blocked_with_the_way_to_the_account()
+    {
+        var (_, andrea) = await StartAsync();
+
+        var page = RenderForm(andrea);
+
+        Assert.Equal("not-ready", ModelLine(page).GetAttribute("data-state"));
+        Assert.Contains(PersonalRuns.NoKeyMessage, ModelLine(page).TextContent, StringComparison.Ordinal);
+        Assert.Equal("konto", ModelLine(page).QuerySelector("a")!.GetAttribute("href"));
+        Assert.True(page.Find("button[type=submit]").HasAttribute("disabled"));
+        var notice = page.Find("#kein-start");
+        Assert.Contains(PersonalRuns.NoKeyMessage, notice.TextContent, StringComparison.Ordinal);
+        Assert.Equal("konto", notice.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Empty(Blocklist.Words(page.Find("[data-testid=bereit]").OuterHtml));
     }
 
     [Fact]

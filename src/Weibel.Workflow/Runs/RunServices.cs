@@ -51,6 +51,12 @@ public sealed class RunServices(WeibelConfiguration configuration, RunBudget bud
     /// </summary>
     public Action<RunState>? OnApprovalRequested { get; init; }
 
+    /// <summary>Account that starts the run in the web UI with accounts (spec 004); null otherwise.</summary>
+    public string? Owner { get; init; }
+
+    /// <summary>Model of every role chosen by a person (spec 004, AK-4.4); null when the configuration decides.</summary>
+    public string? Model { get; init; }
+
     /// <summary>Where this process works on the run: origin of a new run, and where its decisions are made (spec 002, AK-6.2).</summary>
     public RunSurface Surface { get; init; } = RunSurface.Cli;
 

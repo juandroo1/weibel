@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Security.Claims;
 
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
 using Weibel.Core.Telemetry;
+using Weibel.Web.Accounts;
 using Weibel.Web.Health;
 using Weibel.Web.Hosting;
 using Weibel.Workflow.Intake;
@@ -25,6 +27,9 @@ public enum StartOutcome
 
     /// <summary>The language model is not ready (spec 003, AK-6.2); <see cref="StartResult.Message"/> says what to do. No run was created.</summary>
     NoModel,
+
+    /// <summary>The person has a briefing in work already (spec 004, AK-5.4); <see cref="StartResult.ActiveRun"/> names it.</summary>
+    BusyOwn,
 }
 
 /// <summary>What <see cref="RunCoordinator.StartAsync"/> did.</summary>
@@ -52,6 +57,15 @@ public enum DecideOutcome
 
     /// <summary>A rejection without a comment (AK-3.3).</summary>
     Invalid,
+
+    /// <summary>
+    /// With accounts the owner's key is missing or unreadable, or the briefing has no owner (spec 004, plan.md, section 5):
+    /// it keeps waiting; <see cref="DecideResult.Message"/> says what to do.
+    /// </summary>
+    NoKey,
+
+    /// <summary>The owner has another briefing in work (spec 004, AK-5.4); <see cref="DecideResult.ActiveRun"/> names it.</summary>
+    BusyOwn,
 }
 
 /// <summary>What <see cref="RunCoordinator.DecideAsync"/> did.</summary>
@@ -83,13 +97,18 @@ public sealed record RunView(
 /// <see cref="RunLauncher"/>, keeps their progress for the pages, limits how many work at once, cancels them on
 /// request and when the web UI shuts down. A run does not belong to a browser session (AK-2.3).
 /// </summary>
-public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings settings, LlmStatus model, TimeProvider clock, ILogger<RunCoordinator> logger)
+/// <param name="personal">Key, model and cost limit per person; only with accounts (spec 004), null otherwise.</param>
+public sealed partial class RunCoordinator(
+    RunLauncher launcher, WebSettings settings, LlmStatus model, TimeProvider clock, ILogger<RunCoordinator> logger, PersonalRuns? personal = null)
     : IHostedService, IDisposable
 {
     public const string StartSpan = "weibel.web.start";
     public const string CancelSpan = "weibel.web.cancel";
     public const string ResumeSpan = "weibel.web.resume";
     public const string ShutdownMessage = "Abgebrochen: Web-UI beendet.";
+    public const string LockedMessage = "Abgebrochen: Konto gesperrt.";
+    public const string NoOwnerMessage = "Dieses Briefing wurde ohne Konto erstellt und lässt sich hier nicht fortsetzen. Im Terminal geht es mit «weibel resume».";
+    public const string BusyOwnMessage = "Du hast schon ein Briefing in Arbeit. Ein weiteres kannst du starten, sobald es fertig ist oder auf dich wartet.";
 
     /// <summary>Ended runs kept in memory for their pages; older ones are read from run.json.</summary>
     public const int KeptEndedRuns = 50;
@@ -100,6 +119,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
     private readonly Dictionary<RunId, Entry> runs = [];
     private readonly CancellationTokenSource lifetime = new();
     private int reserved;
+    private readonly HashSet<string> reservedOwners = [];
     private bool stopping;
     private bool disposed;
 
@@ -161,7 +181,16 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
     /// Checks the input, takes a place among the active runs, connects the MCP servers and starts the run in the
     /// background with the approval set to «later». Returns as soon as the run has its id.
     /// </summary>
-    public async Task<StartResult> StartAsync(BriefingInput input, CancellationToken cancellationToken)
+    /// <summary>Starts a briefing without accounts (mode local).</summary>
+    public Task<StartResult> StartAsync(BriefingInput input, CancellationToken cancellationToken) => StartAsync(input, null, null, cancellationToken);
+
+    /// <summary>
+    /// Starts a briefing. With accounts (spec 004, AK-5.1) it runs with the key, the model and the cost limit of
+    /// <paramref name="person"/>: without a key nothing starts (AK-5.2), and a person has at most one briefing in work (AK-5.4).
+    /// </summary>
+    /// <param name="person">The signed-in person; ignored without accounts.</param>
+    /// <param name="chosenModel">The model of the form; null: the model of the account.</param>
+    public async Task<StartResult> StartAsync(BriefingInput input, ClaimsPrincipal? person, string? chosenModel, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var intake = launcher.Validate(input);
@@ -170,23 +199,50 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             return new StartResult(StartOutcome.Invalid, Errors: intake.FieldErrors);
         }
 
-        // Second safeguard behind the form (spec 003, AK-6.2): a run without a ready model would only end with an error.
-        var readiness = await model.GetAsync(cancellationToken);
-        if (!readiness.IsReady)
+        var runLauncher = launcher;
+        string? owner = null;
+        if (Accounts)
         {
-            LogNoModel(logger, readiness.Detail);
-            return new StartResult(StartOutcome.NoModel, Message: readiness.Message);
+            // The person's key instead of the server's model (AK-5.1, AK-5.2); never a key from the form.
+            var run = person is null ? new PersonalRun(PersonalRunState.NoAccount) : await personal!.ForStartAsync(person, chosenModel);
+            if (!run.IsReady)
+            {
+                LogNoModel(logger, run.State.ToString());
+                return new StartResult(StartOutcome.NoModel, Message: run.Message);
+            }
+
+            owner = run.Owner!;
+            runLauncher = launcher.ForAccount(personal!.Configuration(run), owner, run.Model!);
+        }
+        else
+        {
+            // Second safeguard behind the form (spec 003, AK-6.2): a run without a ready model would only end with an error.
+            var readiness = await model.GetAsync(cancellationToken);
+            if (!readiness.IsReady)
+            {
+                LogNoModel(logger, readiness.Detail);
+                return new StartResult(StartOutcome.NoModel, Message: readiness.Message);
+            }
         }
 
         lock (gate)
         {
             var active = runs.Values.Where(entry => entry.Result is null).OrderBy(entry => entry.StartedAt).ToList();
+            if (owner is not null && (active.FirstOrDefault(entry => entry.Owner == owner) is not null || reservedOwners.Contains(owner)))
+            {
+                return new StartResult(StartOutcome.BusyOwn, ActiveRun: active.FirstOrDefault(entry => entry.Owner == owner)?.RunId, Message: BusyOwnMessage);
+            }
+
             if (stopping || active.Count + reserved >= MaxActiveRuns)
             {
                 return new StartResult(StartOutcome.Busy, ActiveRun: active.FirstOrDefault()?.RunId);
             }
 
             reserved++;
+            if (owner is not null)
+            {
+                reservedOwners.Add(owner);
+            }
         }
 
         var released = false;
@@ -200,7 +256,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             PreparedRun prepared;
             try
             {
-                prepared = await launcher.PrepareAsync(intake.Request!, StartSpan, linked.Token);
+                prepared = await runLauncher.PrepareAsync(intake.Request!, StartSpan, linked.Token);
             }
             finally
             {
@@ -220,11 +276,17 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
                 Outages = prepared.Outages,
                 TraceId = prepared.TraceId,
                 Context = prepared.Context,
+                Owner = owner,
             };
             lock (gate)
             {
                 runs[entry.RunId] = entry;
                 reserved--;
+                if (owner is not null)
+                {
+                    reservedOwners.Remove(owner);
+                }
+
                 released = true;
                 Trim();
                 entry.Work = Task.Run(
@@ -243,6 +305,10 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
                 lock (gate)
                 {
                     reserved--;
+                    if (owner is not null)
+                    {
+                        reservedOwners.Remove(owner);
+                    }
                 }
             }
         }
@@ -274,6 +340,29 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             return new DecideResult(DecideOutcome.Locked, BusyMessage(runId));
         }
 
+        // With accounts the briefing continues with its model and the current key of its owner (AK-4.5, AK-5.1).
+        var runLauncher = launcher;
+        var owner = record.Owner;
+        if (Accounts)
+        {
+            if (owner is null)
+            {
+                return new DecideResult(DecideOutcome.NoKey, NoOwnerMessage);
+            }
+
+            var run = await personal!.ForResumeAsync(owner, record.Model ?? WeibelModels.Sonnet);
+            if (!run.IsReady)
+            {
+                return new DecideResult(DecideOutcome.NoKey, run.Message);
+            }
+
+            runLauncher = launcher.ForAccount(personal.Configuration(run), owner, run.Model!);
+        }
+        else
+        {
+            owner = null;
+        }
+
         Entry entry;
         lock (gate)
         {
@@ -281,6 +370,11 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             if (active.Any(other => other.RunId == runId))
             {
                 return new DecideResult(DecideOutcome.Locked, BusyMessage(runId));
+            }
+
+            if (owner is not null && (active.FirstOrDefault(other => other.Owner == owner) is not null || reservedOwners.Contains(owner)))
+            {
+                return new DecideResult(DecideOutcome.BusyOwn, BusyOwnMessage, active.FirstOrDefault(other => other.Owner == owner)?.RunId);
             }
 
             if (stopping || active.Count + reserved >= MaxActiveRuns)
@@ -295,11 +389,13 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             span?.SetTag("weibel.run_id", runId.Value);
             span?.SetTag("weibel.surface", "web");
             span?.SetTag("weibel.approval.approved", decision.Approved);
+            span?.SetTag("weibel.model", runLauncher.Model);
             entry = new Entry(runId, record.Subject, record.Appointment, clock.GetUtcNow(), record.Usage)
             {
                 TraceId = span?.TraceId.ToString(),
                 Context = span?.Context,
                 Resumed = true,
+                Owner = owner,
             };
             if (runs.TryGetValue(runId, out var earlier))
             {
@@ -312,7 +408,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             entry.Work = Task.Run(
                 () => ExecuteAsync(
                     entry,
-                    token => launcher.ResumeAsync(runId, new GivenApproval(decision), "weibel.resume", token, progress => Report(entry, progress)),
+                    token => runLauncher.ResumeAsync(runId, new GivenApproval(decision), "weibel.resume", token, progress => Report(entry, progress)),
                     () =>
                     {
                         span?.Dispose();
@@ -329,6 +425,28 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
     }
 
     private static string BusyMessage(RunId runId) => $"Lauf {runId} wird gerade an anderer Stelle ausgeführt.";
+
+    private bool Accounts => settings.Auth == WebAuthMode.Accounts && personal is not null;
+
+    /// <summary>
+    /// Cancels the briefings in work of an account, e.g. when an administrator locks it (spec 004, AK-2.3); they end
+    /// with <see cref="LockedMessage"/>. The number of cancelled briefings.
+    /// </summary>
+    public int CancelOwnedBy(string owner)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        List<Entry> owned;
+        lock (gate)
+        {
+            owned = [.. runs.Values.Where(entry => entry.Result is null && entry.Owner == owner)];
+            foreach (var entry in owned)
+            {
+                entry.CancelMessage ??= LockedMessage;
+            }
+        }
+
+        return owned.Count(entry => Cancel(entry.RunId));
+    }
 
     /// <summary>Cancels a run of this process (AK-2.4): a span in its trace, then its token. False if not active here.</summary>
     public bool Cancel(RunId runId)
@@ -371,7 +489,7 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             active = [.. runs.Values.Where(entry => entry.Result is null)];
             foreach (var entry in active)
             {
-                entry.ShuttingDown = true;
+                entry.CancelMessage = ShutdownMessage;
             }
         }
 
@@ -410,14 +528,14 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
             await end();
         }
 
-        if (entry.ShuttingDown && result.Status == RunStatus.Cancelled)
+        if (entry.CancelMessage is { } reason && result.Status == RunStatus.Cancelled)
         {
-            result = result with { Message = ShutdownMessage };
+            result = result with { Message = reason };
             try
             {
                 if (await launcher.Store.LoadAsync(entry.RunId, CancellationToken.None) is { } record)
                 {
-                    await launcher.Store.SaveAsync(record with { Message = ShutdownMessage, UpdatedAt = clock.GetUtcNow() }, CancellationToken.None);
+                    await launcher.Store.SaveAsync(record with { Message = reason, UpdatedAt = clock.GetUtcNow() }, CancellationToken.None);
                 }
             }
             catch (IOException exception)
@@ -540,7 +658,11 @@ public sealed partial class RunCoordinator(RunLauncher launcher, WebSettings set
 
         public DateTimeOffset? EndedAt { get; set; }
 
-        public bool ShuttingDown { get; set; }
+        /// <summary>Why the run is cancelled, when not by its page: shutdown of the web UI, a locked account.</summary>
+        public string? CancelMessage { get; set; }
+
+        /// <summary>The account of the run with accounts (spec 004); null otherwise.</summary>
+        public string? Owner { get; init; }
 
         public Task? Work { get; set; }
 

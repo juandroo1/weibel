@@ -72,4 +72,6 @@ public sealed record StepperStage(IReadOnlyList<StepperStep> Steps)
 /// <summary>An entry of <see cref="ReadinessLine"/>.</summary>
 /// <param name="Hint">What is wrong and what to do, shown when the entry is not ready.</param>
 /// <param name="Blocking">Not ready stops the start (red); otherwise a briefing is still possible (orange).</param>
-public sealed record ReadinessItem(string Name, ReadinessState State, string? Hint = null, bool Blocking = true);
+/// <param name="Note">Shown when ready, e.g. the model with accounts (spec 004, AK-5.2).</param>
+/// <param name="LinkHref">A link after the hint when not ready, e.g. to the account.</param>
+public sealed record ReadinessItem(string Name, ReadinessState State, string? Hint = null, bool Blocking = true, string? Note = null, string? LinkHref = null, string? LinkText = null);
