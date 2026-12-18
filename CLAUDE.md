@@ -15,7 +15,7 @@ Die Quelle der Wahrheit liegt in `specs/`. Jede Spec hat einen eigenen Ordner:
 - `specs/001-weibel/`: Agenten, Workflow, Evals (abgeschlossen).
 - `specs/002-web-ui/`: Web-UI (abgeschlossen). Sie baut auf Spec 001 auf; was dort steht, gilt weiter, solange Spec 002 nichts anderes sagt.
 - `specs/003-gestaltung/`: Gestaltung und Bedienung der Web-UI (abgeschlossen). Sie baut auf Spec 001 und 002 auf; was dort steht, gilt weiter, solange Spec 003 nichts anderes sagt.
-- `specs/004-konten/`: Benutzerkonten (IAM), eigener API-Schlüssel und Modellwahl in der Web-UI (aktiv). Sie baut auf Spec 001 bis 003 auf; was dort steht, gilt weiter, solange Spec 004 nichts anderes sagt.
+- `specs/004-konten/`: Benutzerkonten (IAM), eigener API-Schlüssel und Modellwahl in der Web-UI (abgeschlossen). Sie baut auf Spec 001 bis 003 auf; was dort steht, gilt weiter, solange Spec 004 nichts anderes sagt.
 
 In jedem Ordner:
 

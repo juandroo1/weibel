@@ -20,8 +20,8 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 ## Phase 2 – Qualität
 
 - [x] 2.1 Sicherheitsprüfung nach der Prüfliste in plan.md, Abschnitt 9, mit Tests; Befunde behoben oder begründet (AK-9.1)
-- [ ] 2.2 Barrierefreiheit und Browser-Durchgang der neuen Seiten mit axe auf 1280 und 360 Pixeln; Bildschirmfotos zur Abnahme durch Sandro (AK-9.2)
+- [x] 2.2 Barrierefreiheit und Browser-Durchgang der neuen Seiten mit axe auf 1280 und 360 Pixeln; Bildschirmfotos zur Abnahme durch Sandro (AK-9.2)
 
 ## Phase 3 – Portfolio
 
-- [ ] 3.1 README: Abschnitt «Konten und eigener Schlüssel» mit Bildern, Betriebsarten, Sicherung des Datenordners, Modellvergleich; `CLAUDE.md` (Spec 004 abgeschlossen)
+- [x] 3.1 README: Abschnitt «Konten und eigener Schlüssel» mit Bildern, Betriebsarten, Sicherung des Datenordners, Modellvergleich; `CLAUDE.md` (Spec 004 abgeschlossen)
