@@ -1,0 +1,169 @@
+@using System.Security.Claims
+@using Weibel.Core.Requests
+@using Weibel.Web.Accounts
+@using Weibel.Web.Components.Forms
+@inject ApiKeyStore Keys
+
+@* The own API key in the account (spec 004, US-3): checked before saving, then only masked. *@
+<Card Title="API-Schlüssel" TitleId="schluessel-titel" Class="mt-6 max-w-2xl" data-testid="api-schluessel">
+    @if (state is null)
+    {
+        <p class="mt-3 text-muted">Wird geladen…</p>
+    }
+    else
+    {
+        <p class="mt-3 text-muted">Deine Briefings laufen über deinen eigenen Schlüssel bei Anthropic und werden dort verrechnet. Einen Schlüssel erstellst du in der Console von Anthropic (console.anthropic.com) unter «API Keys».</p>
+
+        @if (notice is not null)
+        {
+            <Notice Kind="@noticeKind" Live="true" Class="mt-5" data-testid="schluessel-meldung">@notice</Notice>
+        }
+
+        @if (state.Present && !replacing)
+        {
+            @if (state.Unreadable)
+            {
+                <Notice Kind="NoticeKind.Warning" Class="mt-5" data-testid="schluessel-unlesbar">@Unreadable</Notice>
+            }
+
+            <dl class="mt-5 text-[15px]">
+                <dt class="text-sm text-muted">Hinterlegt</dt>
+                <dd class="mt-0.5 font-mono font-medium" data-testid="schluessel-maskiert">@state.Masked</dd>
+                @if (state.CheckedAt is { } checkedAt)
+                {
+                    <dd class="mt-0.5 text-sm text-muted" data-testid="schluessel-geprueft">geprüft am @SwissTime.ToSwiss(checkedAt).ToString("dd.MM.yyyy")</dd>
+                }
+            </dl>
+
+            @if (confirmDelete)
+            {
+                <div role="alertdialog" aria-labelledby="schluessel-frage" aria-describedby="schluessel-folge" tabindex="-1" @ref="confirmation" class="mt-5 rounded-xl border border-error/30 bg-error-soft p-4">
+                    <p id="schluessel-frage" class="font-semibold">API-Schlüssel wirklich löschen?</p>
+                    <p id="schluessel-folge" class="mt-1">Ohne Schlüssel kannst du kein Briefing starten und keines fortsetzen.</p>
+                    <div class="mt-3 flex flex-wrap gap-3">
+                        <Button Variant="ButtonVariant.Danger" OnClick="DeleteAsync" Disabled="busy">Ja, löschen</Button>
+                        <Button OnClick="() => confirmDelete = false">Behalten</Button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mt-5 flex flex-wrap gap-2">
+                    <Button OnClick="Replace">Ersetzen</Button>
+                    <Button Variant="ButtonVariant.Danger" OnClick="AskDelete">Löschen</Button>
+                </div>
+            }
+        }
+        else
+        {
+            <EditForm Model="input" OnValidSubmit="SaveAsync" FormName="api-schluessel" class="mt-5 space-y-5" novalidate>
+                <DataAnnotationsValidator />
+                <Field Id="schluessel" For="@nameof(ApiKeyInput.Key)" Label="@(replacing ? "Neuer API-Schlüssel" : "API-Schlüssel")" Hint="Beginnt mit sk-ant-. Weibel prüft ihn bei Anthropic, das kostet nichts." Context="describedBy">
+                    <InputText id="schluessel" type="password" autocomplete="off" spellcheck="false" @bind-Value="input.Key" aria-describedby="@describedBy" class="feld font-mono" />
+                </Field>
+                <div class="flex flex-wrap gap-2">
+                    <Button Variant="ButtonVariant.Primary" Type="submit" Disabled="busy">@(busy ? "Wird geprüft…" : "Prüfen und speichern")</Button>
+                    @if (replacing)
+                    {
+                        <Button OnClick="() => { replacing = false; input = new(); }" Disabled="busy">Abbrechen</Button>
+                    }
+                </div>
+            </EditForm>
+        }
+    }
+</Card>
+
+@code {
+    public const string Saved = "API-Schlüssel geprüft und gespeichert.";
+    public const string Deleted = "API-Schlüssel gelöscht. Ohne Schlüssel kannst du kein Briefing starten.";
+    public const string Unreadable = "Bitte API-Schlüssel neu hinterlegen: Der gespeicherte lässt sich nicht mehr lesen.";
+
+    private ApiKeyState? state;
+    private ApiKeyInput input = new();
+    private string? notice;
+    private NoticeKind noticeKind;
+    private bool replacing;
+    private bool confirmDelete;
+    private bool focusConfirmation;
+    private bool busy;
+    private ElementReference confirmation;
+
+    [Parameter, EditorRequired]
+    public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Message of a check in everyday language (AK-3.2).</summary>
+    public static string Message(ApiKeyCheckResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Outcome switch
+        {
+            ApiKeyCheckOutcome.Valid => Saved,
+            ApiKeyCheckOutcome.Invalid => "Dieser API-Schlüssel ist ungültig. Prüfe, ob du ihn vollständig kopiert hast.",
+            ApiKeyCheckOutcome.NoPermission => "Dieser API-Schlüssel hat keine Berechtigung für die Modelle. Prüfe ihn in der Console von Anthropic.",
+            ApiKeyCheckOutcome.ModelMissing => $"Mit diesem API-Schlüssel ist das Modell {WeibelModels.DisplayName(result.MissingModel!)} nicht verfügbar.",
+            _ => "Anthropic ist gerade nicht erreichbar; der Schlüssel wurde nicht gespeichert. Später erneut versuchen.",
+        };
+    }
+
+    protected override async Task OnInitializedAsync() => state = await Keys.StateAsync(User);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusConfirmation)
+        {
+            focusConfirmation = false;
+            await confirmation.FocusAsync();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        busy = true;
+        try
+        {
+            var result = await Keys.SaveAsync(User, input.Key, CancellationToken.None);
+            input = new();
+            notice = Message(result);
+            noticeKind = result.IsValid ? NoticeKind.Success : NoticeKind.Error;
+            if (result.IsValid)
+            {
+                replacing = false;
+                state = await Keys.StateAsync(User);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Replace()
+    {
+        replacing = true;
+        notice = null;
+    }
+
+    private void AskDelete()
+    {
+        confirmDelete = true;
+        focusConfirmation = true;
+        notice = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        busy = true;
+        try
+        {
+            await Keys.DeleteAsync(User);
+            confirmDelete = false;
+            notice = Deleted;
+            noticeKind = NoticeKind.Success;
+            state = await Keys.StateAsync(User);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

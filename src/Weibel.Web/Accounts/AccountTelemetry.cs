@@ -33,6 +33,12 @@ public static class AccountTelemetry
     public const string TwoFactorDisabled = "account.two_factor_disabled";
     public const string RecoveryCodes = "account.recovery_codes";
     public const string TwoFactorReset = "account.two_factor_reset";
+    public const string ApiKeySaved = "account.api_key_saved";
+    public const string ApiKeyDeleted = "account.api_key_deleted";
+    public const string ApiKeyRejected = "account.api_key_rejected";
+
+    /// <summary>Result of a failed check of a key (e.g. <c>invalid</c>), never the key.</summary>
+    public const string OutcomeTag = "weibel.outcome";
 
     /// <summary>Tag with the pseudonym of the administrator who acted on the account.</summary>
     public const string ActorTag = "weibel.actor";
@@ -43,7 +49,7 @@ public static class AccountTelemetry
     public static void Record(string name, WeibelUser? user) => Record(name, user?.Id);
 
     /// <summary>One span for an event on an account; with the administrator who acted, if any.</summary>
-    public static void Record(string name, string? accountId, string? actorId = null)
+    public static void Record(string name, string? accountId, string? actorId = null, string? outcome = null)
     {
         using var activity = Source.StartActivity(name, ActivityKind.Internal);
         if (activity is null)
@@ -59,6 +65,11 @@ public static class AccountTelemetry
         if (actorId is not null)
         {
             activity.SetTag(ActorTag, Pseudonym(actorId));
+        }
+
+        if (outcome is not null)
+        {
+            activity.SetTag(OutcomeTag, outcome);
         }
     }
 

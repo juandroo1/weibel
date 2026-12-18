@@ -87,6 +87,9 @@ public static class AccountStore
         services.AddScoped<AuthenticationStateProvider, RevalidatingAccountState>();
         services.AddScoped<AccountService>();
         services.AddSingleton<AccountAdmin>();
+        services.AddHttpClient(ApiKeyCheck.ClientName);
+        services.AddSingleton<IApiKeyCheck, ApiKeyCheck>();
+        services.AddSingleton<ApiKeyStore>();
         services.AddSingleton<SetupCode>();
         services.AddAccountRateLimit();
         return services;

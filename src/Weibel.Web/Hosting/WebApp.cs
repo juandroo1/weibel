@@ -22,6 +22,11 @@ public static class WebApp
         LocalDefaults.Apply(builder.Configuration, builder.Configuration, builder.Environment.ContentRootPath);
         var services = builder.Services;
 
+        // Only the console, filtered: no API key in a log (spec 004, AK-3.5; decision log, task 1.1).
+        builder.Logging.ClearProviders();
+        builder.Logging.AddConsole(options => options.FormatterName = RedactingConsoleFormatter.FormatterName)
+            .AddConsoleFormatter<RedactingConsoleFormatter, Microsoft.Extensions.Logging.Console.ConsoleFormatterOptions>();
+
         // Loaded on first use, after the host has its final configuration (tests override it); Program asks for it
         // right after Build, so an invalid configuration stops the start with one line per setting.
         services.AddSingleton(provider => WebSettings.Load(provider.GetRequiredService<IConfiguration>(), LoopbackGuard.InContainer(provider.GetRequiredService<IConfiguration>())));

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Tests.Shared;
+using Weibel.Web.Accounts;
 using Weibel.Web.Hosting;
 using Weibel.Workflow.Runs;
 
@@ -16,6 +17,9 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
 {
     /// <summary>Readiness of the language model; by default ready without the real CLI.</summary>
     public LlmReadiness? Model { get; init; }
+
+    /// <summary>What Anthropic answers to the check of a key; by default nothing leaves the test (no network, no cost).</summary>
+    public HttpMessageHandler? Anthropic { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,6 +34,8 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
 
         // Never the configured backend in tests: fake models and the mocks (no cost).
         builder.ConfigureTestServices(services => services
+            .AddHttpClient(ApiKeyCheck.ClientName).ConfigurePrimaryHttpMessageHandler(() => Anthropic ?? new FakeAnthropic((Func<HttpRequestMessage, HttpResponseMessage>)(_ => throw new HttpRequestException("Tests erreichen Anthropic nie."))))
+            .Services
             .AddSingleton(new McpServerCheck(fixture.Http))
             .AddSingleton(Model ?? FakeModelReadiness.Ready())
             .AddSingleton(new RunLauncher(fixture.Configuration(more), TimeProvider.System, RunFixture.Backends(), fixture.Http, RunSurface.Web)));
