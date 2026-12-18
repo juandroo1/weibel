@@ -36,6 +36,9 @@ internal sealed class AccountTestClient
 
     public static WebFactory Accounts(RunFixture fixture) => new(fixture, (WebAuth.Variable, "accounts"));
 
+    /// <summary>Accounts with a fake Anthropic for the check of keys.</summary>
+    public static WebFactory Accounts(RunFixture fixture, HttpMessageHandler anthropic) => new(fixture, (WebAuth.Variable, "accounts")) { Anthropic = anthropic };
+
     public async Task<string> PageAsync(string path)
     {
         using var response = await Http.GetAsync(path, Token);
