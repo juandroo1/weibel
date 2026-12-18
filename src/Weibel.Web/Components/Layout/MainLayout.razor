@@ -25,7 +25,7 @@
                 </nav>
                 @if (Email is not null)
                 {
-                    <AccountMenu Email="@Email" />
+                    <AccountMenu Email="@Email" IsAdministrator="isAdministrator" />
                 }
             </div>
         }
@@ -52,6 +52,7 @@
 @code {
     private string? email;
     private bool signedIn;
+    private bool isAdministrator;
 
     /// <summary>Null without accounts (mode local): navigation as in spec 003, no account.</summary>
     [CascadingParameter]
@@ -69,6 +70,7 @@
             var user = (await Authentication).User;
             signedIn = user.Identity?.IsAuthenticated == true;
             email = user.Identity?.Name;
+            isAdministrator = user.IsInRole(Weibel.Web.Accounts.WeibelRoles.Administrator);
         }
     }
 }

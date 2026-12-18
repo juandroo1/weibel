@@ -85,6 +85,7 @@ public static class AccountStore
         services.AddCascadingAuthenticationState();
         services.AddScoped<AuthenticationStateProvider, RevalidatingAccountState>();
         services.AddScoped<AccountService>();
+        services.AddSingleton<AccountAdmin>();
         services.AddSingleton<SetupCode>();
         services.AddAccountRateLimit();
         return services;

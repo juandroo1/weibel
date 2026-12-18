@@ -493,4 +493,38 @@ public class AccountSpanTests
             Assert.DoesNotContain("Passwort", tag.Value?.ToString() ?? string.Empty, StringComparison.Ordinal);
         });
     }
+
+    [Fact]
+    public async Task Actions_of_the_administration_are_spans_with_pseudonyms_of_account_and_administrator()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = AccountTestClient.Accounts(fixture);
+        var administrator = await AccountTestClient.CreateAccountAsync(web, "admin@example.ch", admin: true);
+        var actor = await AccountAdminTests.PrincipalAsync(web, administrator);
+        var admin = web.Services.GetRequiredService<AccountAdmin>();
+        using var recorder = new ActivityRecorder(AccountTelemetry.SourceName);
+
+        var created = await admin.CreateAsync(actor, "andrea@example.ch", administrator: false);
+        var andrea = (await AccountTestClient.WithUsersAsync(web, users => users.FindByEmailAsync("andrea@example.ch")))!;
+        await admin.LockAsync(actor, andrea.Id);
+        await admin.UnlockAsync(actor, andrea.Id);
+        await admin.SetRoleAsync(actor, andrea.Id, administrator: true);
+        await admin.NewOneTimePasswordAsync(actor, andrea.Id);
+        await admin.DeleteAsync(actor, andrea.Id);
+        var spans = recorder.Completed;
+
+        Assert.Equal(
+            [AccountTelemetry.Created, AccountTelemetry.Locked, AccountTelemetry.Unlocked, AccountTelemetry.RoleChanged, AccountTelemetry.OneTimePassword, AccountTelemetry.Deleted],
+            spans.Select(span => span.OperationName));
+        Assert.All(spans, span =>
+        {
+            Assert.Equal(AccountTelemetry.Pseudonym(andrea.Id), span.GetTagItem(AccountTelemetry.AccountTag));
+            Assert.Equal(AccountTelemetry.Pseudonym(administrator.Id), span.GetTagItem(AccountTelemetry.ActorTag));
+            Assert.All(span.TagObjects, tag =>
+            {
+                Assert.DoesNotContain("@", tag.Value?.ToString() ?? string.Empty, StringComparison.Ordinal);
+                Assert.DoesNotContain(created.OneTimePassword!, tag.Value?.ToString() ?? string.Empty, StringComparison.Ordinal);
+            });
+        });
+    }
 }
