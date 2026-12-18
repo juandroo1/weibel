@@ -71,11 +71,13 @@ public sealed record RunFilter(string Slug, string Label, Func<RunListItem, bool
 /// </summary>
 public sealed class RunOverview(RunStore store, RunCoordinator coordinator)
 {
-    public async Task<IReadOnlyList<RunListItem>> ListAsync(CancellationToken cancellationToken = default)
+    /// <summary>The briefings of the scope, newest first (spec 004, AK-6.2, AK-6.3).</summary>
+    public async Task<IReadOnlyList<RunListItem>> ListAsync(RunScope scope, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(scope);
         var records = await store.ListAsync(cancellationToken);
         var items = new List<RunListItem>(records.Count);
-        foreach (var record in records)
+        foreach (var record in records.Where(record => scope.Allows(record.Owner)))
         {
             items.Add(await ItemAsync(record, cancellationToken));
         }
@@ -83,11 +85,12 @@ public sealed class RunOverview(RunStore store, RunCoordinator coordinator)
         return items;
     }
 
-    /// <summary>The run with its <c>run.json</c>, or null when there is none.</summary>
-    public async Task<RunListItem?> LoadAsync(RunId runId, CancellationToken cancellationToken = default)
+    /// <summary>The run with its <c>run.json</c>, or null when there is none or it is not in the scope.</summary>
+    public async Task<RunListItem?> LoadAsync(RunId runId, RunScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(runId);
-        return await store.LoadAsync(runId, cancellationToken) is { } record ? await ItemAsync(record, cancellationToken) : null;
+        ArgumentNullException.ThrowIfNull(scope);
+        return await store.LoadAsync(runId, cancellationToken) is { } record && scope.Allows(record.Owner) ? await ItemAsync(record, cancellationToken) : null;
     }
 
     /// <summary>

@@ -305,6 +305,48 @@ public sealed class PersonalRunTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Deleting_an_account_deletes_its_briefings_also_those_in_work_and_no_others()
+    {
+        var runs = Start(RunCoordinatorTests.Waiting(gate), ("WEIBEL_WEB_MAX_ACTIVE_RUNS", "3"));
+        var admin = await AccountTestClient.CreateAccountAsync(web!, "admin@example.ch", admin: true);
+        var (andreaUser, andrea) = await PersonAsync("andrea@example.ch");
+        var (_, beat) = await PersonAsync("beat@example.ch", OtherKey);
+        var hers = await runs.StartAsync(RunCoordinatorTests.Input, andrea, null, Token);
+        var his = await runs.StartAsync(RunCoordinatorTests.Input, beat, null, Token);
+        var earlier = RunId.New(TimeProvider.System);
+        await fixture.Store.SaveAsync(new RunRecord(
+            earlier.Value, RunStatus.Approved, "Ein früheres Briefing", RunFixture.Request.Appointment, "de", RunFixture.Now, RunFixture.Now,
+            new Weibel.Core.Budget.BudgetUsage(3, 100, 10, 0.1m, true), 0, [], null, Owner: andreaUser.Id), Token);
+        var administration = new AccountAdmin(web!.Services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, runs);
+
+        var result = await administration.DeleteAsync(await AccountAdminTests.PrincipalAsync(web, admin), andreaUser.Id);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Note);
+        Assert.False(Directory.Exists(fixture.Store.RunDirectory(hers.RunId!)));
+        Assert.False(Directory.Exists(fixture.Store.RunDirectory(earlier)));
+        Assert.Null(runs.Get(hers.RunId!));
+        Assert.DoesNotContain(hers.RunId!, runs.ActiveRuns);
+        Assert.True(Directory.Exists(fixture.Store.RunDirectory(his.RunId!)));
+        Assert.NotNull(await fixture.Store.LoadAsync(his.RunId!, Token));
+    }
+
+    [Fact]
+    public async Task A_foreign_briefing_cannot_be_cancelled()
+    {
+        var runs = Start(RunCoordinatorTests.Waiting(gate));
+        var (andreaUser, andrea) = await PersonAsync("andrea@example.ch");
+        var (beatUser, _) = await PersonAsync("beat@example.ch", OtherKey);
+        var hers = await runs.StartAsync(RunCoordinatorTests.Input, andrea, null, Token);
+
+        Assert.False(runs.Cancel(hers.RunId!, RunScope.Of(beatUser.Id)));
+        Assert.False(runs.Cancel(hers.RunId!, RunScope.Nobody));
+        Assert.Contains(hers.RunId!, runs.ActiveRuns);
+        Assert.True(runs.Cancel(hers.RunId!, RunScope.Of(andreaUser.Id)));
+        Assert.Equal(RunStatus.Cancelled, (await RunCoordinatorTests.EndOf(runs, hers.RunId!)).Result!.Status);
+    }
+
+    [Fact]
     public async Task A_key_refused_by_anthropic_ends_the_briefing_with_the_category_and_without_the_key()
     {
         // A real client of the SDK against an answer 401 that repeats the key, as a careless proxy might.

@@ -55,8 +55,11 @@ public partial class WebHostTests
         await using var fixture = new RunFixture();
         await using var web = new WebFactory(fixture);
 
-        var html = await web.CreateClient().GetStringAsync("/runs/20261203-090000-abcd", Token);
+        using var response = await web.CreateClient().GetAsync("/runs/20261203-090000-abcd", Token);
+        var html = await response.Content.ReadAsStringAsync(Token);
 
+        // Spec 004, AK-6.2: an unknown briefing answers 404, with the words of spec 003.
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
         Assert.Matches("<h1 [^>]*>Briefing nicht gefunden</h1>", html);
         Assert.Contains("<title>Briefing – Weibel</title>", html, StringComparison.Ordinal);
     }
