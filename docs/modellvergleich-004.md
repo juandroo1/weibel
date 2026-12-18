@@ -40,7 +40,9 @@ Zum Vergleich der Sonnet-Lauf vom 07.12.2026 (Spec 002): 4 von 4, Faktentreue 0.
 - **Kleine Stichprobe:** ein Durchgang, zwei Briefings mit Judge pro Modell. Die Unterschiede in der Faktentreue sind klein und nicht belastbar.
 - **Echte Briefings** gegen Parlament-RAG und Perron kosteten mit Sonnet 0.66 bis 1.03 USD (Spec 002 und 003, mit einer Ablehnung); die Zahlen oben sind dafür eine gute Grössenordnung.
 
-## Vorschlag für die Texte zur Modellwahl (AK-4.2)
+## Texte zur Modellwahl (AK-4.2)
+
+Entschieden von Sandro am 18.12.2026: Alle drei Modelle bleiben wählbar, mit diesen Texten. Opus 5.5 verlangt ein Kostenlimit von mindestens 3 USD (Entscheidungsprotokoll in `specs/004-konten/plan.md`).
 
 - **Haiku 5.5:** «Sehr günstig, etwa 0.05 USD pro Briefing. Belegt etwas weniger genau als Sonnet und ist nicht schneller. Gut für einen ersten Überblick.»
 - **Sonnet 5.5 (Standard):** «Empfohlen. Etwa 0.70 USD pro Briefing, genau belegt und am schnellsten.»

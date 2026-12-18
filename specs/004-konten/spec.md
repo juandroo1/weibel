@@ -75,7 +75,7 @@ Als Person will ich das Modell wählen, damit ich zwischen Kosten und Qualität 
 - **AK-4.3** Das Formular «Neues Briefing» zeigt unter «Weitere Angaben» das Modell, vorbelegt mit der Einstellung im Konto. Eine Änderung dort gilt nur für dieses Briefing.
 - **AK-4.4** Das gewählte Modell gilt für alle Rollen des Briefings (Recherche, Reise, Autor, Prüfung). Es steht in `run.json` und `run-report.json`, in der Zusammenfassung des Ergebnisses und als Attribut der Spans.
 - **AK-4.5** Fortsetzen nach einer Freigabe oder Ablehnung verwendet das Modell, mit dem das Briefing gestartet wurde, auch wenn die Einstellung im Konto inzwischen anders ist.
-- **AK-4.6** Im Konto gibt es das «Kostenlimit pro Briefing» in USD, vorbelegt mit `WEIBEL_BUDGET_MAX_COST_USD` und begrenzt durch `WEIBEL_WEB_MAX_COST_USD_LIMIT`. Es ersetzt für Briefings dieser Person das Kostenlimit des Servers; die Höchstzahl der LLM-Aufrufe bleibt die des Servers.
+- **AK-4.6** Im Konto gibt es das «Kostenlimit pro Briefing» in USD, vorbelegt mit `WEIBEL_BUDGET_MAX_COST_USD` und begrenzt durch `WEIBEL_WEB_MAX_COST_USD_LIMIT`. Es ersetzt für Briefings dieser Person das Kostenlimit des Servers; die Höchstzahl der LLM-Aufrufe bleibt die des Servers. Mit Opus 5.5 beträgt es mindestens 3 USD: Bei der Wahl von Opus wird 3 USD vorgeschlagen, ein tieferer Wert wird nicht gespeichert und kein Briefing damit gestartet (Entscheid Task 0.1).
 
 ### US-5 Briefings mit dem eigenen Schlüssel
 
