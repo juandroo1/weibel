@@ -73,11 +73,16 @@ public sealed partial class AdministrationPageTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private async Task<IRenderedComponent<Administration>> RenderAsync()
+    private async Task<IRenderedComponent<Administration>> RenderAsync(bool twoFactor = false)
     {
         web ??= AccountTestClient.Accounts(fixture);
         var administrator = await AccountTestClient.CreateAccountAsync(web, Admin, admin: true);
-        await AccountTestClient.CreateAccountAsync(web, Andrea);
+        var andrea = await AccountTestClient.CreateAccountAsync(web, Andrea);
+        if (twoFactor)
+        {
+            await AccountTestClient.WithUsersAsync(web, async users => await users.SetTwoFactorEnabledAsync((await users.FindByIdAsync(andrea.Id))!, true));
+        }
+
         var principal = await AccountAdminTests.PrincipalAsync(web, administrator);
 
         context.Services.AddSingleton(web.Services.GetRequiredService<AccountAdmin>());
@@ -108,6 +113,8 @@ public sealed partial class AdministrationPageTests : IAsyncDisposable
         Assert.Equal("aktiv", andrea.QuerySelector("[data-testid=kontostatus]")!.TextContent);
         Assert.Contains("API-Schlüssel: nicht hinterlegt", andrea.TextContent, StringComparison.Ordinal);
         Assert.Contains("Letzte Anmeldung: noch nie", andrea.TextContent, StringComparison.Ordinal);
+        Assert.Equal("ausgeschaltet", andrea.QuerySelector("[data-testid=zwei-faktor]")!.TextContent);
+        Assert.DoesNotContain(andrea.QuerySelectorAll("button"), button => button.TextContent.Contains("Zwei-Faktor", StringComparison.Ordinal));
         var self = Account(page, Admin);
         Assert.Contains("(du)", self.TextContent, StringComparison.Ordinal);
         Assert.Empty(self.QuerySelectorAll("button"));
@@ -175,6 +182,18 @@ public sealed partial class AdministrationPageTests : IAsyncDisposable
 
         page.WaitForAssertion(() => Assert.Contains($"Neues Einmal-Passwort für {Andrea}", page.Find("[data-testid=einmal-passwort]").TextContent, StringComparison.Ordinal));
         Assert.Matches(OneTimePassword(), page.Find("[data-testid=einmal-passwort]").TextContent);
+    }
+
+    [Fact]
+    public async Task Two_factor_is_shown_per_account_and_an_administrator_resets_it()
+    {
+        var page = await RenderAsync(twoFactor: true);
+
+        Assert.Equal("eingeschaltet", Account(page, Andrea).QuerySelector("[data-testid=zwei-faktor]")!.TextContent);
+        Click(Account(page, Andrea), "Zwei-Faktor zurücksetzen");
+
+        page.WaitForAssertion(() => Assert.Equal("ausgeschaltet", Account(page, Andrea).QuerySelector("[data-testid=zwei-faktor]")!.TextContent));
+        Assert.False((await AccountTestClient.WithUsersAsync(web!, users => users.FindByEmailAsync(Andrea)))!.TwoFactorEnabled);
     }
 
     [Fact]

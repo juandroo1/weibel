@@ -495,6 +495,38 @@ public class AccountSpanTests
     }
 
     [Fact]
+    public async Task Switching_two_factor_on_and_off_and_new_codes_are_spans_without_key_or_codes()
+    {
+        await using var fixture = new RunFixture();
+        await using var web = AccountTestClient.Accounts(fixture);
+        using var recorder = new ActivityRecorder(AccountTelemetry.SourceName);
+        var (client, key, codes) = await TwoFactorTests.SwitchedOnAsync(web);
+        Assert.NotEmpty(codes);
+        using (await client.SubmitFormAsync(AccountPipeline.TwoFactorPath, "neue-codes", new Dictionary<string, string> { ["Renew.Code"] = Totp.Code(key) }))
+        {
+        }
+
+        using (await client.SubmitFormAsync(AccountPipeline.TwoFactorPath, "ausschalten", new Dictionary<string, string> { ["Disable.Code"] = Totp.Code(key) }))
+        {
+        }
+
+        var user = await AccountTestClient.WithUsersAsync(web, users => users.FindByEmailAsync("andrea@example.ch"));
+        var spans = recorder.Completed.Where(span => span.OperationName != AccountTelemetry.SignIn).ToList();
+
+        Assert.Equal([AccountTelemetry.TwoFactorEnabled, AccountTelemetry.RecoveryCodes, AccountTelemetry.TwoFactorDisabled], spans.Select(span => span.OperationName));
+        Assert.All(spans, span =>
+        {
+            Assert.Equal(AccountTelemetry.Pseudonym(user!.Id), span.GetTagItem(AccountTelemetry.AccountTag));
+            Assert.All(span.TagObjects, tag =>
+            {
+                var value = tag.Value?.ToString() ?? string.Empty;
+                Assert.DoesNotContain(key, value, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("@", value, StringComparison.Ordinal);
+            });
+        });
+    }
+
+    [Fact]
     public async Task Actions_of_the_administration_are_spans_with_pseudonyms_of_account_and_administrator()
     {
         await using var fixture = new RunFixture();
@@ -510,11 +542,12 @@ public class AccountSpanTests
         await admin.UnlockAsync(actor, andrea.Id);
         await admin.SetRoleAsync(actor, andrea.Id, administrator: true);
         await admin.NewOneTimePasswordAsync(actor, andrea.Id);
+        await admin.ResetTwoFactorAsync(actor, andrea.Id);
         await admin.DeleteAsync(actor, andrea.Id);
         var spans = recorder.Completed;
 
         Assert.Equal(
-            [AccountTelemetry.Created, AccountTelemetry.Locked, AccountTelemetry.Unlocked, AccountTelemetry.RoleChanged, AccountTelemetry.OneTimePassword, AccountTelemetry.Deleted],
+            [AccountTelemetry.Created, AccountTelemetry.Locked, AccountTelemetry.Unlocked, AccountTelemetry.RoleChanged, AccountTelemetry.OneTimePassword, AccountTelemetry.TwoFactorReset, AccountTelemetry.Deleted],
             spans.Select(span => span.OperationName));
         Assert.All(spans, span =>
         {

@@ -61,8 +61,25 @@ internal sealed class AccountTestClient
         var form = document.QuerySelectorAll("form").Single(form => action is null
             ? form.QuerySelector("input[name=_handler]") is not null
             : (form.GetAttribute("action") ?? string.Empty).EndsWith(action.TrimStart('/'), StringComparison.Ordinal));
-        return form.QuerySelectorAll("input[type=hidden]").ToDictionary(input => input.GetAttribute("name")!, input => input.GetAttribute("value") ?? string.Empty);
+        return Hidden(form);
     }
+
+    /// <summary>Fills the form with the name <paramref name="formName"/> of a page with several forms and sends it.</summary>
+    public async Task<HttpResponseMessage> SubmitFormAsync(string path, string formName, IReadOnlyDictionary<string, string>? fields = null)
+    {
+        var document = new HtmlParser().ParseDocument(await PageAsync(path));
+        var form = document.QuerySelectorAll("form").Single(form => form.QuerySelector("input[name=_handler]")?.GetAttribute("value") == formName);
+        var fieldsOfPage = Hidden(form);
+        foreach (var (name, value) in fields ?? new Dictionary<string, string>())
+        {
+            fieldsOfPage[name] = value;
+        }
+
+        return await Http.PostAsync(path, new FormUrlEncodedContent(fieldsOfPage), Token);
+    }
+
+    private static Dictionary<string, string> Hidden(AngleSharp.Dom.IElement form) =>
+        form.QuerySelectorAll("input[type=hidden]").ToDictionary(input => input.GetAttribute("name")!, input => input.GetAttribute("value") ?? string.Empty);
 
     public Task<HttpResponseMessage> SignInAsync(string email, string password = Password, string path = AccountStore.SignInPath) =>
         SubmitAsync(path, new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password });
