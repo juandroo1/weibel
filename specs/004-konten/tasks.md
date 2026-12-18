@@ -19,7 +19,7 @@ Immer nur einen Task gleichzeitig bearbeiten. Ein Task ist erst erledigt, wenn d
 
 ## Phase 2 – Qualität
 
-- [ ] 2.1 Sicherheitsprüfung nach der Prüfliste in plan.md, Abschnitt 9, mit Tests; Befunde behoben oder begründet (AK-9.1)
+- [x] 2.1 Sicherheitsprüfung nach der Prüfliste in plan.md, Abschnitt 9, mit Tests; Befunde behoben oder begründet (AK-9.1)
 - [ ] 2.2 Barrierefreiheit und Browser-Durchgang der neuen Seiten mit axe auf 1280 und 360 Pixeln; Bildschirmfotos zur Abnahme durch Sandro (AK-9.2)
 
 ## Phase 3 – Portfolio
