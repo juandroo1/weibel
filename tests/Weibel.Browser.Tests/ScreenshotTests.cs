@@ -1,10 +1,13 @@
 using System.Text.RegularExpressions;
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
 using Weibel.Core.Budget;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
+using Weibel.Web.Accounts;
+using Weibel.Web.Tests;
 using Weibel.Workflow.Runs;
 
 using static Microsoft.Playwright.Assertions;
@@ -88,7 +91,9 @@ public sealed partial class ScreenshotTests
         {
             var page = session.Page;
             await StartAsync(page);
-            await Expect(page.Locator("[data-step-state=active]")).ToContainTextAsync("Briefing schreiben");
+            // Research and journey run at the same time first; wait for the author alone.
+            await Expect(page.Locator("[data-step-state=active]", new() { HasText = "Briefing schreiben" })).ToBeVisibleAsync();
+            await Expect(page.Locator("[data-step-state=active]")).ToHaveCountAsync(1);
             await shots.TakeAsync(page, "20-in-arbeit");
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Abbrechen" }).ClickAsync();
@@ -218,6 +223,92 @@ public sealed partial class ScreenshotTests
         await shots.TakeAsync(page, "44-formular-letzte-briefings");
     }
 
+    /// <summary>The pages of the accounts (spec 004, task 2.2): setup, sign-in, code, password, account, two-factor, administration.</summary>
+    [Theory]
+    [MemberData(nameof(Widths))]
+    public async Task The_account_pages(int width, int height)
+    {
+        const string password = "ein langes Passwort 42";
+        var shots = Shots.Start(width);
+        await using var session = await Session.StartAsync(width, height, new WebUiOptions(Accounts: true));
+        var page = session.Page;
+        async Task Interactive() => await Expect(page.Locator("main[data-interaktiv=ja]")).ToHaveCountAsync(1);
+
+        await page.GotoAsync("");
+        await Expect(page).ToHaveTitleAsync("Ersteinrichtung – Weibel");
+        await shots.TakeAsync(page, "50-einrichtung");
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("sandro@example.ch");
+        await page.GetByLabel("Passwort", new() { Exact = true }).FillAsync(password);
+        await page.GetByLabel("Passwort wiederholen").FillAsync(password);
+        await page.GetByLabel("Einrichtungscode").FillAsync(session.Server.Services.GetRequiredService<SetupCode>().Current!);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Konto anlegen" }).ClickAsync();
+        await Expect(page).ToHaveTitleAsync("Neues Briefing – Weibel");
+        await Expect(page.Locator("[data-server]")).ToHaveCountAsync(2);
+        await shots.TakeAsync(page, "51-neues-briefing-ohne-schluessel", window: true);
+
+        await page.GotoAsync("konto");
+        await Interactive();
+        await shots.TakeAsync(page, "52-konto-ohne-schluessel");
+        await page.Locator("input#schluessel").FillAsync(FakeAnthropic.ValidKey);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Prüfen und speichern" }).ClickAsync();
+        await Expect(page.GetByTestId("schluessel-maskiert")).ToBeVisibleAsync();
+        await shots.TakeAsync(page, "53-konto-mit-schluessel");
+
+        await page.GotoAsync("konto/zwei-faktor");
+        await shots.TakeAsync(page, "54-zwei-faktor-aus");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Einrichten" }).ClickAsync();
+        await Expect(page.GetByTestId("qr-code")).ToBeVisibleAsync();
+        await shots.TakeAsync(page, "55-zwei-faktor-einrichten");
+        var key = (await page.GetByTestId("schluessel").TextContentAsync())!.Replace(" ", string.Empty, StringComparison.Ordinal).Trim().ToUpperInvariant();
+        await page.GetByLabel("Code aus der App").FillAsync(Totp.Code(key));
+        await page.GetByRole(AriaRole.Button, new() { Name = "Bestätigen und einschalten" }).ClickAsync();
+        await Expect(page.GetByTestId("wiederherstellungscodes")).ToBeVisibleAsync();
+        await shots.TakeAsync(page, "56-zwei-faktor-codes");
+        await page.GotoAsync("konto/zwei-faktor");
+        await shots.TakeAsync(page, "57-zwei-faktor-ein");
+
+        await page.GotoAsync("verwaltung");
+        await Interactive();
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("beat@example.ch");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Konto anlegen" }).ClickAsync();
+        await Expect(page.Locator("li[data-account]")).ToHaveCountAsync(2);
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("andrea@example.ch");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Konto anlegen" }).ClickAsync();
+        await Expect(page.GetByTestId("einmal-passwort")).ToContainTextAsync("andrea@example.ch");
+        var andreas = OneTimePassword().Match((await page.GetByTestId("einmal-passwort").TextContentAsync())!).Value;
+        await shots.TakeAsync(page, "58-verwaltung-einmal-passwort");
+        await page.Locator("li[data-account]", new() { HasText = "beat@example.ch" }).GetByRole(AriaRole.Button, new() { Name = "Löschen" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToBeVisibleAsync();
+        await shots.TakeAsync(page, "59-verwaltung-rueckfrage");
+        await page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new() { Name = "Ja, löschen" }).ClickAsync();
+        await Expect(page.Locator("li[data-account]")).ToHaveCountAsync(2);
+        await shots.TakeAsync(page, "60-verwaltung");
+
+        await page.Locator("header").GetByRole(AriaRole.Button, new() { Name = "Abmelden" }).ClickAsync();
+        await Expect(page).ToHaveTitleAsync("Anmelden – Weibel");
+        await shots.TakeAsync(page, "61-anmelden");
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("andrea@example.ch");
+        await page.GetByLabel("Passwort", new() { Exact = true }).FillAsync("ein falsches Passwort");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden" }).ClickAsync();
+        await Expect(page.GetByTestId("anmeldung-fehler")).ToBeVisibleAsync();
+        await shots.TakeAsync(page, "62-anmelden-fehler");
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("andrea@example.ch");
+        await page.GetByLabel("Passwort", new() { Exact = true }).FillAsync(andreas);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden" }).ClickAsync();
+        await Expect(page).ToHaveTitleAsync("Passwort festlegen – Weibel");
+        await shots.TakeAsync(page, "63-passwort-festlegen");
+        await page.Locator("header").GetByRole(AriaRole.Button, new() { Name = "Abmelden" }).ClickAsync();
+
+        await page.GetByLabel("E-Mail-Adresse").FillAsync("sandro@example.ch");
+        await page.GetByLabel("Passwort", new() { Exact = true }).FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Anmelden" }).ClickAsync();
+        await Expect(page).ToHaveURLAsync(new Regex("/konto/anmelden/code"));
+        await shots.TakeAsync(page, "64-code");
+    }
+
+    [GeneratedRegex(@"[A-Z0-9]{4}(-[A-Z0-9]{4}){3,}")]
+    private static partial Regex OneTimePassword();
+
     /// <summary>Fills the form for the recorded appointment, starts the briefing and returns the id of its page.</summary>
     private static async Task<RunId> StartAsync(IPage page)
     {
@@ -264,6 +355,8 @@ public sealed partial class ScreenshotTests
         }
 
         public RunFixture Fixture { get; }
+
+        public WebUiServer Server => server;
 
         public IPage Page { get; }
 

@@ -12,7 +12,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Weibel.Core.Mcp;
 using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
+using Weibel.Web.Accounts;
 using Weibel.Web.Hosting;
+using Weibel.Web.Tests;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Browser.Tests;
@@ -24,7 +26,8 @@ namespace Weibel.Browser.Tests;
 /// <param name="ModelReady">The language model is ready; otherwise the CLI is missing, as in the container image.</param>
 /// <param name="ParlamentDown">The server of the parliament data does not answer.</param>
 /// <param name="AuthorHangs">The author never answers: a started briefing stays in progress.</param>
-internal sealed record WebUiOptions(bool ModelReady = true, bool ParlamentDown = false, bool AuthorHangs = false);
+/// <param name="Accounts">With accounts (spec 004): sign-in, database in the data folder, a fake Anthropic for keys.</param>
+internal sealed record WebUiOptions(bool ModelReady = true, bool ParlamentDown = false, bool AuthorHangs = false, bool Accounts = false);
 
 internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
 {
@@ -54,7 +57,7 @@ internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
         builder.UseSetting("WEIBEL_WEB_URLS", "http://127.0.0.1:0");
         // Without sign-in as in spec 003 (AK-7.1 of spec 004).
-        builder.UseSetting(WebAuth.Variable, "local");
+        builder.UseSetting(WebAuth.Variable, options.Accounts ? "accounts" : "local");
         foreach (var (name, value) in fixture.Variables())
         {
             builder.UseSetting(name, value);
@@ -64,6 +67,8 @@ internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
         var reviewer = new FakeChatClient(FakeChatClient.Text(JsonSerializer.Serialize(new { issues = new[] { new { sentence = "S1", problem = Defect, severity = "major" } } })));
         builder.ConfigureTestServices(services =>
         {
+            // The check of a key never leaves the test: Anthropic accepts the test key with all three models.
+            services.AddHttpClient(ApiKeyCheck.ClientName).ConfigurePrimaryHttpMessageHandler(() => FakeAnthropic.Accepting());
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(clock);
             // A server that does not answer: a client whose every request fails, as with a stopped container.

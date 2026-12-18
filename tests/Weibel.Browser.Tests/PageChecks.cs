@@ -51,8 +51,9 @@ internal static class PageChecks
 
     public static async Task NoScrollingSidewaysAsync(IPage page, string state)
     {
-        var widths = await page.EvaluateAsync<int[]>("() => [document.documentElement.scrollWidth, window.innerWidth]");
-        Assert.True(widths[0] <= widths[1], $"{state}: Seite {widths[0]} Pixel breit, Fenster {widths[1]} Pixel.");
+        // On a phone the browser zooms out to a page that is too wide, so the window grows with it; the screen does not.
+        var widths = await page.EvaluateAsync<int[]>("() => [document.documentElement.scrollWidth, Math.min(window.innerWidth, screen.width)]");
+        Assert.True(widths[0] <= widths[1], $"{state}: Seite {widths[0]} Pixel breit, Bildschirm {widths[1]} Pixel.");
     }
 
     public static async Task CheckAsync(IPage page, string state)
@@ -72,6 +73,12 @@ internal static class PageChecks
             () => [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
               .filter(e => !e.disabled && e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true })
                 && !e.closest('details:not([open]) > :not(summary)'))
+              // A group of radio buttons is one stop of Tab (the checked one, else the first); arrows move inside it.
+              .filter((e, _, all) => {
+                if (e.type !== 'radio' || !e.name) return true;
+                const group = all.filter(o => o.type === 'radio' && o.name === e.name && o.form === e.form);
+                return e === (group.find(o => o.checked) ?? group[0]);
+              })
               .map((e, i) => { e.dataset.e2e = i; return `${i}: ${e.outerHTML.slice(0, 80)}`; })
             """);
         var reached = new List<string>();
