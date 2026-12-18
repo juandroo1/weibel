@@ -33,7 +33,8 @@ public sealed record AccountRow(
     bool TwoFactor);
 
 /// <summary>Result of an action of the administration; with the one-time password if one was created.</summary>
-public sealed record AdminResult(bool Succeeded, string? Error = null, string? OneTimePassword = null)
+/// <param name="Note">Something the administrator should know after a success, e.g. briefings that stayed.</param>
+public sealed record AdminResult(bool Succeeded, string? Error = null, string? OneTimePassword = null, string? Note = null)
 {
     public static AdminResult Ok(string? oneTimePassword = null) => new(true, OneTimePassword: oneTimePassword);
 
@@ -206,11 +207,17 @@ public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time,
                 return AdminResult.Failed(deleted.Errors.First().Description);
             }
 
+            // Its briefings go with it (AK-2.5); those in work are cancelled first.
+            var kept = runs is null ? 0 : await runs.DeleteOwnedAsync(target.Id);
             AccountTelemetry.Record(AccountTelemetry.Deleted, target.Id, acting.Id);
-            return AdminResult.Ok();
+            return kept == 0 ? AdminResult.Ok() : AdminResult.Ok() with { Note = KeptBriefings(kept) };
         });
 
     public static bool IsLockedByAdministrator(WeibelUser user) => user.LockoutEnd == LockedForever;
+
+    public static string KeptBriefings(int count) => count == 1
+        ? "1 Briefing konnte nicht gelöscht werden, weil es gerade an anderer Stelle bearbeitet wird; es ist für niemanden mehr sichtbar."
+        : $"{count} Briefings konnten nicht gelöscht werden, weil sie gerade an anderer Stelle bearbeitet werden; sie sind für niemanden mehr sichtbar.";
 
     private static AccountState StateOf(WeibelUser user, DateTimeOffset now) =>
         IsLockedByAdministrator(user) ? AccountState.Locked

@@ -1,4 +1,5 @@
 using Weibel.Core.Requests;
+using Weibel.Web.Hosting;
 using Weibel.Workflow.Output;
 using Weibel.Workflow.Runs;
 
@@ -26,15 +27,20 @@ public static class RunFiles
     public static string Url(RunId runId, string name) => $"runs/{runId}/files/{name}";
 
     /// <summary>The full path of an allowed file of an approved run, or null.</summary>
-    public static async Task<(RunFile File, string Path)?> FindAsync(RunStore store, string runId, string name, CancellationToken cancellationToken = default)
+    public static Task<(RunFile File, string Path)?> FindAsync(RunStore store, string runId, string name, CancellationToken cancellationToken = default) =>
+        FindAsync(store, runId, name, RunScope.Everyone, cancellationToken);
+
+    /// <param name="scope">Only files of own briefings with accounts (spec 004, AK-6.2); a foreign one is not found.</param>
+    public static async Task<(RunFile File, string Path)?> FindAsync(RunStore store, string runId, string name, RunScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(scope);
         if (!RunId.TryParse(runId, out var id) || All.FirstOrDefault(file => file.Name == name) is not { } file)
         {
             return null;
         }
 
-        if (await store.LoadAsync(id, cancellationToken) is not { Status: RunStatus.Approved })
+        if (await store.LoadAsync(id, cancellationToken) is not { Status: RunStatus.Approved } record || !scope.Allows(record.Owner))
         {
             return null;
         }
@@ -53,8 +59,8 @@ public static class RunFiles
     }
 
     public static IEndpointConventionBuilder MapRunFiles(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapGet(Route, async (string runId, string name, RunStore store, CancellationToken cancellationToken) =>
-            await FindAsync(store, runId, name, cancellationToken) is { } found
+        endpoints.MapGet(Route, async (string runId, string name, RunStore store, WebSettings settings, HttpContext http, CancellationToken cancellationToken) =>
+            await FindAsync(store, runId, name, RunScope.For(settings, http.User), cancellationToken) is { } found
                 ? Results.File(found.Path, found.File.ContentType, found.File.Name)
                 : Results.NotFound());
 }

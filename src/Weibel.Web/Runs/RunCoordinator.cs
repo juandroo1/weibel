@@ -86,7 +86,8 @@ public sealed record RunView(
     string? TraceId,
     RunResult? Result,
     DateTimeOffset? EndedAt,
-    bool Resumed = false)
+    bool Resumed = false,
+    string? Owner = null)
 {
     /// <summary>Still working in this process.</summary>
     public bool IsActive => Result is null;
@@ -320,8 +321,13 @@ public sealed partial class RunCoordinator(
     /// reports author and fact check again and then waits for the next decision (AK-3.5). Its own trace, with the root
     /// span <c>weibel.web.resume</c>.
     /// </summary>
-    public async Task<DecideResult> DecideAsync(RunId runId, ApprovalDecision decision, CancellationToken cancellationToken)
+    public Task<DecideResult> DecideAsync(RunId runId, ApprovalDecision decision, CancellationToken cancellationToken) =>
+        DecideAsync(runId, decision, RunScope.Everyone, cancellationToken);
+
+    /// <param name="scope">Only an own briefing with accounts (spec 004, AK-6.2); a foreign one counts as not waiting.</param>
+    public async Task<DecideResult> DecideAsync(RunId runId, ApprovalDecision decision, RunScope scope, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(runId);
         ArgumentNullException.ThrowIfNull(decision);
         if (!decision.Approved && string.IsNullOrWhiteSpace(decision.Comment))
@@ -330,7 +336,7 @@ public sealed partial class RunCoordinator(
         }
 
         var record = await launcher.Store.LoadAsync(runId, cancellationToken);
-        if (record is not { Status: RunStatus.AwaitingApproval })
+        if (record is not { Status: RunStatus.AwaitingApproval } || !scope.Allows(record.Owner))
         {
             return new DecideResult(DecideOutcome.NotWaiting, "Der Lauf wartet nicht auf eine Freigabe.");
         }
@@ -448,14 +454,87 @@ public sealed partial class RunCoordinator(
         return owned.Count(entry => Cancel(entry.RunId));
     }
 
+    /// <summary>
+    /// Deletes the briefings of a deleted account (spec 004, AK-2.5): cancels those in work and waits for their end,
+    /// then removes every folder with this owner and forgets their views. A folder held by another process (e.g.
+    /// <c>weibel resume</c> in a terminal) stays; the number of those comes back.
+    /// </summary>
+    public async Task<int> DeleteOwnedAsync(string owner, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        List<Task> working;
+        lock (gate)
+        {
+            working = [.. runs.Values.Where(entry => entry.Result is null && entry.Owner == owner && entry.Work is not null).Select(entry => entry.Work!)];
+            foreach (var entry in runs.Values.Where(entry => entry.Result is null && entry.Owner == owner))
+            {
+                entry.CancelMessage ??= LockedMessage;
+                entry.Cancellation.Cancel();
+            }
+        }
+
+        try
+        {
+            await Task.WhenAll(working).WaitAsync(DeleteWait, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            // A briefing that does not end in time keeps its folder (its lock); it is counted below.
+        }
+
+        var kept = 0;
+        foreach (var record in await launcher.Store.ListAsync(cancellationToken))
+        {
+            if (record.Owner != owner || !RunId.TryParse(record.RunId, out var runId))
+            {
+                continue;
+            }
+
+            if (launcher.Store.IsLocked(runId) || !TryDelete(launcher.Store.RunDirectory(runId)))
+            {
+                kept++;
+                continue;
+            }
+
+            lock (gate)
+            {
+                runs.Remove(runId);
+            }
+        }
+
+        ActiveRunsChanged?.Invoke();
+        return kept;
+    }
+
+    /// <summary>How long deleting an account waits for its briefings in work to end.</summary>
+    public static readonly TimeSpan DeleteWait = TimeSpan.FromSeconds(30);
+
+    private bool TryDelete(string directory)
+    {
+        try
+        {
+            Directory.Delete(directory, recursive: true);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogUnexpected(logger, Path.GetFileName(directory), exception.GetType().Name);
+            return false;
+        }
+    }
+
     /// <summary>Cancels a run of this process (AK-2.4): a span in its trace, then its token. False if not active here.</summary>
-    public bool Cancel(RunId runId)
+    public bool Cancel(RunId runId) => Cancel(runId, RunScope.Everyone);
+
+    /// <param name="scope">Only an own briefing with accounts (spec 004, AK-6.2); a foreign one counts as unknown.</param>
+    public bool Cancel(RunId runId, RunScope scope)
     {
         ArgumentNullException.ThrowIfNull(runId);
+        ArgumentNullException.ThrowIfNull(scope);
         Entry? entry;
         lock (gate)
         {
-            if (!runs.TryGetValue(runId, out entry) || entry.Result is not null)
+            if (!runs.TryGetValue(runId, out entry) || entry.Result is not null || !scope.Allows(entry.Owner))
             {
                 return false;
             }
@@ -667,7 +746,7 @@ public sealed partial class RunCoordinator(
         public Task? Work { get; set; }
 
         public RunView View() =>
-            new(RunId, subject, appointment, StartedAt, new Dictionary<RunStep, StepView>(Steps), Usage, Outages, TraceId, Result, EndedAt, Resumed);
+            new(RunId, subject, appointment, StartedAt, new Dictionary<RunStep, StepView>(Steps), Usage, Outages, TraceId, Result, EndedAt, Resumed, Owner);
     }
 
     private sealed class Subscription(Action dispose) : IDisposable

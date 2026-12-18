@@ -1,7 +1,43 @@
 @page "/not-found"
 @layout MainLayout
+@using Microsoft.AspNetCore.Diagnostics
 
-<PageTitle>Nicht gefunden – Weibel</PageTitle>
+@if (IsBriefing)
+{
+    @* An unknown or foreign briefing (spec 004, AK-6.2): the same words as the run page for an unknown one. *@
+    <PageTitle>Briefing – Weibel</PageTitle>
 
-<h1 class="text-2xl font-semibold">Seite nicht gefunden</h1>
-<p class="mt-3">Diese Adresse gibt es nicht. Zurück zu <a href="" class="font-medium text-accent underline">Neues Briefing</a> oder zu den <a href="runs" class="font-medium text-accent underline">Briefings</a>.</p>
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Briefing nicht gefunden</h1>
+    <p class="mt-3 text-muted">Ein Briefing mit der Kennung «@BriefingId» gibt es nicht. <a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
+}
+else
+{
+    <PageTitle>Nicht gefunden – Weibel</PageTitle>
+
+    <h1 class="text-2xl font-semibold">Seite nicht gefunden</h1>
+    <p class="mt-3">Diese Adresse gibt es nicht. Zurück zu <a href="" class="font-medium text-accent underline">Neues Briefing</a> oder zu den <a href="runs" class="font-medium text-accent underline">Briefings</a>.</p>
+}
+
+@code {
+    /// <summary>Set while rendered on the server, also when the status code pages re-execute a 404.</summary>
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>The id of a briefing whose page answered 404, else null.</summary>
+    private string? BriefingId
+    {
+        get
+        {
+            var original = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath;
+            if (original is null || !original.StartsWith("/runs/", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var id = original["/runs/".Length..];
+            return id.Length > 0 && !id.Contains('/', StringComparison.Ordinal) ? id : null;
+        }
+    }
+
+    private bool IsBriefing => BriefingId is not null;
+}

@@ -174,6 +174,10 @@ else
     [Parameter]
     public bool Locked { get; set; }
 
+    /// <summary>Whose briefings may be decided (spec 004, AK-6.2); all without accounts.</summary>
+    [Parameter]
+    public RunScope Scope { get; set; } = RunScope.Everyone;
+
     /// <summary>The run continues with the decision.</summary>
     [Parameter]
     public EventCallback OnDecided { get; set; }
@@ -313,7 +317,7 @@ else
         sending = true;
         try
         {
-            var result = await Coordinator.DecideAsync(RunId, decision, CancellationToken.None);
+            var result = await Coordinator.DecideAsync(RunId, decision, Scope, CancellationToken.None);
             if (result.Outcome == DecideOutcome.Started)
             {
                 await OnDecided.InvokeAsync();

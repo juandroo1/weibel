@@ -2,6 +2,7 @@
 @using System.Globalization
 @using Weibel.Core.Budget
 @using Weibel.Core.Requests
+@using Microsoft.AspNetCore.Components.Authorization
 @using Weibel.Web.Components.Runs
 @using Weibel.Web.Forms
 @using Weibel.Web.Hosting
@@ -55,7 +56,7 @@ else
 
         if (Deciding)
         {
-            <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Locked="LockedElsewhere" OnDecided="Decided" Technical="TechnicalPart" />
+            <ApprovalPanel @key="record?.UpdatedAt" RunId="runId" Scope="scope" Locked="LockedElsewhere" OnDecided="Decided" Technical="TechnicalPart" />
         }
         else
         {
@@ -206,6 +207,17 @@ else
 
     private RunId? runId;
     private RunView? view;
+
+    /// <summary>Null without accounts (mode local).</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    /// <summary>Set while the page is rendered on the server: an unknown or foreign briefing answers 404 (spec 004, AK-6.2).</summary>
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>With accounts only the own briefings (spec 004, AK-6.2); a foreign one is shown as unknown.</summary>
+    private RunScope scope = RunScope.Nobody;
     private RunRecord? record;
     private bool loaded;
     private bool interrupted;
@@ -298,12 +310,33 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        scope = await RunScope.ForAsync(Settings, Authentication);
         if (RunId.TryParse(Id, out var parsed))
         {
             runId = parsed;
-            view = Coordinator.Get(parsed);
             subscription = Coordinator.Subscribe(parsed, Changed);
+            view = Coordinator.Get(parsed);
             await LoadRecordAsync();
+            if (view is not null && !scope.Allows(view.Owner))
+            {
+                view = null;
+            }
+
+            if (view is null && record is null)
+            {
+                // Unknown or foreign: the same page, the same answer (AK-6.2), and no updates of a foreign briefing.
+                subscription.Dispose();
+                subscription = null;
+            }
+        }
+
+        if (runId is null || (view is null && record is null))
+        {
+            if (HttpContext is { Response.HasStarted: false } http)
+            {
+                // Blazor leaves a 404 to the status code pages; «/not-found» shows «Briefing nicht gefunden» for it.
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+            }
         }
 
         loaded = true;
@@ -330,6 +363,11 @@ else
 
     private void Changed(RunView changed) => _ = InvokeAsync(async () =>
     {
+        if (!scope.Allows(changed.Owner))
+        {
+            return;
+        }
+
         view = changed;
         if (!changed.IsActive)
         {
@@ -347,7 +385,7 @@ else
     {
         subscription?.Dispose();
         subscription = Coordinator.Subscribe(runId!, Changed);
-        view = Coordinator.Get(runId!) ?? view;
+        view = Coordinator.Get(runId!) is { } now && scope.Allows(now.Owner) ? now : view;
     }
 
     /// <summary>Every second while the run works: the clock; every 5 seconds run.json of a run of another process.</summary>
@@ -368,7 +406,7 @@ else
     /// <summary>run.json, and whether the run was interrupted: «läuft», but no process works on it (plan.md, section 3.5).</summary>
     private async Task LoadRecordAsync()
     {
-        if (await Overview.LoadAsync(runId!) is { } item)
+        if (await Overview.LoadAsync(runId!, scope) is { } item)
         {
             record = item.Record;
             interrupted = item.Interrupted && view?.IsActive != true;
@@ -390,7 +428,7 @@ else
     private void ConfirmCancel()
     {
         confirming = false;
-        Coordinator.Cancel(runId!);
+        Coordinator.Cancel(runId!, scope);
     }
 
     /// <summary>The message of the run for «Technische Angaben»; the shutdown message is already said in plain words.</summary>
