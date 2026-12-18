@@ -41,6 +41,24 @@ public sealed class RunLauncher(
 
     public RunStore Store { get; } = new(configuration.Data.DataDirectory);
 
+    /// <summary>Account the runs of this launcher belong to (spec 004); null for the CLI, evals and the web UI without accounts.</summary>
+    public string? Owner { get; private init; }
+
+    /// <summary>Model of every role chosen by the person (spec 004, AK-4.4); null when the configuration decides.</summary>
+    public string? Model { get; private init; }
+
+    /// <summary>
+    /// The same launcher for the run of one person (spec 004, plan.md, section 5): their configuration (backend api with
+    /// their key, their model for every role, their cost limit), with the clock, the MCP clients and, in tests, the
+    /// fake models of this launcher.
+    /// </summary>
+    public RunLauncher ForAccount(WeibelConfiguration personal, string owner, string model)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        return new RunLauncher(personal, clock, backends, mcpHttp, surface) { Owner = owner, Model = model };
+    }
+
     /// <summary>The surface as written in run.json, run-report.json and the spans: <c>cli</c>, <c>web</c> or <c>eval</c>.</summary>
     public string Surface => surface.ToString().ToLowerInvariant();
 
@@ -60,6 +78,7 @@ public sealed class RunLauncher(
         var activity = WeibelTelemetry.Source.StartActivity(activityName);
         activity?.SetTag("weibel.run_id", runId.Value);
         activity?.SetTag("weibel.surface", Surface);
+        activity?.SetTag("weibel.model", Model);
         try
         {
             var settings = Configuration.McpSettings;
@@ -100,6 +119,7 @@ public sealed class RunLauncher(
         using var activity = WeibelTelemetry.Source.StartActivity(activityName);
         activity?.SetTag("weibel.run_id", runId.Value);
         activity?.SetTag("weibel.surface", Surface);
+        activity?.SetTag("weibel.model", Model);
         var services = Services(null, null, null, null, onProgress);
         var result = await Runner().ResumeAsync(runId, services, prompt, activity?.TraceId.ToString(), cancellationToken);
         SetStatus(activity, result);
@@ -118,6 +138,8 @@ public sealed class RunLauncher(
             Clock = clock,
             Surface = surface,
             OnProgress = onProgress,
+            Owner = Owner,
+            Model = Model,
         };
 
     internal static void SetStatus(Activity? activity, RunResult result)
