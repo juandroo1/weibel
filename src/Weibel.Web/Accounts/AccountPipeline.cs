@@ -15,6 +15,10 @@ public static class AccountPipeline
 
     public const string AccountPath = "/konto";
 
+    public const string CodePath = "/konto/anmelden/code";
+
+    public const string TwoFactorPath = "/konto/zwei-faktor";
+
     /// <summary>Attempts per minute and address on sign-in and setup (plan.md, section 3).</summary>
     public const int AttemptsPerMinute = 10;
 
@@ -44,6 +48,7 @@ public static class AccountPipeline
         ArgumentNullException.ThrowIfNull(request);
         return HttpMethods.IsPost(request.Method)
             && (request.Path.Equals(AccountStore.SignInPath, StringComparison.OrdinalIgnoreCase)
+                || request.Path.Equals(CodePath, StringComparison.OrdinalIgnoreCase)
                 || request.Path.Equals(SetupPath, StringComparison.OrdinalIgnoreCase));
     }
 

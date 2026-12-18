@@ -59,6 +59,7 @@ public static class AccountStore
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<WeibelDbContext>()
+            .AddUserStore<ProtectedUserStore>()
             .AddSignInManager()
             .AddDefaultTokenProviders()
             .AddErrorDescriber<GermanIdentityErrors>()

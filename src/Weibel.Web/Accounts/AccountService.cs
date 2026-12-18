@@ -11,7 +11,16 @@ public enum SignInOutcome
     Success,
     Failed,
     LockedOut,
+
+    /// <summary>The password is right; a code of the authenticator app follows (AK-8.3).</summary>
+    TwoFactor,
+
+    /// <summary>A code without the password before it (or after its five minutes).</summary>
+    NoPassword,
 }
+
+/// <summary>State of the two-factor sign-in of an account (AK-8.1 to AK-8.4).</summary>
+public sealed record TwoFactorState(bool Enabled, int RecoveryCodesLeft);
 
 /// <summary>Result of the first setup.</summary>
 public enum SetupOutcome
@@ -33,6 +42,13 @@ public sealed class AccountService(
     SetupCode setupCode,
     TimeProvider time)
 {
+    /// <summary>Recovery codes per two-factor sign-in (AK-8.2).</summary>
+    public const int RecoveryCodeCount = 10;
+
+    /// <summary>Where identity keeps the key of the authenticator app.</summary>
+    private const string AuthenticatorKeyProvider = "[AspNetUserStore]";
+    private const string AuthenticatorKeyName = "AuthenticatorKey";
+
     public Task<bool> AnyAccountAsync(CancellationToken cancellationToken = default) => users.Users.AnyAsync(cancellationToken);
 
     public async Task<SignInOutcome> SignInAsync(string email, string password)
@@ -53,6 +69,137 @@ public sealed class AccountService(
             return SignInOutcome.Success;
         }
 
+        if (result.RequiresTwoFactor)
+        {
+            return SignInOutcome.TwoFactor;
+        }
+
+        return Failed(result, user);
+    }
+
+    /// <summary>Whether a password was accepted a moment ago and a code is expected.</summary>
+    public async Task<bool> AwaitsCodeAsync() => await signIn.GetTwoFactorAuthenticationUserAsync() is not null;
+
+    /// <summary>
+    /// The second step (AK-8.3): a code of the app or a recovery code, which then is used up. Wrong codes count
+    /// towards the lockout of AK-1.2.
+    /// </summary>
+    public async Task<SignInOutcome> SignInWithCodeAsync(string code, bool recovery)
+    {
+        var user = await signIn.GetTwoFactorAuthenticationUserAsync();
+        if (user is null)
+        {
+            return SignInOutcome.NoPassword;
+        }
+
+        var result = recovery
+            ? await signIn.TwoFactorRecoveryCodeSignInAsync(RecoveryCode(code))
+            : await signIn.TwoFactorAuthenticatorSignInAsync(AppCode(code), isPersistent: false, rememberClient: false);
+        if (result.Succeeded)
+        {
+            user = (await users.FindByIdAsync(user.Id))!;
+            user.LastSignInAt = time.GetUtcNow();
+            await users.UpdateAsync(user);
+            AccountTelemetry.Record(AccountTelemetry.SignIn, user);
+            return SignInOutcome.Success;
+        }
+
+        return Failed(result, user);
+    }
+
+    public async Task<TwoFactorState> TwoFactorAsync(ClaimsPrincipal principal)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new InvalidOperationException("Kein Konto.");
+        return new TwoFactorState(await users.GetTwoFactorEnabledAsync(user), await users.CountRecoveryCodesAsync(user));
+    }
+
+    /// <summary>A new key for the app (AK-8.1); the session gets a new cookie, as the security stamp changes.</summary>
+    public async Task<string> StartTwoFactorAsync(ClaimsPrincipal principal)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new InvalidOperationException("Kein Konto.");
+        await users.ResetAuthenticatorKeyAsync(user);
+        await signIn.RefreshSignInAsync(user);
+        return (await users.GetAuthenticatorKeyAsync(user))!;
+    }
+
+    /// <summary>The key of the app that waits for its first code; null without one.</summary>
+    public async Task<string?> PendingKeyAsync(ClaimsPrincipal principal) =>
+        await users.GetUserAsync(principal) is { } user && !await users.GetTwoFactorEnabledAsync(user)
+            ? await users.GetAuthenticatorKeyAsync(user)
+            : null;
+
+    /// <summary>
+    /// Switched on only with a code of the app (AK-8.1); returns the 10 recovery codes, shown once (AK-8.2), or null
+    /// for a wrong code.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> ConfirmTwoFactorAsync(ClaimsPrincipal principal, string code)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new InvalidOperationException("Kein Konto.");
+        if (!await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, AppCode(code)))
+        {
+            return null;
+        }
+
+        await users.SetTwoFactorEnabledAsync(user, true);
+        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+        await signIn.RefreshSignInAsync(user);
+        AccountTelemetry.Record(AccountTelemetry.TwoFactorEnabled, user);
+        return [.. codes!];
+    }
+
+    /// <summary>New recovery codes with a valid code (AK-8.4); null for a wrong one.</summary>
+    public async Task<IReadOnlyList<string>?> NewRecoveryCodesAsync(ClaimsPrincipal principal, string code)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new InvalidOperationException("Kein Konto.");
+        if (!await users.GetTwoFactorEnabledAsync(user) || !await ValidCodeAsync(user, code))
+        {
+            return null;
+        }
+
+        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+        AccountTelemetry.Record(AccountTelemetry.RecoveryCodes, user);
+        return [.. codes!];
+    }
+
+    /// <summary>Switches off with a valid code (AK-8.4): also the key and the recovery codes go.</summary>
+    public async Task<bool> DisableTwoFactorAsync(ClaimsPrincipal principal, string code)
+    {
+        var user = await users.GetUserAsync(principal) ?? throw new InvalidOperationException("Kein Konto.");
+        if (!await users.GetTwoFactorEnabledAsync(user) || !await ValidCodeAsync(user, code))
+        {
+            return false;
+        }
+
+        await SwitchOffAsync(users, user);
+        await signIn.RefreshSignInAsync(user);
+        AccountTelemetry.Record(AccountTelemetry.TwoFactorDisabled, user);
+        return true;
+    }
+
+    /// <summary>Off, without key and recovery codes, with a new security stamp; also for the reset by an administrator (AK-8.5).</summary>
+    public static async Task SwitchOffAsync(UserManager<WeibelUser> users, WeibelUser user)
+    {
+        ArgumentNullException.ThrowIfNull(users);
+        await users.SetTwoFactorEnabledAsync(user, false);
+        await users.RemoveAuthenticationTokenAsync(user, AuthenticatorKeyProvider, AuthenticatorKeyName);
+
+        // No codes: replaces the stored ones with an empty list.
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
+    }
+
+    /// <summary>The six digits of the app, with or without spaces.</summary>
+    public static string AppCode(string code) => new([.. (code ?? string.Empty).Where(char.IsDigit)]);
+
+    /// <summary>Recovery codes as identity writes them: upper case, with the dash.</summary>
+    public static string RecoveryCode(string code) =>
+        new([.. (code ?? string.Empty).Where(character => !char.IsWhiteSpace(character)).Select(char.ToUpperInvariant)]);
+
+    private async Task<bool> ValidCodeAsync(WeibelUser user, string code) =>
+        (AppCode(code).Length == 6 && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, AppCode(code)))
+        || (await users.RedeemTwoFactorRecoveryCodeAsync(user, RecoveryCode(code))).Succeeded;
+
+    private static SignInOutcome Failed(Microsoft.AspNetCore.Identity.SignInResult result, WeibelUser user)
+    {
         if (result.IsLockedOut)
         {
             AccountTelemetry.Record(AccountTelemetry.LockedOut, user);

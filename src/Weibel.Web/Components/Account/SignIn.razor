@@ -84,6 +84,12 @@
             return;
         }
 
+        if (outcome == SignInOutcome.TwoFactor)
+        {
+            Navigation.NavigateTo($"{AccountPipeline.CodePath.TrimStart('/')}?ReturnUrl={Uri.EscapeDataString(LocalUrl.Safe(ReturnUrl))}");
+            return;
+        }
+
         message = outcome == SignInOutcome.LockedOut ? Locked : WrongCombination;
         ClearPassword();
     }

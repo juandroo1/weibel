@@ -53,3 +53,10 @@ public sealed class CreateAccountInput
     /// <summary>Administrator instead of user; by default user.</summary>
     public bool Administrator { get; set; }
 }
+
+/// <summary>A code of the authenticator app or a recovery code (AK-8.1 to AK-8.4).</summary>
+public sealed class CodeInput
+{
+    [Required(ErrorMessage = "Bitte den Code eingeben.")]
+    public string Code { get; set; } = string.Empty;
+}

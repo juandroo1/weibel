@@ -1,0 +1,104 @@
+@page "/konto/anmelden/code"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using Microsoft.AspNetCore.Authorization
+@using Weibel.Web.Accounts
+@using Weibel.Web.Components.Forms
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+
+@* The second step of the sign-in (AK-8.3): a code of the authenticator app or a recovery code. *@
+<PageTitle>Code eingeben – Weibel</PageTitle>
+
+@if (shown)
+{
+    <Card>
+        <h1 class="text-2xl font-semibold tracking-tight">@(Recovery ? "Wiederherstellungscode" : "Code eingeben")</h1>
+        <p class="mt-2 text-muted">
+            @(Recovery
+                ? "Gib einen deiner Wiederherstellungscodes ein. Jeder gilt nur einmal."
+                : "Öffne deine Authenticator-App und gib den sechsstelligen Code für Weibel ein.")
+        </p>
+
+        @if (message is not null)
+        {
+            <Notice Kind="NoticeKind.Error" Live="true" Class="mt-5" data-testid="code-fehler">@message</Notice>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="code" class="mt-5 space-y-5" novalidate>
+            <DataAnnotationsValidator />
+            <Field Id="code" For="@nameof(CodeInput.Code)" Label="@(Recovery ? "Wiederherstellungscode" : "Code aus der App")" Context="describedBy">
+                <InputText id="code" @bind-Value="Input.Code" aria-describedby="@describedBy" autocomplete="one-time-code"
+                           inputmode="@(Recovery ? "text" : "numeric")" spellcheck="false" class="feld font-mono" />
+            </Field>
+            <Button Variant="ButtonVariant.Primary" Type="submit" Class="w-full">Anmelden</Button>
+        </EditForm>
+
+        <p class="mt-4 text-sm">
+            <a href="@OtherWay" class="font-medium text-accent underline">@(Recovery ? "Code aus der App verwenden" : "Wiederherstellungscode verwenden")</a>
+        </p>
+    </Card>
+}
+
+@code {
+    public const string WrongCode = "Der Code stimmt nicht.";
+
+    private AccountService? accounts;
+    private string? message;
+    private bool shown;
+
+    [SupplyParameterFromForm]
+    private CodeInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    /// <summary>A recovery code instead of a code of the app.</summary>
+    [SupplyParameterFromQuery(Name = "wiederherstellung")]
+    private bool Recovery { get; set; }
+
+    private string OtherWay =>
+        $"{AccountPipeline.CodePath.TrimStart('/')}?ReturnUrl={Uri.EscapeDataString(LocalUrl.Safe(ReturnUrl))}" + (Recovery ? string.Empty : "&wiederherstellung=true");
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        accounts = Services.GetService<AccountService>();
+        if (accounts is null)
+        {
+            Navigation.NavigateTo("");
+            return;
+        }
+
+        // Only after the password: otherwise back to the sign-in.
+        if (!await accounts.AwaitsCodeAsync())
+        {
+            Navigation.NavigateTo(AccountStore.SignInPath.TrimStart('/'));
+            return;
+        }
+
+        shown = true;
+    }
+
+    private async Task SignInAsync()
+    {
+        var outcome = await accounts!.SignInWithCodeAsync(Input.Code, Recovery);
+        Input.Code = string.Empty;
+        switch (outcome)
+        {
+            case SignInOutcome.Success:
+                Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl));
+                return;
+            case SignInOutcome.NoPassword:
+                Navigation.NavigateTo(AccountStore.SignInPath.TrimStart('/'));
+                return;
+            case SignInOutcome.LockedOut:
+                message = SignIn.Locked;
+                break;
+            default:
+                message = WrongCode;
+                break;
+        }
+    }
+}
