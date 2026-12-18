@@ -16,6 +16,9 @@ internal static class PageChecks
     /// <summary>No violation of impact «serious» or «critical»; the message names rule, element and help.</summary>
     public static async Task NoSeriousViolationsAsync(IPage page, string state)
     {
+        // When the circuit starts, HeadOutlet renders the head anew and the <title> is briefly missing; axe must not
+        // run in that moment (flaky «document-title» in the CI).
+        await page.WaitForFunctionAsync("() => document.querySelector('head > title')?.textContent.trim().length > 0");
         var result = await page.RunAxe(WcagAa);
         var serious = result.Violations.Where(violation => violation.Impact is "serious" or "critical").ToList();
         Assert.True(
