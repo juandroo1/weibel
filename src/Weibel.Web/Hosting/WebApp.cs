@@ -80,9 +80,12 @@ public static class WebApp
 
         app.UseSecurityHeaders();
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-        if (app.Services.GetRequiredService<WebSettings>().Auth == WebAuthMode.Accounts)
+        var accounts = app.Services.GetRequiredService<WebSettings>().Auth == WebAuthMode.Accounts;
+        if (accounts)
         {
             app.UseAuthentication();
+            app.UseRateLimiter();
+            app.UsePasswordFirst();
             app.UseAuthorization();
         }
 
@@ -92,6 +95,11 @@ public static class WebApp
         app.MapWeibelHealth().AllowAnonymous();
         app.MapRunFiles();
         app.MapStaticAssets().AllowAnonymous();
+        if (accounts)
+        {
+            app.MapSignOut();
+        }
+
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = "'none'");
         return app;

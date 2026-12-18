@@ -1,0 +1,42 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+
+using Weibel.Core.Telemetry;
+
+namespace Weibel.Web.Accounts;
+
+/// <summary>
+/// Spans of sign-in, sign-out, failed sign-in, lockout, setup and password (AK-9.4): with a pseudonymous id of the
+/// account, never with e-mail address, password or key.
+/// </summary>
+public static class AccountTelemetry
+{
+    public const string SourceName = WeibelTelemetry.SourceName + ".Accounts";
+
+    /// <summary>Tag with the pseudonym of the account.</summary>
+    public const string AccountTag = "weibel.account";
+
+    public const string SignIn = "account.sign_in";
+    public const string SignInFailed = "account.sign_in_failed";
+    public const string LockedOut = "account.locked_out";
+    public const string SignOut = "account.sign_out";
+    public const string Setup = "account.setup";
+    public const string PasswordChanged = "account.password_changed";
+
+    public static readonly ActivitySource Source = new(SourceName);
+
+    /// <summary>One span for an event; without an account (unknown e-mail address) also without the tag.</summary>
+    public static void Record(string name, WeibelUser? user)
+    {
+        using var activity = Source.StartActivity(name, ActivityKind.Internal);
+        if (activity is not null && user is not null)
+        {
+            activity.SetTag(AccountTag, Pseudonym(user.Id));
+        }
+    }
+
+    /// <summary>The first 16 hex digits of SHA-256 of the account id: the same account, the same pseudonym.</summary>
+    public static string Pseudonym(string userId) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(userId)))[..16];
+}

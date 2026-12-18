@@ -1,0 +1,38 @@
+@page "/konto"
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Navigation
+
+@* The account (spec 004): for now the e-mail address and the password; key, model and cost limit follow with tasks 1.1 and 1.2. *@
+<PageTitle>Konto – Weibel</PageTitle>
+
+<h1 class="text-2xl font-semibold tracking-tight" tabindex="-1">Konto</h1>
+
+@if (email is not null)
+{
+    <Card Title="Anmeldung" Class="mt-6 max-w-2xl">
+        <dl class="mt-3 text-[15px]">
+            <dt class="text-sm text-muted">E-Mail-Adresse</dt>
+            <dd class="mt-0.5 font-medium break-all" data-testid="konto-email">@email</dd>
+        </dl>
+        <a href="konto/passwort" class="knopf-neben mt-5">Passwort ändern</a>
+    </Card>
+}
+
+@code {
+    private string? email;
+
+    /// <summary>Null without accounts (mode local).</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Authentication is null)
+        {
+            Navigation.NavigateTo("");
+            return;
+        }
+
+        email = (await Authentication).User.Identity?.Name;
+    }
+}

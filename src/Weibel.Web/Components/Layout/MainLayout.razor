@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
 
 @* Above the screen until focused, full size: a 1-pixel link would be a target too small to touch (WCAG 2.5.8). *@
 <a href="#inhalt" class="absolute left-3 top-3 z-50 -translate-y-[200%] rounded-lg bg-card px-3 py-2 font-semibold shadow focus:translate-y-0">Zum Inhalt</a>
@@ -9,16 +10,25 @@
             <span class="text-xl font-bold tracking-tight">Weibel</span>
             <span class="hidden text-sm text-muted sm:inline">Briefings für Termine im Bundeshaus</span>
         </a>
-        <nav aria-label="Hauptnavigation">
-            <ul class="flex gap-1 text-[15px]">
-                <li>
-                    <NavLink href="" Match="NavLinkMatch.All" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Neues Briefing</NavLink>
-                </li>
-                <li>
-                    <NavLink href="runs" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Briefings<WaitingCount /></NavLink>
-                </li>
-            </ul>
-        </nav>
+        @if (ShowNavigation)
+        {
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <nav aria-label="Hauptnavigation">
+                    <ul class="flex gap-1 text-[15px]">
+                        <li>
+                            <NavLink href="" Match="NavLinkMatch.All" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Neues Briefing</NavLink>
+                        </li>
+                        <li>
+                            <NavLink href="runs" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Briefings<WaitingCount /></NavLink>
+                        </li>
+                    </ul>
+                </nav>
+                @if (Email is not null)
+                {
+                    <AccountMenu Email="@Email" />
+                }
+            </div>
+        }
     </div>
 </header>
 
@@ -38,3 +48,27 @@
     <a href="." class="reload font-semibold underline">Neu laden</a>
     <button type="button" class="dismiss" aria-label="Meldung schliessen">×</button>
 </div>
+
+@code {
+    private string? email;
+    private bool signedIn;
+
+    /// <summary>Null without accounts (mode local): navigation as in spec 003, no account.</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    /// <summary>With accounts only for signed-in persons: the count of waiting briefings is theirs (AK-1.1).</summary>
+    private bool ShowNavigation => Authentication is null || signedIn;
+
+    private string? Email => signedIn ? email : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Authentication is not null)
+        {
+            var user = (await Authentication).User;
+            signedIn = user.Identity?.IsAuthenticated == true;
+            email = user.Identity?.Name;
+        }
+    }
+}

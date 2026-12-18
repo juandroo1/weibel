@@ -1,0 +1,36 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@implements IDisposable
+@inject AuthenticationStateProvider AuthenticationState
+@inject NavigationManager Navigation
+
+@* Who is signed in, «Konto» and «Abmelden» (AK-1.6); «Verwaltung» follows with task 0.4. Sign-out is a form POST
+   with an antiforgery token, so that no other site can sign the person out. *@
+<nav aria-label="Konto" class="flex items-center gap-1 text-[15px]">
+    <span class="max-w-48 truncate px-2 text-sm text-muted sm:max-w-64" title="@Email" data-testid="angemeldet"><span class="sr-only">Angemeldet als </span>@Email</span>
+    <NavLink href="konto" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Konto</NavLink>
+    <form method="post" action="konto/abmelden" data-testid="abmelden">
+        <AntiforgeryToken />
+        <button type="submit" class="flex min-h-11 cursor-pointer items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink">Abmelden</button>
+    </form>
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Email { get; set; } = default!;
+
+    protected override void OnInitialized() => AuthenticationState.AuthenticationStateChanged += Changed;
+
+    /// <summary>
+    /// The connection lost its account (sign-out elsewhere, lockout, new password; checked every 5 minutes): the page
+    /// loads anew, and the server leads to the sign-in and back.
+    /// </summary>
+    private async void Changed(Task<AuthenticationState> state)
+    {
+        if ((await state).User.Identity?.IsAuthenticated != true)
+        {
+            await InvokeAsync(() => Navigation.Refresh(forceReload: true));
+        }
+    }
+
+    public void Dispose() => AuthenticationState.AuthenticationStateChanged -= Changed;
+}

@@ -101,6 +101,7 @@ public class AccountsHostTests
     {
         await using var fixture = new RunFixture();
         await using var web = Accounts(fixture);
+        await AccountTestClient.CreateAccountAsync(web, "andrea@example.ch");
         var client = NoRedirects(web);
 
         using var page = await client.GetAsync(AccountStore.SignInPath, Token);
@@ -108,7 +109,7 @@ public class AccountsHostTests
 
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Contains("<title>Anmelden – Weibel</title>", html, StringComparison.Ordinal);
-        Assert.Contains("Die Anmeldung mit Konto folgt in Kürze.", html, StringComparison.Ordinal);
+        Assert.Contains("autocomplete=\"current-password\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Hauptnavigation", html, StringComparison.Ordinal);
         Assert.DoesNotContain("href=\"runs\"", html, StringComparison.Ordinal);
         Assert.Matches("<link rel=\"stylesheet\" href=\"(css/app[^\"]*\\.css)\"", html);
