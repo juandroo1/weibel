@@ -45,7 +45,10 @@ public static class WeibelTelemetry
 
         builder
             .ConfigureResource(resource => resource.AddService(serviceName))
-            .AddSource($"{SourceName}*", "Microsoft.Agents.AI*", "Experimental.Microsoft.Agents.AI*");
+            .AddSource($"{SourceName}*", "Microsoft.Agents.AI*", "Experimental.Microsoft.Agents.AI*")
+
+            // Before the exporter: no API key leaves the process in a span (spec 004, AK-3.5).
+            .AddProcessor(new SecretRedactionProcessor());
         if (Uri.TryCreate(otlpEndpoint, UriKind.Absolute, out var endpoint))
         {
             builder.AddOtlpExporter(exporter => exporter.Endpoint = endpoint);
