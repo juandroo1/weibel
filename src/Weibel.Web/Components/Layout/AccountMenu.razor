@@ -1,12 +1,21 @@
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Options
+@using Weibel.Web.Accounts
 @implements IDisposable
 @inject AuthenticationStateProvider AuthenticationState
 @inject NavigationManager Navigation
+@inject IServiceScopeFactory Scopes
 
-@* Who is signed in, «Konto» and «Abmelden» (AK-1.6); «Verwaltung» follows with task 0.4. Sign-out is a form POST
+@* Who is signed in, «Verwaltung» for administrators, «Konto» and «Abmelden» (AK-1.6). Sign-out is a form POST
    with an antiforgery token, so that no other site can sign the person out. *@
 <nav aria-label="Konto" class="flex items-center gap-1 text-[15px]">
     <span class="max-w-48 truncate px-2 text-sm text-muted sm:max-w-64" title="@Email" data-testid="angemeldet"><span class="sr-only">Angemeldet als </span>@Email</span>
+    @if (IsAdministrator)
+    {
+        <NavLink href="verwaltung" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Verwaltung</NavLink>
+    }
     <NavLink href="konto" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Konto</NavLink>
     <form method="post" action="konto/abmelden" data-testid="abmelden">
         <AntiforgeryToken />
@@ -18,7 +27,37 @@
     [Parameter, EditorRequired]
     public string Email { get; set; } = default!;
 
-    protected override void OnInitialized() => AuthenticationState.AuthenticationStateChanged += Changed;
+    [Parameter]
+    public bool IsAdministrator { get; set; }
+
+    protected override void OnInitialized()
+    {
+        AuthenticationState.AuthenticationStateChanged += Changed;
+        Navigation.LocationChanged += Navigated;
+    }
+
+    /// <summary>
+    /// Each change of page in the interactive connection checks the security stamp (AK-2.3; decision log, task 0.4):
+    /// a locked account, a new role or a sign-out elsewhere load the page anew, and the server decides.
+    /// </summary>
+    private async void Navigated(object? sender, LocationChangedEventArgs e)
+    {
+        try
+        {
+            var user = (await AuthenticationState.GetAuthenticationStateAsync()).User;
+            await using var scope = Scopes.CreateAsyncScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<WeibelUser>>();
+            var options = scope.ServiceProvider.GetRequiredService<IOptions<IdentityOptions>>().Value;
+            if (!await RevalidatingAccountState.IsValidAsync(users, user, options))
+            {
+                await InvokeAsync(() => Navigation.Refresh(forceReload: true));
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The connection ended meanwhile.
+        }
+    }
 
     /// <summary>
     /// The connection lost its account (sign-out elsewhere, lockout, new password; checked every 5 minutes): the page
@@ -32,5 +71,9 @@
         }
     }
 
-    public void Dispose() => AuthenticationState.AuthenticationStateChanged -= Changed;
+    public void Dispose()
+    {
+        AuthenticationState.AuthenticationStateChanged -= Changed;
+        Navigation.LocationChanged -= Navigated;
+    }
 }

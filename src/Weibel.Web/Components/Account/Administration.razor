@@ -1,0 +1,263 @@
+@page "/verwaltung"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Weibel.Core.Requests
+@using Weibel.Web.Accounts
+@using Weibel.Web.Components.Forms
+@using Weibel.Web.Runs
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+@* Accounts of Weibel (spec 004, task 0.4; AK-2.1 to AK-2.7): only for administrators, others get 404. No
+   briefings, keys or costs of other persons. *@
+<PageTitle>Verwaltung – Weibel</PageTitle>
+
+@if (rows is not null)
+{
+    <div class="max-w-3xl">
+        <h1 class="text-2xl font-semibold tracking-tight" tabindex="-1">Verwaltung</h1>
+        <p class="mt-2 text-muted">Konten für Weibel anlegen, sperren und löschen.</p>
+
+        @if (shownPassword is not null)
+        {
+            <Notice Kind="NoticeKind.Success" Live="true" Title="@shownPassword.Value.Title" Class="mt-6" data-testid="einmal-passwort">
+                <p class="mt-1">Einmal-Passwort: <code class="rounded bg-card px-1.5 py-0.5 font-mono text-[15px] font-semibold select-all">@shownPassword.Value.Password</code></p>
+                <p class="mt-2">Gib es der Person weiter. Es wird nur jetzt angezeigt; bei der ersten Anmeldung legt sie ein eigenes Passwort fest.</p>
+            </Notice>
+        }
+
+        @if (error is not null)
+        {
+            <Notice Kind="NoticeKind.Error" Live="true" Class="mt-6" data-testid="verwaltung-fehler">@error</Notice>
+        }
+
+        <Card Title="Konto anlegen" TitleId="anlegen-titel" Class="mt-6">
+            <EditForm EditContext="createContext" OnValidSubmit="CreateAsync" class="mt-4 space-y-5" novalidate>
+                <DataAnnotationsValidator />
+                <Field Id="neu-email" For="@nameof(CreateAccountInput.Email)" Label="E-Mail-Adresse" Context="describedBy">
+                    <InputText id="neu-email" type="email" @bind-Value="createInput.Email" aria-describedby="@describedBy" autocomplete="off" class="feld" />
+                </Field>
+                <fieldset>
+                    <legend class="text-sm font-semibold">Rolle</legend>
+                    <InputRadioGroup @bind-Value="createInput.Administrator" Name="rolle">
+                        <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                            <label class="flex min-h-11 items-center gap-2"><InputRadio Value="false" class="size-4" /> Benutzer</label>
+                            <label class="flex min-h-11 items-center gap-2"><InputRadio Value="true" class="size-4" /> Administrator</label>
+                        </div>
+                    </InputRadioGroup>
+                    <p class="feld-hinweis">Administratoren verwalten die Konten; ihre Briefings sehen sie nicht.</p>
+                </fieldset>
+                <Button Variant="ButtonVariant.Primary" Type="submit" Disabled="busy">Konto anlegen</Button>
+            </EditForm>
+        </Card>
+
+        <section aria-labelledby="konten-titel" class="mt-8">
+            <h2 id="konten-titel" class="text-lg font-semibold">Konten <span class="font-normal text-muted">(@rows.Count)</span></h2>
+            <ul class="mt-3 space-y-3">
+                @foreach (var row in rows)
+                {
+                    <li class="karte" data-account="@row.Email">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <p class="min-w-0 font-semibold break-all">
+                                @row.Email
+                                @if (row.IsSelf)
+                                {
+                                    <span class="font-normal text-muted"> (du)</span>
+                                }
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="abzeichen border border-line bg-card text-ink" data-testid="rolle">@(row.IsAdministrator ? "Administrator" : "Benutzer")</span>
+                                <span class="abzeichen @StateClass(row.State)" data-testid="kontostatus">@StateText(row)</span>
+                            </div>
+                        </div>
+                        <p class="mt-1 text-sm text-muted">
+                            API-Schlüssel: @(row.HasApiKey ? "hinterlegt" : "nicht hinterlegt")
+                            · Letzte Anmeldung: @(row.LastSignInAt is { } last ? RunListItem.When(last, Clock) : "noch nie")
+                        </p>
+
+                        @if (!row.IsSelf)
+                        {
+                            @if (confirmDelete == row.Id)
+                            {
+                                <div role="alertdialog" aria-labelledby="loeschen-frage" aria-describedby="loeschen-folge" tabindex="-1" @ref="confirmation" class="mt-4 rounded-xl border border-error/30 bg-error-soft p-4">
+                                    <p id="loeschen-frage" class="font-semibold">Konto @row.Email wirklich löschen?</p>
+                                    <p id="loeschen-folge" class="mt-1">Das Konto und sein API-Schlüssel werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+                                    <div class="mt-3 flex flex-wrap gap-3">
+                                        <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(row)" Disabled="busy">Ja, löschen</Button>
+                                        <Button OnClick="KeepAccount">Behalten</Button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mt-4 flex flex-wrap gap-2">
+                                    @if (row.State == AccountState.Active)
+                                    {
+                                        <Button OnClick="() => RunAsync(admin => admin.LockAsync(User, row.Id))" Disabled="busy">Sperren</Button>
+                                    }
+                                    else
+                                    {
+                                        <Button OnClick="() => RunAsync(admin => admin.UnlockAsync(User, row.Id))" Disabled="busy">Entsperren</Button>
+                                    }
+                                    <Button OnClick="() => RunAsync(admin => admin.SetRoleAsync(User, row.Id, !row.IsAdministrator))" Disabled="busy">
+                                        @(row.IsAdministrator ? "Zum Benutzer machen" : "Zum Administrator machen")
+                                    </Button>
+                                    <Button OnClick="() => NewPasswordAsync(row)" Disabled="busy">Neues Einmal-Passwort</Button>
+                                    <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(row)" Disabled="busy">Löschen</Button>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <p class="mt-3 text-sm text-muted">
+                                Dein eigenes Konto änderst du unter <a href="konto" class="font-medium text-accent underline">Konto</a>.
+                                @if (row.IsLastAdministrator)
+                                {
+                                    <span data-testid="letzter-administrator">Du bist der einzige aktive Administrator; lege bei Bedarf ein zweites Administratorkonto an.</span>
+                                }
+                            </p>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+}
+
+@code {
+    private AccountAdmin? admin;
+    private IReadOnlyList<AccountRow>? rows;
+    private CreateAccountInput createInput = new();
+    private EditContext createContext = default!;
+    private ValidationMessageStore createMessages = default!;
+    private (string Title, string Password)? shownPassword;
+    private string? error;
+    private string? confirmDelete;
+    private ElementReference confirmation;
+    private bool focusConfirmation;
+    private bool busy;
+
+    /// <summary>Null without accounts (mode local).</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    private ClaimsPrincipal User { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        NewCreateForm();
+        admin = Services.GetService<AccountAdmin>();
+        if (Authentication is null || admin is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        User = (await Authentication).User;
+        rows = User.IsInRole(WeibelRoles.Administrator) ? await admin.ListAsync(User) : null;
+        if (rows is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusConfirmation)
+        {
+            focusConfirmation = false;
+            await confirmation.FocusAsync();
+        }
+    }
+
+    private void NewCreateForm()
+    {
+        createInput = new();
+        createContext = new EditContext(createInput);
+        createMessages = new ValidationMessageStore(createContext);
+        createContext.OnFieldChanged += (_, _) => createMessages.Clear();
+    }
+
+    private async Task CreateAsync()
+    {
+        busy = true;
+        error = null;
+        shownPassword = null;
+        var email = createInput.Email.Trim();
+        var result = await admin!.CreateAsync(User, email, createInput.Administrator);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            createMessages.Add(createContext.Field(nameof(CreateAccountInput.Email)), result.Error!);
+            createContext.NotifyValidationStateChanged();
+            return;
+        }
+
+        shownPassword = ($"Konto für {email} angelegt", result.OneTimePassword!);
+        NewCreateForm();
+        await ReloadAsync();
+    }
+
+    private async Task NewPasswordAsync(AccountRow row)
+    {
+        shownPassword = null;
+        await RunAsync(async admin =>
+        {
+            var result = await admin.NewOneTimePasswordAsync(User, row.Id);
+            if (result.Succeeded)
+            {
+                shownPassword = ($"Neues Einmal-Passwort für {row.Email}", result.OneTimePassword!);
+            }
+
+            return result;
+        });
+    }
+
+    private void AskDelete(AccountRow row)
+    {
+        confirmDelete = row.Id;
+        focusConfirmation = true;
+    }
+
+    private void KeepAccount() => confirmDelete = null;
+
+    private async Task DeleteAsync(AccountRow row)
+    {
+        await RunAsync(admin => admin.DeleteAsync(User, row.Id));
+        confirmDelete = null;
+    }
+
+    private async Task RunAsync(Func<AccountAdmin, Task<AdminResult>> action)
+    {
+        busy = true;
+        error = null;
+        var result = await action(admin!);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            error = result.Error;
+        }
+
+        await ReloadAsync();
+    }
+
+    /// <summary>Without the role any longer (changed elsewhere), the page loads anew and the server answers 404.</summary>
+    private async Task ReloadAsync()
+    {
+        rows = await admin!.ListAsync(User);
+        if (rows is null)
+        {
+            Navigation.Refresh(forceReload: true);
+        }
+    }
+
+    private static string StateText(AccountRow row) => row.State switch
+    {
+        AccountState.Locked => "gesperrt",
+        AccountState.LockedForNow => $"gesperrt bis {SwissTime.ToSwiss(row.LockedUntil!.Value):HH:mm}",
+        _ => "aktiv",
+    };
+
+    private static string StateClass(AccountState state) => state == AccountState.Active ? "bg-ok-soft text-ok" : "bg-error-soft text-error";
+}

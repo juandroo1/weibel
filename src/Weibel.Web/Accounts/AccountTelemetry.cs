@@ -23,16 +23,38 @@ public static class AccountTelemetry
     public const string SignOut = "account.sign_out";
     public const string Setup = "account.setup";
     public const string PasswordChanged = "account.password_changed";
+    public const string Created = "account.created";
+    public const string Locked = "account.locked";
+    public const string Unlocked = "account.unlocked";
+    public const string RoleChanged = "account.role_changed";
+    public const string OneTimePassword = "account.one_time_password";
+    public const string Deleted = "account.deleted";
+
+    /// <summary>Tag with the pseudonym of the administrator who acted on the account.</summary>
+    public const string ActorTag = "weibel.actor";
 
     public static readonly ActivitySource Source = new(SourceName);
 
     /// <summary>One span for an event; without an account (unknown e-mail address) also without the tag.</summary>
-    public static void Record(string name, WeibelUser? user)
+    public static void Record(string name, WeibelUser? user) => Record(name, user?.Id);
+
+    /// <summary>One span for an event on an account; with the administrator who acted, if any.</summary>
+    public static void Record(string name, string? accountId, string? actorId = null)
     {
         using var activity = Source.StartActivity(name, ActivityKind.Internal);
-        if (activity is not null && user is not null)
+        if (activity is null)
         {
-            activity.SetTag(AccountTag, Pseudonym(user.Id));
+            return;
+        }
+
+        if (accountId is not null)
+        {
+            activity.SetTag(AccountTag, Pseudonym(accountId));
+        }
+
+        if (actorId is not null)
+        {
+            activity.SetTag(ActorTag, Pseudonym(actorId));
         }
     }
 

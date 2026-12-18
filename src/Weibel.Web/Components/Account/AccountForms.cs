@@ -42,3 +42,14 @@ public sealed class PasswordInput
     [Compare(nameof(Next), ErrorMessage = "Die beiden Passwörter sind nicht gleich.")]
     public string Repeat { get; set; } = string.Empty;
 }
+
+/// <summary>Fields of a new account in the administration (AK-2.2).</summary>
+public sealed class CreateAccountInput
+{
+    [Required(ErrorMessage = "Bitte die E-Mail-Adresse eingeben.")]
+    [EmailAddress(ErrorMessage = "Bitte eine gültige E-Mail-Adresse eingeben.")]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Administrator instead of user; by default user.</summary>
+    public bool Administrator { get; set; }
+}
