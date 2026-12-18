@@ -49,7 +49,10 @@ public static class AccountPipeline
         return HttpMethods.IsPost(request.Method)
             && (request.Path.Equals(AccountStore.SignInPath, StringComparison.OrdinalIgnoreCase)
                 || request.Path.Equals(CodePath, StringComparison.OrdinalIgnoreCase)
-                || request.Path.Equals(SetupPath, StringComparison.OrdinalIgnoreCase));
+                || request.Path.Equals(SetupPath, StringComparison.OrdinalIgnoreCase)
+                // Guessing the current password or a code with a session taken over (spec 004, task 2.1).
+                || request.Path.Equals(PasswordPath, StringComparison.OrdinalIgnoreCase)
+                || request.Path.Equals(TwoFactorPath, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>After a one-time password every page leads to «Passwort festlegen» (AK-2.4).</summary>
