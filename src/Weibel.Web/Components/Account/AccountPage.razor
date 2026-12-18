@@ -12,11 +12,11 @@
 
 @if (email is not null)
 {
-    <ApiKeyCard User="principal" />
+    <ApiKeyCard User="principal" KeyChanged="KeyChanged" />
 
-    <ModelCard User="principal" />
+    <ModelCard User="principal" HasKey="hasKey" />
 
-    <Card Title="Anmeldung" Class="mt-6 max-w-2xl">
+    <Card Title="Anmeldung" Class="mt-6 max-w-3xl">
         <dl class="mt-3 text-[15px]">
             <dt class="text-sm text-muted">E-Mail-Adresse</dt>
             <dd class="mt-0.5 font-medium break-all" data-testid="konto-email">@email</dd>
@@ -24,7 +24,7 @@
         <a href="konto/passwort" class="knopf-neben mt-5">Passwort ändern</a>
     </Card>
 
-    <Card Title="Zwei-Faktor-Anmeldung" TitleId="zwei-faktor-titel" Class="mt-6 max-w-2xl">
+    <Card Title="Zwei-Faktor-Anmeldung" TitleId="zwei-faktor-titel" Class="mt-6 max-w-3xl">
         <p class="mt-3">
             @if (twoFactor)
             {
@@ -44,6 +44,9 @@
     private string? email;
     private System.Security.Claims.ClaimsPrincipal principal = new();
     private bool twoFactor;
+    private bool hasKey;
+
+    private void KeyChanged(bool present) => hasKey = present;
 
     /// <summary>Null without accounts (mode local).</summary>
     [CascadingParameter]

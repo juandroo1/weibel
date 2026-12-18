@@ -45,7 +45,7 @@ Zum Vergleich der Sonnet-Lauf vom 07.12.2026 (Spec 002): 4 von 4, Faktentreue 0.
 Entschieden von Sandro am 18.12.2026: Alle drei Modelle bleiben wählbar, mit diesen Texten. Opus 5.5 verlangt ein Kostenlimit von mindestens 3 USD (Entscheidungsprotokoll in `specs/004-konten/plan.md`).
 
 - **Haiku 5.5:** «Sehr günstig, etwa 0.05 USD pro Briefing. Belegt etwas weniger genau als Sonnet und ist nicht schneller. Gut für einen ersten Überblick.»
-- **Sonnet 5.5 (Standard):** «Empfohlen. Etwa 0.70 USD pro Briefing, genau belegt und am schnellsten.»
+- **Sonnet 5.5 (Standard):** «Etwa 0.70 USD pro Briefing, genau belegt und am schnellsten.» (Das Abzeichen «Empfohlen» steht daneben.)
 - **Opus 5.5:** «Am gründlichsten, aber teuer und langsam: etwa 2 USD pro Briefing und doppelt so lange wie Sonnet. Braucht ein Kostenlimit von mindestens 3 USD.»
 
 ## Kosten dieses Vergleichs

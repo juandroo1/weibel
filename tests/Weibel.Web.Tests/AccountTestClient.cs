@@ -49,23 +49,32 @@ internal sealed class AccountTestClient
     /// <summary>Fills the form of the page (the one whose action ends with <paramref name="action"/>, else the one with a <c>_handler</c>) and sends it.</summary>
     public async Task<HttpResponseMessage> SubmitAsync(string path, IReadOnlyDictionary<string, string> fields, string? action = null)
     {
-        var fieldsOfPage = HiddenFields(await PageAsync(path), action);
+        var form = FormOf(await PageAsync(path), action);
+        var fieldsOfPage = Hidden(form);
         foreach (var (name, value) in fields)
         {
+            AssertField(form, name);
             fieldsOfPage[name] = value;
         }
 
         return await Http.PostAsync(action ?? path, new FormUrlEncodedContent(fieldsOfPage), Token);
     }
 
-    public static Dictionary<string, string> HiddenFields(string html, string? action = null)
-    {
-        var document = new HtmlParser().ParseDocument(html);
-        var form = document.QuerySelectorAll("form").Single(form => action is null
+    public static Dictionary<string, string> HiddenFields(string html, string? action = null) => Hidden(FormOf(html, action));
+
+    private static AngleSharp.Dom.IElement FormOf(string html, string? action) =>
+        new HtmlParser().ParseDocument(html).QuerySelectorAll("form").Single(form => action is null
             ? form.QuerySelector("input[name=_handler]") is not null
             : (form.GetAttribute("action") ?? string.Empty).EndsWith(action.TrimStart('/'), StringComparison.Ordinal));
-        return Hidden(form);
-    }
+
+    /// <summary>
+    /// A field the test sends must be in the form as the browser would send it: a name that only the test knows would
+    /// hide a page whose field has another name (spec 004, task 2.2: the code of the app arrived empty).
+    /// </summary>
+    private static void AssertField(AngleSharp.Dom.IElement form, string name) =>
+        Assert.True(
+            form.QuerySelectorAll("input[name], select[name], textarea[name]").Any(field => field.GetAttribute("name") == name),
+            $"Das Formular hat kein Feld «{name}»; es hat: {string.Join(", ", form.QuerySelectorAll("[name]").Select(field => field.GetAttribute("name")))}");
 
     /// <summary>Fills the form with the name <paramref name="formName"/> of a page with several forms and sends it.</summary>
     public async Task<HttpResponseMessage> SubmitFormAsync(string path, string formName, IReadOnlyDictionary<string, string>? fields = null)
@@ -75,6 +84,7 @@ internal sealed class AccountTestClient
         var fieldsOfPage = Hidden(form);
         foreach (var (name, value) in fields ?? new Dictionary<string, string>())
         {
+            AssertField(form, name);
             fieldsOfPage[name] = value;
         }
 

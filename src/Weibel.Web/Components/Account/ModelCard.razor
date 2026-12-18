@@ -6,7 +6,7 @@
 @inject AccountSettings Settings
 
 @* Model and cost limit per briefing in the account (spec 004, US-4). *@
-<Card Title="Modell und Kostenlimit" TitleId="modell-titel" Class="mt-6 max-w-2xl" data-testid="modell-karte">
+<Card Title="Modell und Kostenlimit" TitleId="modell-titel" Class="mt-6 max-w-3xl" data-testid="modell-karte">
     @if (current is null)
     {
         <p class="mt-3 text-muted">Wird geladen…</p>
@@ -57,7 +57,7 @@
                 <InputText id="kostenlimit" @bind-Value="input.MaxCostUsd" inputmode="decimal" autocomplete="off"
                            aria-describedby="@CostDescribedBy" class="feld mt-1.5 max-w-40" />
                 <p id="kostenlimit-hinweis" class="feld-hinweis">
-                    @AccountSettings.Usd(WeibelModels.LowestCostUsd) bis @AccountSettings.Usd(Settings.Limit) USD; mit Opus 5.5 mindestens @AccountSettings.Usd(WeibelModels.OpusMinimumCostUsd). Erreicht ein Briefing das Limit, bricht es sauber ab. Die Höchstzahl der Aufrufe bleibt die des Servers.
+                    @AccountSettings.Usd(WeibelModels.LowestCostUsd) bis @AccountSettings.Usd(Settings.Limit) USD; mit Opus 5.5 mindestens @AccountSettings.Usd(WeibelModels.OpusMinimumCostUsd). Erreicht ein Briefing das Limit, bricht es ab.
                     @if (!current.OwnCost)
                     {
                         <span data-testid="kostenlimit-server"> Noch keine eigene Einstellung: Es gilt das Limit des Servers.</span>
@@ -73,7 +73,8 @@
                 }
             </div>
 
-            <Button Variant="ButtonVariant.Primary" Type="submit" Disabled="busy">Speichern</Button>
+            @* Without a key the key is the main action of the page (AK-2.2 of spec 003; spec 004, task 2.2). *@
+            <Button Variant="@(HasKey ? ButtonVariant.Primary : ButtonVariant.Secondary)" Type="submit" Disabled="busy">Speichern</Button>
         </EditForm>
     }
 </Card>
@@ -91,6 +92,10 @@
 
     [Parameter, EditorRequired]
     public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>Whether a key is stored; without one «Speichern» is a secondary button.</summary>
+    [Parameter]
+    public bool HasKey { get; set; }
 
     private string CostDescribedBy => string.Join(' ', new[] { "kostenlimit-hinweis", raised ? "kostenlimit-erhoeht" : null, costError is null ? null : "kostenlimit-fehler" }.OfType<string>());
 

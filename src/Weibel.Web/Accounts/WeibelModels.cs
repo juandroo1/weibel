@@ -20,7 +20,7 @@ public static class WeibelModels
     {
         Haiku => "Sehr günstig, etwa 0.05 USD pro Briefing. Belegt etwas weniger genau als Sonnet und ist nicht schneller. Gut für einen ersten Überblick.",
         Opus => "Am gründlichsten, aber teuer und langsam: etwa 2 USD pro Briefing und doppelt so lange wie Sonnet. Braucht ein Kostenlimit von mindestens 3 USD.",
-        _ => "Empfohlen. Etwa 0.70 USD pro Briefing, genau belegt und am schnellsten.",
+        _ => "Etwa 0.70 USD pro Briefing, genau belegt und am schnellsten.",
     };
 
     public static decimal MinimumCostUsd(string model) => model == Opus ? OpusMinimumCostUsd : LowestCostUsd;

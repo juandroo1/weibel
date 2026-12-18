@@ -11,7 +11,8 @@
 
 @if (state is not null)
 {
-    <div class="mx-auto max-w-xl">
+    @* Left and as wide as «Konto» and «Verwaltung» (spec 004, task 2.2). *@
+    <div class="max-w-3xl">
         <a href="konto" class="knopf-link -ml-3"><Icon Name="IconName.ArrowLeft" Class="size-4" /> Konto</a>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight">Zwei-Faktor-Anmeldung</h1>
         <p class="mt-2 text-muted">Mit einer Authenticator-App auf dem Telefon genügt ein gestohlenes Passwort allein nicht mehr. Sie ist freiwillig.</p>
@@ -51,7 +52,7 @@
                 </div>
                 <EditForm Model="Confirm" method="post" OnValidSubmit="ConfirmAsync" FormName="bestaetigen" class="mt-6 space-y-5" novalidate>
                     <DataAnnotationsValidator />
-                    <CodeField Id="bestaetigen-code" Label="Code aus der App" Value="Confirm" Error="@confirmError" />
+                    <CodeField Id="bestaetigen-code" Name="Confirm.Code" Label="Code aus der App" Value="Confirm" Error="@confirmError" />
                     <Button Variant="ButtonVariant.Primary" Type="submit">Bestätigen und einschalten</Button>
                 </EditForm>
             </Card>
@@ -78,7 +79,7 @@
                 <p class="mt-2 text-muted">Die bisherigen gelten danach nicht mehr.</p>
                 <EditForm Model="Renew" method="post" OnValidSubmit="RenewAsync" FormName="neue-codes" class="mt-4 space-y-5" novalidate>
                     <DataAnnotationsValidator />
-                    <CodeField Id="neue-codes-code" Label="Code aus der App oder Wiederherstellungscode" Value="Renew" Error="@renewError" />
+                    <CodeField Id="neue-codes-code" Name="Renew.Code" Label="Code aus der App oder Wiederherstellungscode" Value="Renew" Error="@renewError" />
                     <Button Type="submit">Neue Codes erzeugen</Button>
                 </EditForm>
             </Card>
@@ -87,7 +88,7 @@
                 <p class="mt-2 text-muted">Danach genügt wieder das Passwort. Die App und die Wiederherstellungscodes gelten nicht mehr.</p>
                 <EditForm Model="Disable" method="post" OnValidSubmit="DisableAsync" FormName="ausschalten" class="mt-4 space-y-5" novalidate>
                     <DataAnnotationsValidator />
-                    <CodeField Id="ausschalten-code" Label="Code aus der App oder Wiederherstellungscode" Value="Disable" Error="@disableError" />
+                    <CodeField Id="ausschalten-code" Name="Disable.Code" Label="Code aus der App oder Wiederherstellungscode" Value="Disable" Error="@disableError" />
                     <Button Variant="ButtonVariant.Danger" Type="submit">Ausschalten</Button>
                 </EditForm>
             </Card>

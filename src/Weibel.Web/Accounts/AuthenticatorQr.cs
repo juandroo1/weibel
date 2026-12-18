@@ -16,11 +16,11 @@ public static class AuthenticatorQr
     public static string Uri(string email, string key) =>
         $"otpauth://totp/{System.Uri.EscapeDataString(Issuer)}:{System.Uri.EscapeDataString(email)}?secret={key}&issuer={System.Uri.EscapeDataString(Issuer)}&digits=6";
 
-    /// <summary>The key in groups of four for typing (lower case is easier to read).</summary>
+    /// <summary>The key in groups of four for typing, in capitals like the recovery codes (spec 004, task 2.2).</summary>
     public static string Readable(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return string.Join(' ', key.ToLowerInvariant().Chunk(4).Select(group => new string(group)));
+        return string.Join(' ', key.ToUpperInvariant().Chunk(4).Select(group => new string(group)));
     }
 
     public static string Svg(string content)

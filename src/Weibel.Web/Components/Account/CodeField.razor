@@ -2,7 +2,7 @@
 
 @* A field for a code with the message of the page (wrong code) or of the form (empty); in an EditForm. *@
 <Field Id="@Id" For="@nameof(CodeInput.Code)" Label="@Label" Context="describedBy">
-    <InputText id="@Id" @bind-Value="Value.Code" aria-describedby="@Described(describedBy)" aria-invalid="@(Error is null ? null : "true")"
+    <InputText id="@Id" name="@Name" @bind-Value="Value.Code" aria-describedby="@Described(describedBy)" aria-invalid="@(Error is null ? null : "true")"
                autocomplete="one-time-code" spellcheck="false" class="feld font-mono" />
 </Field>
 @if (Error is not null)
@@ -19,6 +19,13 @@
 
     [Parameter, EditorRequired]
     public CodeInput Value { get; set; } = default!;
+
+    /// <summary>
+    /// The name of the field in the form post, e.g. <c>Confirm.Code</c>. Without it the field would be named after the
+    /// expression here (<c>Value.Code</c>) and the page would receive an empty code (spec 004, task 2.2).
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = default!;
 
     /// <summary>A message after the code was checked, e.g. a wrong code.</summary>
     [Parameter]
