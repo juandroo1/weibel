@@ -38,7 +38,7 @@ public sealed class RunPageTests : IAsyncDisposable
         context.Services.AddSingleton(coordinator);
         context.Services.AddSingleton(fixture.Store);
         context.Services.AddSingleton(new RunOverview(fixture.Store, coordinator));
-        context.Services.AddSingleton(WebSettings.Load(TestConfiguration.From(fixture.Variables()), inContainer: false));
+        context.Services.AddSingleton(WebSettings.Load(TestConfiguration.From(fixture.Variables((WebAuth.Variable, "local"))), inContainer: false));
         context.Services.AddSingleton<TimeProvider>(new FixedTimeProvider(RunFixture.Now));
         context.JSInterop.Mode = JSRuntimeMode.Loose;
     }

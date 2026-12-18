@@ -204,6 +204,7 @@ public sealed partial class AdministrationPageTests : IAsyncDisposable
         Click(Account(page, Andrea), "Löschen");
         var question = page.Find("[role=alertdialog]");
         Assert.Contains($"Konto {Andrea} wirklich löschen?", question.TextContent, StringComparison.Ordinal);
+        Assert.Contains("alle Briefings dieses Kontos werden mit gelöscht", question.TextContent, StringComparison.Ordinal);
         Click(question, "Behalten");
         Assert.Empty(page.FindAll("[role=alertdialog]"));
         Assert.Equal(2, page.FindAll("li[data-account]").Count);

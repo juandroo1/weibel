@@ -7,6 +7,7 @@ using Weibel.Core.Requests;
 using Weibel.Tests.Shared;
 using Weibel.Web.Components.Layout;
 using Weibel.Web.Components.Runs;
+using Weibel.Web.Hosting;
 using Weibel.Web.Runs;
 using Weibel.Workflow.Runs;
 
@@ -47,6 +48,7 @@ public sealed class RunsPageTests : IAsyncDisposable
         context.Services.AddSingleton(coordinator);
         context.Services.AddSingleton(fixture.Store);
         context.Services.AddSingleton(new RunOverview(fixture.Store, coordinator));
+        context.Services.AddSingleton(WebSettings.Load(TestConfiguration.From(fixture.Variables((WebAuth.Variable, "local"))), inContainer: false));
         context.Services.AddSingleton<TimeProvider>(new FixedTimeProvider(RunFixture.Now));
         context.JSInterop.Mode = JSRuntimeMode.Loose;
     }

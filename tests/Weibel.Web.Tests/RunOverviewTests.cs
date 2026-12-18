@@ -62,7 +62,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var waiting = await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval, "Neu", minutesAgo: 1);
         var failed = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Failed, "Mitte", minutesAgo: 30);
 
-        var items = await overview.ListAsync(Token);
+        var items = await overview.ListAsync(RunScope.Everyone, Token);
 
         Assert.Equal([waiting.Value, failed.Value, old.Value], items.Select(item => item.Record.RunId));
         Assert.Equal(["wartet auf dich", "Fehler", "freigegeben"], items.Select(item => item.StatusText));
@@ -76,7 +76,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var runId = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Running);
         var before = await File.ReadAllTextAsync(Path.Combine(fixture.Store.RunDirectory(runId), "run.json"), Token);
 
-        var item = (await overview.LoadAsync(runId, Token))!;
+        var item = (await overview.LoadAsync(runId, RunScope.Everyone, Token))!;
 
         Assert.True(item.Interrupted);
         Assert.Equal("unterbrochen", item.StatusText);
@@ -90,7 +90,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var runId = await SavedRuns.SaveAsync(fixture.Store, RunStatus.Running);
         using var held = fixture.Store.TryLock(runId);
 
-        var item = (await overview.LoadAsync(runId, Token))!;
+        var item = (await overview.LoadAsync(runId, RunScope.Everyone, Token))!;
 
         Assert.False(item.Interrupted);
         Assert.Equal("in Arbeit", item.StatusText);
@@ -105,7 +105,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         var runId = (await waiting.StartAsync(RunCoordinatorTests.Input, Token)).RunId!;
         await RunCoordinatorTests.UntilAuthorStarted(waiting, runId);
 
-        var item = (await new RunOverview(fixture2.Store, waiting).LoadAsync(runId, Token))!;
+        var item = (await new RunOverview(fixture2.Store, waiting).LoadAsync(runId, RunScope.Everyone, Token))!;
 
         Assert.False(item.Interrupted);
         gate.Open();
@@ -119,7 +119,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
         foreach (var status in Enum.GetValues<RunStatus>().Where(status => status != RunStatus.Running))
         {
             var runId = await SavedRuns.SaveAsync(fixture.Store, status);
-            Assert.False((await overview.LoadAsync(runId, Token))!.Interrupted, status.ToString());
+            Assert.False((await overview.LoadAsync(runId, RunScope.Everyone, Token))!.Interrupted, status.ToString());
         }
     }
 
@@ -139,7 +139,7 @@ public sealed class RunOverviewTests : IAsyncDisposable
 
         var filter = RunFilter.Find(slug)!;
 
-        Assert.Equal(expected, (await overview.ListAsync(Token)).Where(filter.Matches).Select(item => item.StatusText));
+        Assert.Equal(expected, (await overview.ListAsync(RunScope.Everyone, Token)).Where(filter.Matches).Select(item => item.StatusText));
     }
 
     [Fact]
