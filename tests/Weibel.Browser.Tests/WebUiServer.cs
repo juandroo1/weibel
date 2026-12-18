@@ -53,6 +53,8 @@ internal sealed class WebUiServer : WebApplicationFactory<WebSettings>
         builder.UseStaticWebAssets();
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
         builder.UseSetting("WEIBEL_WEB_URLS", "http://127.0.0.1:0");
+        // Without sign-in as in spec 003 (AK-7.1 of spec 004).
+        builder.UseSetting(WebAuth.Variable, "local");
         foreach (var (name, value) in fixture.Variables())
         {
             builder.UseSetting(name, value);
