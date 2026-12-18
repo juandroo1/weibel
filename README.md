@@ -10,7 +10,7 @@ Ein Multi-Agent-System in .NET, das einen Termin im Bundeshaus vorbereitet.
 
 Gebaut mit dem [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) und Claude. Die Daten kommen über MCP aus zwei eigenen Projekten: [Parlament-RAG](https://github.com/juandroo1/Parlament-RAG) und [Perron](https://github.com/juandroo1/perron).
 
-> **Status:** abgeschlossen: Agenten, Workflow und Evals ([Spec 001](specs/001-weibel/spec.md), [`tasks.md`](specs/001-weibel/tasks.md)) die Web-UI ([Spec 002](specs/002-web-ui/spec.md), [`tasks.md`](specs/002-web-ui/tasks.md)) und ihre Gestaltung ([Spec 003](specs/003-gestaltung/spec.md), [`tasks.md`](specs/003-gestaltung/tasks.md)).
+> **Status:** abgeschlossen: Agenten, Workflow und Evals ([Spec 001](specs/001-weibel/spec.md), [`tasks.md`](specs/001-weibel/tasks.md)) die Web-UI ([Spec 002](specs/002-web-ui/spec.md), [`tasks.md`](specs/002-web-ui/tasks.md)) ihre Gestaltung ([Spec 003](specs/003-gestaltung/spec.md), [`tasks.md`](specs/003-gestaltung/tasks.md)) und Benutzerkonten mit eigenem API-Schlüssel und Modellwahl ([Spec 004](specs/004-konten/spec.md), [`tasks.md`](specs/004-konten/tasks.md)).
 
 ![Ein Lauf von Weibel im Terminal: brief, Freigabe später, runs, resume mit Freigabe, danach Briefing und Kalender](docs/images/weibel-demo.gif)
 
@@ -18,7 +18,7 @@ Ein echter Lauf gegen Parlament-RAG und Perron, aufgenommen mit [VHS](https://gi
 
 ## Web-UI
 
-Dasselbe im Browser, für Menschen ohne Entwicklerwissen ([Spec 002](specs/002-web-ui/spec.md), gestaltet nach [Spec 003](specs/003-gestaltung/spec.md)): Termin eingeben, zusehen, wie das Briefing entsteht, es lesen, ablehnen oder freigeben, Kalenderdatei herunterladen. Die Web-UI läuft lokal, nur auf `127.0.0.1`, ohne Login, und teilt Datenordner und Briefings mit dem CLI. Farben, Schrift, Bausteine und Begriffe stehen in der [Gestaltungsgrundlage](docs/gestaltung-003.md).
+Dasselbe im Browser, für Menschen ohne Entwicklerwissen ([Spec 002](specs/002-web-ui/spec.md), gestaltet nach [Spec 003](specs/003-gestaltung/spec.md)): Termin eingeben, zusehen, wie das Briefing entsteht, es lesen, ablehnen oder freigeben, Kalenderdatei herunterladen. Mit `dotnet run` läuft die Web-UI lokal, nur auf `127.0.0.1`, ohne Anmeldung, und teilt Datenordner und Briefings mit dem CLI; im Container mit [Konten und eigenem Schlüssel](#konten-und-eigener-schlüssel). Farben, Schrift, Bausteine und Begriffe stehen in der [Gestaltungsgrundlage](docs/gestaltung-003.md).
 
 ![Ein Briefing in der Web-UI: Formular, Ablauf, erste Fassung, Ablehnung mit Kommentar, neue Fassung, Freigabe und Ergebnis mit Downloads](docs/images/web-demo.gif)
 
@@ -39,6 +39,61 @@ dotnet run --project src/Weibel.Web     # http://127.0.0.1:18080
 ```
 
 Im Container (Profil `web`) läuft die Web-UI mit Konten und Anmeldung ([Spec 004](specs/004-konten/spec.md), siehe [Betriebsarten](#betriebsarten)). Alle Funktionen, Tests und Barrierefreiheit: [Web-UI im Detail](#web-ui-im-detail).
+
+## Konten und eigener Schlüssel
+
+Mehrere Personen nutzen dieselbe Web-UI, jede mit ihrem eigenen Konto ([Spec 004](specs/004-konten/spec.md)): Sie meldet sich mit E-Mail-Adresse und Passwort an, hinterlegt ihren eigenen API-Schlüssel von Anthropic, über den ihre Briefings laufen und verrechnet werden, und wählt ihr Modell. Jede Person sieht nur ihre eigenen Briefings, auch Administratoren. Administratoren legen Konten an, sperren und löschen sie. Die Zwei-Faktor-Anmeldung mit einer Authenticator-App ist freiwillig. Die Bilder stammen aus dem Browser-Durchgang mit Testdaten.
+
+| Konto | Verwaltung |
+|---|---|
+| ![Konto mit hinterlegtem API-Schlüssel (maskiert), Wahl zwischen Haiku 5.5, Sonnet 5.5 (empfohlen) und Opus 5.5 mit Kosten und Kostenlimit pro Briefing](docs/images/web-konto.png) | ![Verwaltung: neues Konto angelegt mit Einmal-Passwort, Formular für ein weiteres Konto, Liste der Konten mit Rolle, Status und Aktionen](docs/images/web-verwaltung.png) |
+
+| Zwei-Faktor-Anmeldung | Anmelden |
+|---|---|
+| ![Zwei-Faktor einrichten: drei Schritte, QR-Code, Schlüssel zum Abtippen und Feld für den Code aus der App](docs/images/web-zwei-faktor.png) | ![Anmelden mit E-Mail-Adresse und Passwort](docs/images/web-anmelden.png) |
+
+**Betriebsarten** (`WEIBEL_WEB_AUTH`, Einzelheiten unter [Betriebsarten](#betriebsarten)):
+
+| Betriebsart | Anmeldung | Sprachmodell | Wo |
+|---|---|---|---|
+| `local` | keine | das Backend des Servers, in der Entwicklung das Claude-Abo | nur mit `dotnet run` an `127.0.0.1` |
+| `accounts` | Konto | API-Schlüssel, Modell und Kostenlimit der Person | im Container immer |
+
+**Erste Schritte im Container:**
+
+```bash
+docker compose --profile web up -d --build
+docker compose --profile web logs weibel-web | grep Einrichtungscode
+```
+
+Dann `http://127.0.0.1:18080` öffnen: Die Ersteinrichtung legt mit dem Einrichtungscode das erste Konto an, es ist Administrator. Unter «Konto» den API-Schlüssel hinterlegen (Weibel prüft ihn vorher kostenlos), unter «Verwaltung» weitere Konten anlegen; jede neue Person meldet sich mit einem Einmal-Passwort an und legt danach ihr eigenes Passwort fest.
+
+**Modellwahl:** Sonnet 5.5 ist der Standard. Grundlage der Texte ist ein Vergleich der drei Modelle mit der Smoke-Suite ([`docs/modellvergleich-004.md`](docs/modellvergleich-004.md); aufgezeichnete Daten, echte Briefings kosten etwa das Doppelte bis Dreifache):
+
+| | Haiku 5.5 | Sonnet 5.5 (Standard) | Opus 5.5 |
+|---|---|---|---|
+| Bestanden | 4 von 4 | 4 von 4 | 4 von 4 |
+| Faktentreue laut Judge | 0.97 | 0.98 | 1.00¹ |
+| Kosten pro Briefing | 0.03 bis 0.04 USD | 0.55 bis 0.86 USD | 1.88 bis 2.37 USD |
+| Latenz p50 | 87 s | 72 s | 149 s |
+
+¹ Der Judge ist selbst Opus 5.5. Opus braucht darum ein Kostenlimit von mindestens 3 USD pro Briefing; mit einem tieferen Limit startet kein Briefing mit Opus.
+
+**Sicherung des Datenordners:** Im Volume `weibel-data` liegen die Briefings, die Datenbank `weibel.db` (Konten, verschlüsselte API-Schlüssel und Zwei-Faktor-Schlüssel) und der Schlüsselring `keys/`. `weibel.db` und `keys/` gehören zusammen: Ohne den passenden Schlüsselring lassen sich die gespeicherten Schlüssel nicht mehr lesen; dann muss jede Person ihren API-Schlüssel neu hinterlegen und die Zwei-Faktor-Anmeldung neu einrichten. Umgekehrt kann jede Person, die eine Sicherung mit beidem lesen kann, die API-Schlüssel entschlüsseln: Sicherungen geschützt aufbewahren. Sichern bei gestoppter Web-UI:
+
+```bash
+docker compose --profile web stop weibel-web
+docker run --rm -v weibel_weibel-data:/data -v "$PWD":/sicherung alpine tar czf /sicherung/weibel-data.tgz -C /data .
+docker compose --profile web start weibel-web
+```
+
+Zurücksichern in ein leeres Volume, danach gehören die Dateien wieder dem Benutzer der Web-UI (`$APP_UID`, 1654):
+
+```bash
+docker compose --profile web down
+docker run --rm -v weibel_weibel-data:/data -v "$PWD":/sicherung alpine sh -c "tar xzf /sicherung/weibel-data.tgz -C /data && chown -R 1654:1654 /data"
+docker compose --profile web up -d
+```
 
 ## Leitfrage und Antwort
 
