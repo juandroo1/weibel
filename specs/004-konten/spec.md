@@ -148,3 +148,4 @@ Als Person will ich mein Konto mit einer Authenticator-App schützen, damit ein 
 - Betrieb im Internet (siehe Nicht-Ziele) als Spec 005, mit Rate-Limit pro Person und Tagesbudget.
 - Anmeldung über OpenID Connect statt eigener Passwörter.
 - Briefings im Team teilen.
+- Schlüsselring der Data Protection mit einem Zertifikat ausserhalb des Datenordners verschlüsseln, für den Internetbetrieb; heute ist der Datenordner die Vertrauensgrenze (docs/sicherheit-004.md, Befund 2).
