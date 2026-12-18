@@ -90,7 +90,7 @@ public class TwoFactorTests
     public async Task The_qr_code_carries_issuer_address_and_key()
     {
         Assert.Equal("otpauth://totp/Weibel:andrea%40example.ch?secret=ABCDEFGH&issuer=Weibel&digits=6", AuthenticatorQr.Uri(Andrea, "ABCDEFGH"));
-        Assert.Equal("abcd efgh ij", AuthenticatorQr.Readable("ABCDEFGHIJ"));
+        Assert.Equal("ABCD EFGH IJ", AuthenticatorQr.Readable("abcdefghij"));
         var svg = AuthenticatorQr.Svg(AuthenticatorQr.Uri(Andrea, "ABCDEFGH"));
         Assert.StartsWith("<svg xmlns=\"http://www.w3.org/2000/svg\"", svg, StringComparison.Ordinal);
         Assert.DoesNotContain("<script", svg, StringComparison.OrdinalIgnoreCase);

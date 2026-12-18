@@ -186,6 +186,20 @@ public sealed class ModelSettingsTests : IAsyncDisposable
         Assert.Empty(Blocklist.Words(card.Markup));
     }
 
+    /// <summary>One main action per page (AK-2.2 of spec 003): without a key it is the key, «Speichern» stays secondary.</summary>
+    [Fact]
+    public async Task Saving_the_model_is_the_main_action_only_once_a_key_is_stored()
+    {
+        var (_, andrea) = await StartAsync();
+
+        var card = RenderCard(andrea);
+        Assert.Contains("knopf-neben", card.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("Empfohlen.", card.Find($"[data-model='{WeibelModels.Sonnet}']").TextContent, StringComparison.Ordinal);
+
+        card.Render(parameters => parameters.Add(card => card.HasKey, true));
+        Assert.Contains("knopf-haupt", card.Find("button[type=submit]").ClassName, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Choosing_opus_raises_the_cost_limit_to_3_usd_and_saves()
     {

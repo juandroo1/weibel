@@ -5,7 +5,7 @@
 @inject ApiKeyStore Keys
 
 @* The own API key in the account (spec 004, US-3): checked before saving, then only masked. *@
-<Card Title="API-Schlüssel" TitleId="schluessel-titel" Class="mt-6 max-w-2xl" data-testid="api-schluessel">
+<Card Title="API-Schlüssel" TitleId="schluessel-titel" Class="mt-6 max-w-3xl" data-testid="api-schluessel">
     @if (state is null)
     {
         <p class="mt-3 text-muted">Wird geladen…</p>
@@ -91,6 +91,16 @@
     [Parameter, EditorRequired]
     public ClaimsPrincipal User { get; set; } = default!;
 
+    /// <summary>Called with whether a key is stored, after loading, saving and deleting.</summary>
+    [Parameter]
+    public EventCallback<bool> KeyChanged { get; set; }
+
+    private async Task LoadStateAsync()
+    {
+        state = await Keys.StateAsync(User);
+        await KeyChanged.InvokeAsync(state.Present);
+    }
+
     /// <summary>Message of a check in everyday language (AK-3.2).</summary>
     public static string Message(ApiKeyCheckResult result)
     {
@@ -105,7 +115,7 @@
         };
     }
 
-    protected override async Task OnInitializedAsync() => state = await Keys.StateAsync(User);
+    protected override Task OnInitializedAsync() => LoadStateAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -128,7 +138,7 @@
             if (result.IsValid)
             {
                 replacing = false;
-                state = await Keys.StateAsync(User);
+                await LoadStateAsync();
             }
         }
         finally
@@ -159,7 +169,7 @@
             confirmDelete = false;
             notice = Deleted;
             noticeKind = NoticeKind.Success;
-            state = await Keys.StateAsync(User);
+            await LoadStateAsync();
         }
         finally
         {
