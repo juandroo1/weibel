@@ -11,7 +11,7 @@ using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Tests;
 
-/// <summary>The web UI in-process against both mocks of <see cref="RunFixture"/>, with its temporary data directory.</summary>
+/// <summary>The web UI in-process against both mocks of <see cref="RunFixture"/>, with its temporary data directory; by default in the mode local.</summary>
 internal sealed class WebFactory(RunFixture fixture, params (string Name, string? Value)[] more) : WebApplicationFactory<WebSettings>
 {
     /// <summary>Readiness of the language model; by default ready without the real CLI.</summary>
@@ -21,6 +21,8 @@ internal sealed class WebFactory(RunFixture fixture, params (string Name, string
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        // Without sign-in as in spec 003 (AK-7.1 of spec 004); tests of accounts pass WEIBEL_WEB_AUTH=accounts.
+        builder.UseSetting(WebAuth.Variable, "local");
         foreach (var (name, value) in fixture.Variables(more))
         {
             builder.UseSetting(name, value);

@@ -86,6 +86,16 @@ public partial class DockerConfigTests
         Assert.Contains("weibel-data:/data", Strings(Get(Service("weibel"), "volumes")));
     }
 
+    [Fact]
+    public void Web_runs_with_accounts_and_keeps_database_and_keys_in_the_volume()
+    {
+        // Spec 004, AK-7.1 and AK-7.2: without sign-in only on loopback, so the container always uses accounts.
+        var web = Service("weibel-web");
+
+        Assert.Equal("accounts", Map(web["environment"])["WEIBEL_WEB_AUTH"]);
+        Assert.Contains("weibel-data:/data", Strings(Get(web, "volumes")));
+    }
+
     [Theory]
     [InlineData("mock-parlament", "parlament", 18081)]
     [InlineData("mock-perron", "perron", 18082)]

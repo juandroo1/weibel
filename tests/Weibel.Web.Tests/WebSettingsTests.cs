@@ -84,4 +84,58 @@ public class WebSettingsTests
 
         Assert.Equal("WEIBEL_WEB_MAX_ACTIVE_RUNS muss eine Zahl von 1 bis 5 sein.", exception.Message);
     }
+
+    [Theory]
+    [InlineData(null, null, WebAuthMode.Accounts)]
+    [InlineData(null, "true", WebAuthMode.Local)]
+    [InlineData("", "true", WebAuthMode.Local)]
+    [InlineData("accounts", "true", WebAuthMode.Accounts)]
+    [InlineData("local", null, WebAuthMode.Local)]
+    [InlineData(" Accounts ", null, WebAuthMode.Accounts)]
+    public void The_mode_comes_from_the_variable_else_from_the_defaults_of_dotnet_run(string? value, string? localDefaults, WebAuthMode expected)
+    {
+        // AK-7.2: dotnet run sets WEIBEL_WEB_LOCAL_DEFAULTS and starts in local; the container in accounts; the variable wins.
+        var configuration = TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = value, [LocalDefaults.Flag] = localDefaults });
+
+        Assert.Equal(expected, WebSettings.Load(configuration, inContainer: false).Auth);
+        Assert.Equal(expected, WebAuth.Of(configuration));
+    }
+
+    [Fact]
+    public void An_unknown_mode_stops_the_start()
+    {
+        var configuration = TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = "keine" });
+
+        var exception = Assert.Throws<WeibelConfigurationException>(() => WebSettings.Load(configuration, inContainer: false));
+
+        Assert.Equal("WEIBEL_WEB_AUTH: «keine» ist keine Betriebsart; erlaubt sind local und accounts.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("http://0.0.0.0:8080")]
+    [InlineData("http://+:8080")]
+    [InlineData("http://192.168.1.20:8080")]
+    public void Without_sign_in_only_loopback_also_in_a_container(string url)
+    {
+        // AK-7.1: in a container local would be reachable from the Compose network without sign-in.
+        var local = TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = "local", ["WEIBEL_WEB_URLS"] = url });
+
+        var exception = Assert.Throws<WeibelConfigurationException>(() => WebSettings.Load(local, inContainer: true));
+
+        Assert.Equal($"WEIBEL_WEB_AUTH=local ist nur an 127.0.0.1 erlaubt, nicht an «{url}»; mit Anmeldung: WEIBEL_WEB_AUTH=accounts.", exception.Message);
+        var accounts = TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = "accounts", ["WEIBEL_WEB_URLS"] = url });
+        Assert.Equal(WebAuthMode.Accounts, WebSettings.Load(accounts, inContainer: true).Auth);
+    }
+
+    [Fact]
+    public void Without_sign_in_outside_a_container_the_loopback_rule_names_the_address_once()
+    {
+        var configuration = TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = "local", ["WEIBEL_WEB_URLS"] = "http://0.0.0.0:18080" });
+
+        var exception = Assert.Throws<WeibelConfigurationException>(() => WebSettings.Load(configuration, inContainer: false));
+
+        Assert.Single(exception.Message.Split(Environment.NewLine));
+        Assert.Contains("keine Loopback-Adresse", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(WebAuthMode.Local, WebSettings.Load(TestConfiguration.From(new Dictionary<string, string?> { [WebAuth.Variable] = "local" }), inContainer: true).Auth);
+    }
 }

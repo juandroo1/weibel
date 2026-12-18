@@ -80,8 +80,11 @@ public class CiConfigTests
         Assert.Equal("http://mock-parlament:8080/mcp", Map(start["env"])["PARLAMENT_MCP_URL"]);
         Assert.Equal("http://mock-perron:8080/mcp", Map(start["env"])["PERRON_MCP_URL"]);
         Assert.Contains("http://127.0.0.1:18080/health", smoke, StringComparison.Ordinal);
-        // Spec 003, AK-6.2 and AK-6.3: the image has no Claude Code CLI, so both servers are healthy and the model is not ready.
-        Assert.Contains("""jq -e '.status == "Degraded" and ([.servers[].status] == ["Healthy", "Healthy"]) and .llm.status == "Degraded"' health.json""", smoke, StringComparison.Ordinal);
+        // Spec 004, plan.md, section 11: in the mode accounts the model comes per person, so /health is Healthy, and
+        // every page leads to the sign-in, which loads.
+        Assert.Contains("""jq -e '.status == "Healthy" and ([.servers[].status] == ["Healthy", "Healthy"]) and .llm.status == "Healthy" and .llm.description == "pro Person"' health.json""", smoke, StringComparison.Ordinal);
+        Assert.Contains("302 http://127.0.0.1:18080/konto/anmelden?ReturnUrl=%2F", smoke, StringComparison.Ordinal);
+        Assert.Contains("<title>Anmelden – Weibel</title>", smoke, StringComparison.Ordinal);
         Assert.Contains("http://127.0.0.1:18080/_framework/blazor.web.js", smoke, StringComparison.Ordinal);
     }
 

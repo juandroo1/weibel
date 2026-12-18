@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
 using Weibel.Core;
+using Weibel.Web.Accounts;
 using Weibel.Web.Health;
 using Weibel.Web.Hosting;
 
@@ -33,6 +34,11 @@ if (app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeat
     {
         addresses.Addresses.Add(url);
     }
+}
+
+if (settings.Auth == WebAuthMode.Accounts)
+{
+    await AccountStore.InitializeAsync(app.Services);
 }
 
 app.UseWeibelWeb();

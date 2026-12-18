@@ -56,6 +56,9 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://aspire-dashboard:18889}
       # Fixed: the address inside the container; the host sees only 127.0.0.1:18080.
       WEIBEL_WEB_URLS: http://0.0.0.0:8080
+      # Fixed: in the container only with accounts (spec 004, AK-7.1, AK-7.2); the database weibel.db and the key
+      # ring keys/ live in the volume weibel-data.
+      WEIBEL_WEB_AUTH: accounts
       WEIBEL_TRACE_UI_URL: ${WEIBEL_TRACE_UI_URL:-http://127.0.0.1:18888}
     ports:
       - "127.0.0.1:18080:8080"

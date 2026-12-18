@@ -15,6 +15,13 @@ public sealed class WebOptions
     [Required(AllowEmptyStrings = false, ErrorMessage = "WEIBEL_WEB_URLS darf nicht leer sein.")]
     public string Urls { get; set; } = "http://127.0.0.1:18080";
 
+    /// <summary>
+    /// Operating mode <c>local</c> or <c>accounts</c> (spec 004, AK-7.2); read and validated by <see cref="WebAuth"/>,
+    /// bound here so that it is documented with the other settings.
+    /// </summary>
+    [ConfigurationKeyName("WEIBEL_WEB_AUTH")]
+    public string? Auth { get; set; }
+
     /// <summary>Runs that may work at the same time (AK-1.5).</summary>
     [ConfigurationKeyName("WEIBEL_WEB_MAX_ACTIVE_RUNS")]
     [Range(1, 5, ErrorMessage = "WEIBEL_WEB_MAX_ACTIVE_RUNS muss eine Zahl von 1 bis 5 sein.")]
@@ -31,13 +38,18 @@ public sealed class WebOptions
 }
 
 /// <summary>Everything the web UI needs from the configuration, validated at once at start.</summary>
-public sealed record WebSettings(WebOptions Web, WeibelConfiguration Weibel)
+public sealed record WebSettings(WebOptions Web, WeibelConfiguration Weibel, WebAuthMode Auth)
 {
     /// <exception cref="WeibelConfigurationException">One line per invalid setting, those of a run included.</exception>
     public static WebSettings Load(IConfiguration configuration, bool inContainer)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var errors = new List<string>();
+        var auth = WebAuth.Resolve(configuration, out var authError);
+        if (authError is not null)
+        {
+            errors.Add(authError);
+        }
 
         WebOptions? web = null;
         try
@@ -47,6 +59,10 @@ public sealed record WebSettings(WebOptions Web, WeibelConfiguration Weibel)
                 .BuildServiceProvider();
             web = provider.GetRequiredService<IOptions<WebOptions>>().Value;
             errors.AddRange(LoopbackGuard.Check(web.UrlList, inContainer));
+            if (auth == WebAuthMode.Local && inContainer)
+            {
+                errors.AddRange(LoopbackGuard.CheckLocalMode(web.UrlList));
+            }
         }
         catch (OptionsValidationException exception)
         {
@@ -69,7 +85,7 @@ public sealed record WebSettings(WebOptions Web, WeibelConfiguration Weibel)
             errors.AddRange(exception.Message.Split(Environment.NewLine));
         }
 
-        return errors.Count > 0 ? throw new WeibelConfigurationException(string.Join(Environment.NewLine, errors)) : new WebSettings(web!, weibel!);
+        return errors.Count > 0 ? throw new WeibelConfigurationException(string.Join(Environment.NewLine, errors)) : new WebSettings(web!, weibel!, auth!.Value);
     }
 
     /// <summary>An empty value counts as not set, so the default applies (as with an empty line in .env).</summary>

@@ -1,10 +1,9 @@
-using Microsoft.AspNetCore.DataProtection;
-
 using OpenTelemetry.Trace;
 
 using Weibel.Core.Llm;
 using Weibel.Core.Mcp;
 using Weibel.Core.Telemetry;
+using Weibel.Web.Accounts;
 using Weibel.Web.Components;
 using Weibel.Web.Health;
 using Weibel.Web.Runs;
@@ -43,12 +42,19 @@ public static class WebApp
         services.AddHostedService(provider => provider.GetRequiredService<RunCoordinator>());
         services.AddSingleton<RunOverview>();
 
-        // In the container the default key folder is lost with the container; keep the keys of antiforgery and
-        // the circuits in the volume of the runs. Locally the default folder in the user profile stays.
-        if (LoopbackGuard.InContainer(builder.Configuration))
+        // Accounts (spec 004): identity, cookie and fallback policy only in the mode accounts; local stays as in
+        // spec 003. The mode is read here to register the services and again, validated, in WebSettings.
+        var accounts = WebAuth.Of(builder.Configuration) == WebAuthMode.Accounts;
+        if (accounts)
         {
-            var data = builder.Configuration["WEIBEL_DATA_DIR"] is { Length: > 0 } directory ? directory : "data";
-            services.AddDataProtection().SetApplicationName("weibel-web").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
+            services.AddWeibelAccounts();
+        }
+
+        // The key ring in the data directory: with accounts it protects the stored API keys; in the container the
+        // default folder would be lost with the container. Locally without accounts the user profile stays.
+        if (accounts || LoopbackGuard.InContainer(builder.Configuration))
+        {
+            services.AddWeibelKeyRing();
         }
 
         services.AddHealthChecks().AddMcpChecks();
@@ -74,11 +80,18 @@ public static class WebApp
 
         app.UseSecurityHeaders();
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+        if (app.Services.GetRequiredService<WebSettings>().Auth == WebAuthMode.Accounts)
+        {
+            app.UseAuthentication();
+            app.UseAuthorization();
+        }
+
         app.UseAntiforgery();
 
-        app.MapWeibelHealth();
+        // Without sign-in: /health (no data of persons), styles, fonts and scripts; everything else needs an account.
+        app.MapWeibelHealth().AllowAnonymous();
         app.MapRunFiles();
-        app.MapStaticAssets();
+        app.MapStaticAssets().AllowAnonymous();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = "'none'");
         return app;

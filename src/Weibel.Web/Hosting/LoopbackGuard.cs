@@ -34,6 +34,19 @@ public static class LoopbackGuard
         return errors;
     }
 
+    /// <summary>
+    /// AK-7.1 of spec 004: without sign-in only on loopback, also in a container. One message per other address;
+    /// addresses that are no valid URL are reported by <see cref="Check"/>.
+    /// </summary>
+    public static IReadOnlyList<string> CheckLocalMode(IReadOnlyList<string> urls)
+    {
+        ArgumentNullException.ThrowIfNull(urls);
+        return [.. urls
+            .Where(url => Uri.TryCreate(url.Replace("://+", "://wildcard.invalid", StringComparison.Ordinal).Replace("://*", "://wildcard.invalid", StringComparison.Ordinal), UriKind.Absolute, out var uri)
+                && uri.Scheme is "http" or "https" && !IsLoopback(uri.Host))
+            .Select(url => $"{WebAuth.Variable}=local ist nur an 127.0.0.1 erlaubt, nicht an «{url}»; mit Anmeldung: {WebAuth.Variable}=accounts.")];
+    }
+
     private static bool IsLoopback(string host) =>
         string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
         || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));

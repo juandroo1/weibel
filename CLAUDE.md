@@ -45,7 +45,7 @@ docker compose run --rm weibel runs                      # Läufe auflisten
 docker compose run --rm weibel resume <run-id>           # z. B. nach späterer Freigabe (interaktiv)
 docker compose run --rm weibel resume <run-id> --approve # oder --reject "Kommentar"
 docker compose --profile evals run --rm evals --suite smoke --mode recorded
-docker compose --profile web up -d --build               # Web-UI unter http://127.0.0.1:18080 (im Container nur gegen Mocks oder mit api)
+docker compose --profile web up -d --build               # Web-UI unter http://127.0.0.1:18080 (im Container mit Konten, WEIBEL_WEB_AUTH=accounts)
 docker compose down
 ```
 
@@ -92,7 +92,7 @@ Der erste Build von `src/Weibel.Web` lädt die Standalone-CLI von Tailwind (Vers
   - `aspire-dashboard`: Image `mcr.microsoft.com/dotnet/aspire-dashboard`, empfängt OpenTelemetry über OTLP.
   - `mock-parlament`, `mock-perron` (Profile `evals` und `test`): zwei Instanzen des Replay-Mock-MCP-Servers mit den Fixtures aus `tests/fixtures/` (schreibgeschützt eingehängt), im Compose-Netz unter `http://mock-<server>:8080/mcp`, für lokale Evals mit dem Abo-Backend auch auf `127.0.0.1:18081` (Parlament) und `127.0.0.1:18082` (Perron).
   - `evals` (Profil `evals`): Eval-Runner.
-  - `weibel-web` (Profil `web`): Web-UI, Port `127.0.0.1:18080`, Volume `weibel-data` gemeinsam mit `weibel`, Healthcheck auf `/health` (`dotnet Weibel.Web.dll --healthcheck`). Im Container ohne Claude-Code-CLI: gegen die Mocks oder für Demos mit `api`.
+  - `weibel-web` (Profil `web`): Web-UI, Port `127.0.0.1:18080`, Volume `weibel-data` gemeinsam mit `weibel`, Healthcheck auf `/health` (`dotnet Weibel.Web.dll --healthcheck`). Im Container immer in der Betriebsart `accounts` (Konten mit Anmeldung, Datenbank `weibel.db` und Schlüsselring `keys/` im Volume); ohne Anmeldung (`local`) nur lokal mit `dotnet run`.
 - `Dockerfile`: ein Multi-Stage-Build mit den Zielen `weibel`, `evals`, `mocks` und `web` (`mcr.microsoft.com/dotnet/sdk` in der Version aus `global.json` zum Bauen, `runtime:10.0` bzw. `aspnet:10.0` zur Laufzeit), Ausführung als Non-Root-User (`$APP_UID`).
 - Konfiguration nur über `.env` (`env_file`). Keine Secrets im Image und keine in `docker-compose.yml`.
 - `.dockerignore`: `.git`, `bin/`, `obj/`, `evals/results/`, `data/`, `.env`, `.tools/`, das erzeugte CSS der Web-UI.
@@ -157,7 +157,7 @@ Bei jedem Pull Request (auch bei jedem weiteren Push in dessen Branch), bei jede
 
 1. Job `build-test`: `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
 2. Job `docker`: `docker compose --profile evals --profile web build` (alle Images).
-3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks: `/health` meldet `Degraded` (beide Server `Healthy`, Sprachmodell nicht bereit, da das Image keine Claude-Code-CLI hat), `/` und `blazor.web.js` laden. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
+3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks in der Betriebsart `accounts`: `/health` meldet `Healthy` (beide Server `Healthy`, Sprachmodell «pro Person»), `/` leitet auf `/konto/anmelden` weiter, die Anmeldeseite lädt. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
 
 Workflow: `.github/workflows/ci.yml`. Pushes auf Branches ohne Pull Request lösen keinen Lauf aus (keine doppelten Läufe). Die CI braucht keine Secrets.
 
