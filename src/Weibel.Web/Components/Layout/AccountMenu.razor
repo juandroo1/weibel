@@ -10,8 +10,9 @@
 
 @* Who is signed in, «Verwaltung» for administrators, «Konto» and «Abmelden» (AK-1.6). Sign-out is a form POST
    with an antiforgery token, so that no other site can sign the person out. *@
-<nav aria-label="Konto" class="flex items-center gap-1 text-[15px]">
-    <span class="max-w-48 truncate px-2 text-sm text-muted sm:max-w-64" title="@Email" data-testid="angemeldet"><span class="sr-only">Angemeldet als </span>@Email</span>
+@* On a phone the address takes its own line, so the header fits 360 pixels (spec 004, task 2.2). *@
+<nav aria-label="Konto" class="flex flex-wrap items-center gap-1 text-[15px]">
+    <span class="w-full truncate px-3 text-sm text-muted sm:w-auto sm:max-w-64 sm:px-2" title="@Email" data-testid="angemeldet"><span class="sr-only">Angemeldet als </span>@Email</span>
     @if (IsAdministrator)
     {
         <NavLink href="verwaltung" Match="NavLinkMatch.Prefix" class="flex min-h-11 items-center rounded-lg px-3 font-medium text-muted hover:bg-canvas hover:text-ink" ActiveClass="bg-accent-soft font-semibold text-accent-strong">Verwaltung</NavLink>

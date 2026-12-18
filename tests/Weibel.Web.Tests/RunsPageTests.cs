@@ -272,6 +272,7 @@ public sealed class RunsPageTests : IAsyncDisposable
         Services();
         await SavedRuns.SaveAsync(fixture.Store, RunStatus.AwaitingApproval);
 
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var layout = context.Render<MainLayout>(parameters => parameters.Add(component => component.Body, (RenderFragment)(builder => builder.AddContent(0, "Inhalt"))));
         layout.WaitForAssertion(() => Assert.Single(layout.FindAll("[data-testid=wartende]")));
 

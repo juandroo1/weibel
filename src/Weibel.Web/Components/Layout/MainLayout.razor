@@ -32,7 +32,8 @@
     </div>
 </header>
 
-<main id="inhalt" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-5">
+@* data-interaktiv: the browser walk waits for it before using an interactive page (spec 004, task 2.2). *@
+<main id="inhalt" tabindex="-1" data-interaktiv="@(RendererInfo.IsInteractive ? "ja" : "nein")" class="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-8 sm:px-5">
     @Body
 </main>
 
