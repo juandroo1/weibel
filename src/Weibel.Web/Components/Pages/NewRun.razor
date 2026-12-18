@@ -2,6 +2,8 @@
 @using Weibel.Core.Llm
 @using Weibel.Core.Mcp
 @using Weibel.Core.Requests
+@using Microsoft.AspNetCore.Components.Authorization
+@using Weibel.Web.Accounts
 @using Weibel.Web.Components.Forms
 @using Weibel.Web.Components.Runs
 @using Weibel.Web.Forms
@@ -13,6 +15,7 @@
 @inject LlmStatus Model
 @inject RunCoordinator Coordinator
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 <PageTitle>Neues Briefing – Weibel</PageTitle>
 
@@ -61,7 +64,7 @@
 
             <details id="weitere-angaben" open="@optionsOpen" class="group mt-5 rounded-lg bg-canvas px-4 py-3">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
-                    Weitere Angaben: Zielhaltestelle, Sprache, Puffer
+                    Weitere Angaben: Zielhaltestelle, Sprache, Puffer@(personal is null ? null : ", Modell")
                     <span class="group-open:rotate-180"><Icon Name="IconName.ChevronDown" Class="size-5 text-muted" /></span>
                 </summary>
                 <div class="mt-4 grid gap-4 sm:grid-cols-3">
@@ -74,6 +77,23 @@
                             <option value="fr">Französisch</option>
                         </InputSelect>
                     </Field>
+                    @if (personal is not null)
+                    {
+                        <div class="sm:col-span-3" data-testid="modell-wahl">
+                            <label for="modell" class="block font-semibold">Modell</label>
+                            <InputSelect @ref="modelInput" id="modell" @bind-Value="form.Model" aria-describedby="@ModelDescribedBy" class="feld mt-1.5">
+                                @foreach (var choice in WeibelModels.Selectable)
+                                {
+                                    <option value="@choice">@WeibelModels.DisplayName(choice)@(choice == personal.Model ? " (aus deinem Konto)" : null)</option>
+                                }
+                            </InputSelect>
+                            <p id="modell-hinweis" class="feld-hinweis">@WeibelModels.Description(WeibelModels.Normalize(form.Model)) Gilt nur für dieses Briefing.</p>
+                            @if (modelError is not null)
+                            {
+                                <p id="modell-fehler" class="mt-1 text-sm font-semibold text-error" data-testid="modell-fehler">@modelError <a href="konto" class="underline">Zum Konto</a></p>
+                            }
+                        </div>
+                    }
                     <Field Id="puffer" For="@nameof(NewRunForm.Buffer)" Label="Puffer in Minuten" Hint="@BufferHint" Context="describedBy">
                         <InputText @ref="bufferInput" id="puffer" type="number" min="0" max="@BriefingRequest.MaxBufferMinutes" step="1" inputmode="numeric" @bind-Value="form.Buffer" aria-describedby="@describedBy" class="feld" />
                     </Field>
@@ -154,12 +174,49 @@
 
     private InputText? dateInput, timeInput, fromInput, subjectInput, toInput, bufferInput;
     private InputSelect<string>? languageInput;
+    private InputSelect<string?>? modelInput;
+
+    /// <summary>Null without accounts (mode local).</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    private AccountSettings? settings;
+    private System.Security.Claims.ClaimsPrincipal? person;
+
+    /// <summary>Model and cost limit of the account; null without accounts.</summary>
+    private ModelSettings? personal;
+    private string? modelError;
+    private ValidationMessageStore? modelMessages;
+
+    public static readonly string OpusNeedsMore = $"Opus 5.5 braucht ein Kostenlimit von mindestens {AccountSettings.Usd(WeibelModels.OpusMinimumCostUsd)} USD. Ändere es unter «Konto».";
+
+    private string ModelDescribedBy => modelError is null ? "modell-hinweis" : "modell-hinweis modell-fehler";
 
     protected override void OnInitialized()
     {
         form = NewRunForm.WithSuggestion(Clock);
         editContext = new EditContext(form);
         Coordinator.ActiveRunsChanged += ActiveRunsChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        modelMessages = new(editContext);
+        editContext.OnFieldChanged += (_, changed) =>
+        {
+            if (changed.FieldIdentifier.FieldName == nameof(NewRunForm.Model))
+            {
+                modelError = null;
+                modelMessages.Clear();
+            }
+        };
+        settings = Services.GetService<AccountSettings>();
+        if (settings is not null && Authentication is not null && (await Authentication).User is { Identity.IsAuthenticated: true } user)
+        {
+            person = user;
+            personal = await settings.GetAsync(user);
+            form.Model = personal.Model;
+        }
     }
 
     /// <summary>A run that blocks a new start (AK-1.5): known from the coordinator or from a refused start.</summary>
@@ -240,6 +297,24 @@
             return;
         }
 
+        // Opus needs a cost limit of at least 3 USD in the account (AK-4.6); the account may have changed meanwhile.
+        modelError = null;
+        modelMessages?.Clear();
+        if (settings is not null && person is not null)
+        {
+            personal = await settings.GetAsync(person);
+            var check = settings.Check(form.Model, personal.MaxCostUsd);
+            if (!check.Succeeded)
+            {
+                modelError = check.CostError is not null ? OpusNeedsMore : check.ModelError;
+                modelMessages!.Add(editContext.Field(nameof(NewRunForm.Model)), modelError!);
+                editContext.NotifyValidationStateChanged();
+                optionsOpen = true;
+                focusPending = "Model";
+                return;
+            }
+        }
+
         starting = true;
         startError = null;
         try
@@ -294,6 +369,7 @@
         nameof(NewRunForm.To) => toInput?.Element,
         nameof(NewRunForm.Language) => languageInput?.Element,
         nameof(NewRunForm.Buffer) => bufferInput?.Element,
+        nameof(NewRunForm.Model) => modelInput?.Element,
         _ => null,
     };
 

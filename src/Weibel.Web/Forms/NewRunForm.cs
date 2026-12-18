@@ -43,6 +43,9 @@ public sealed partial class NewRunForm
 
     public string? Buffer { get; set; } = BriefingRequest.DefaultBufferMinutes.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>The model of this briefing (spec 004, AK-4.3); only with accounts, prefilled from the account.</summary>
+    public string? Model { get; set; }
+
     /// <summary>A form with the suggested appointment: tomorrow in Zurich at 10:00.</summary>
     public static NewRunForm WithSuggestion(TimeProvider clock) => new()
     {
