@@ -121,6 +121,26 @@ public partial class ReadmeTests
     }
 
     [Fact]
+    public void Readme_shows_the_accounts_of_spec_004()
+    {
+        // Spec 004, task 3.1: section with pictures, modes, the model comparison and the backup of the data folder.
+        var text = Repository.ReadText("README.md");
+
+        Assert.Contains("\n## Konten und eigener Schlüssel\n", text, StringComparison.Ordinal);
+        Assert.Contains("](specs/004-konten/spec.md)", text, StringComparison.Ordinal);
+        Assert.Contains("](docs/modellvergleich-004.md)", text, StringComparison.Ordinal);
+        foreach (var image in new[] { "docs/images/web-konto.png", "docs/images/web-verwaltung.png", "docs/images/web-zwei-faktor.png", "docs/images/web-anmelden.png" })
+        {
+            Assert.Contains($"]({image})", text, StringComparison.Ordinal);
+        }
+
+        var section = text[text.IndexOf("**Sicherung des Datenordners:**", StringComparison.Ordinal)..];
+        Assert.Contains("`weibel.db`", section, StringComparison.Ordinal);
+        Assert.Contains("`keys/`", section, StringComparison.Ordinal);
+        Assert.Contains("weibel_weibel-data:/data", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Readme_has_no_interim_status_left()
     {
         var text = Repository.ReadText("README.md");
