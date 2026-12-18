@@ -60,3 +60,10 @@ public sealed class CodeInput
     [Required(ErrorMessage = "Bitte den Code eingeben.")]
     public string Code { get; set; } = string.Empty;
 }
+
+/// <summary>A pasted API key (AK-3.1); never shown again after saving.</summary>
+public sealed class ApiKeyInput
+{
+    [Required(ErrorMessage = "Bitte den API-Schlüssel einfügen.")]
+    public string Key { get; set; } = string.Empty;
+}
