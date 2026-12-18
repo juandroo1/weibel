@@ -90,6 +90,7 @@ public static class AccountStore
         services.AddHttpClient(ApiKeyCheck.ClientName);
         services.AddSingleton<IApiKeyCheck, ApiKeyCheck>();
         services.AddSingleton<ApiKeyStore>();
+        services.AddSingleton<AccountSettings>();
         services.AddSingleton<SetupCode>();
         services.AddAccountRateLimit();
         return services;

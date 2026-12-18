@@ -67,3 +67,11 @@ public sealed class ApiKeyInput
     [Required(ErrorMessage = "Bitte den API-Schlüssel einfügen.")]
     public string Key { get; set; } = string.Empty;
 }
+
+/// <summary>Model and cost limit in the account (AK-4.1, AK-4.6); the cost as text, read with a dot or a comma.</summary>
+public sealed class ModelSettingsInput
+{
+    public string Model { get; set; } = Weibel.Web.Accounts.WeibelModels.Sonnet;
+
+    public string? MaxCostUsd { get; set; }
+}

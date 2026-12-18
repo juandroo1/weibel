@@ -27,6 +27,12 @@ public sealed class WebOptions
     [Range(1, 5, ErrorMessage = "WEIBEL_WEB_MAX_ACTIVE_RUNS muss eine Zahl von 1 bis 5 sein.")]
     public int MaxActiveRuns { get; set; } = 1;
 
+    /// <summary>Upper bound of the cost limit a person sets in the account (spec 004, AK-4.6).</summary>
+    [ConfigurationKeyName("WEIBEL_WEB_MAX_COST_USD_LIMIT")]
+    [Range(typeof(decimal), "0.10", "50", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "WEIBEL_WEB_MAX_COST_USD_LIMIT muss zwischen 0.10 und 50 liegen.")]
+    public decimal MaxCostUsdLimit { get; set; } = 5.00m;
+
     /// <summary>Base of the trace links <c>…/traces/detail/&lt;trace-id&gt;</c> (AK-4.3).</summary>
     [ConfigurationKeyName("WEIBEL_TRACE_UI_URL")]
     [Required(AllowEmptyStrings = false, ErrorMessage = "WEIBEL_TRACE_UI_URL darf nicht leer sein.")]

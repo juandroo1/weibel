@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject IServiceProvider Services
 
-@* The account (spec 004): the own API key, the sign-in and the two-factor sign-in; model and cost limit follow with task 1.2. *@
+@* The account (spec 004): the own API key, the sign-in and the two-factor sign-in; model and cost limit. *@
 <PageTitle>Konto – Weibel</PageTitle>
 
 <h1 class="text-2xl font-semibold tracking-tight" tabindex="-1">Konto</h1>
@@ -13,6 +13,8 @@
 @if (email is not null)
 {
     <ApiKeyCard User="principal" />
+
+    <ModelCard User="principal" />
 
     <Card Title="Anmeldung" Class="mt-6 max-w-2xl">
         <dl class="mt-3 text-[15px]">

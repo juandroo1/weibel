@@ -36,6 +36,10 @@ public static class AccountTelemetry
     public const string ApiKeySaved = "account.api_key_saved";
     public const string ApiKeyDeleted = "account.api_key_deleted";
     public const string ApiKeyRejected = "account.api_key_rejected";
+    public const string SettingsChanged = "account.settings_changed";
+
+    /// <summary>The model a person chose (AK-4.1).</summary>
+    public const string ModelTag = "weibel.model";
 
     /// <summary>Result of a failed check of a key (e.g. <c>invalid</c>), never the key.</summary>
     public const string OutcomeTag = "weibel.outcome";
@@ -49,7 +53,7 @@ public static class AccountTelemetry
     public static void Record(string name, WeibelUser? user) => Record(name, user?.Id);
 
     /// <summary>One span for an event on an account; with the administrator who acted, if any.</summary>
-    public static void Record(string name, string? accountId, string? actorId = null, string? outcome = null)
+    public static void Record(string name, string? accountId, string? actorId = null, string? outcome = null, string? model = null)
     {
         using var activity = Source.StartActivity(name, ActivityKind.Internal);
         if (activity is null)
@@ -70,6 +74,11 @@ public static class AccountTelemetry
         if (outcome is not null)
         {
             activity.SetTag(OutcomeTag, outcome);
+        }
+
+        if (model is not null)
+        {
+            activity.SetTag(ModelTag, model);
         }
     }
 
