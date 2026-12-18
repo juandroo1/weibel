@@ -321,9 +321,12 @@ else
             }
 
             mode = Mode.Choose;
-            problem = result.Outcome == DecideOutcome.Busy
-                ? "Es wird schon ein Briefing erstellt. Entscheide, sobald es auf dich wartet oder fertig ist; dieses Briefing wartet so lange."
-                : result.Message;
+            problem = result.Outcome switch
+            {
+                DecideOutcome.Busy => "Es wird schon ein Briefing erstellt. Entscheide, sobald es auf dich wartet oder fertig ist; dieses Briefing wartet so lange.",
+                DecideOutcome.NoKey or DecideOutcome.BusyOwn => $"{result.Message} Dieses Briefing wartet so lange.",
+                _ => result.Message,
+            };
         }
         finally
         {

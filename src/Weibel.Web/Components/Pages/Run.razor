@@ -98,8 +98,8 @@ else
                 }
                 else if (Status is RunStatus.Failed or RunStatus.BudgetExceeded or RunStatus.Cancelled)
                 {
-                    <Notice Kind="@(Status == RunStatus.Failed ? NoticeKind.Error : NoticeKind.Warning)" Title="@RunPageText.EndTitle(Status, Message)" data-testid="meldung">
-                        <p class="mt-1">@RunPageText.EndText(Status)</p>
+                    <Notice Kind="@(Status == RunStatus.Failed ? NoticeKind.Error : NoticeKind.Warning)" Title="@RunPageText.EndTitle(Status, Message, Failure)" data-testid="meldung">
+                        <p class="mt-1">@RunPageText.EndText(Status, Failure)</p>
                         <p class="mt-2"><a href="" class="font-semibold text-accent hover:underline">Neues Briefing</a></p>
                     </Notice>
                 }
@@ -244,6 +244,9 @@ else
     private string TraceUrl(string trace) => $"{Settings.Web.TraceUiUrl.TrimEnd('/')}/traces/detail/{trace}";
 
     private string? Message => view?.IsActive == true ? null : record?.Message ?? view?.Result?.Message;
+
+    /// <summary>Why Anthropic refused the briefing (spec 004, AK-5.3), from run.json.</summary>
+    private Weibel.Core.Llm.LlmFailure? Failure => view?.IsActive == true ? null : record?.LlmFailure;
 
     /// <summary>A waiting run that another process holds: the CLI asks in its terminal (AK-3.6).</summary>
     private bool LockedElsewhere => view?.IsActive != true && Store.IsLocked(runId!);

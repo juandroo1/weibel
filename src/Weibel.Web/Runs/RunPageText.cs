@@ -1,3 +1,4 @@
+using Weibel.Core.Llm;
 using Weibel.Workflow.Runs;
 
 namespace Weibel.Web.Runs;
@@ -29,6 +30,8 @@ public static class RunPageText
     public const string ShutdownTitle = "Das Briefing wurde abgebrochen, weil Weibel beendet wurde.";
 
     public const string CancelledText = "Es entsteht kein Briefing, und es lässt sich nicht fortsetzen.";
+
+    public const string LockedTitle = "Das Briefing wurde abgebrochen, weil dein Konto gesperrt wurde.";
 
     public const string InterruptedTitle = "Das Briefing wurde unterbrochen.";
 
@@ -70,19 +73,44 @@ public static class RunPageText
     }
 
     /// <summary>Title of the message at the end of a briefing that did not get to the approval.</summary>
-    public static string EndTitle(RunStatus status, string? message) => status switch
+    /// <param name="failure">Why Anthropic refused the briefing (spec 004, AK-5.3); null for any other end.</param>
+    public static string EndTitle(RunStatus status, string? message, LlmFailure? failure = null) => status switch
     {
         RunStatus.BudgetExceeded => BudgetTitle,
         RunStatus.Cancelled when message == RunCoordinator.ShutdownMessage => ShutdownTitle,
+        RunStatus.Cancelled when message == RunCoordinator.LockedMessage => LockedTitle,
         RunStatus.Cancelled => CancelledTitle,
+        RunStatus.Failed when failure is { } kind => Anthropic(kind).Title,
         _ => FailedTitle,
     };
 
-    public static string EndText(RunStatus status) => status switch
+    /// <summary>What to do next, after an Anthropic error with the step that helps (AK-5.3).</summary>
+    public static string EndText(RunStatus status, LlmFailure? failure = null) => status switch
     {
         RunStatus.BudgetExceeded => BudgetText,
         RunStatus.Cancelled => CancelledText,
+        RunStatus.Failed when failure is { } kind => Anthropic(kind).Text,
         _ => FailedText,
+    };
+
+    /// <summary>Errors of Anthropic in plain language, with the next step (spec 004, AK-5.3).</summary>
+    public static (string Title, string Text) Anthropic(LlmFailure failure) => failure switch
+    {
+        LlmFailure.InvalidKey => (
+            "Anthropic hat deinen API-Schlüssel abgelehnt.",
+            "Prüfe oder ersetze ihn unter «Konto» und starte das Briefing dann neu."),
+        LlmFailure.NoPermission => (
+            "Dein API-Schlüssel darf dieses Modell nicht verwenden.",
+            "Prüfe die Berechtigungen des Schlüssels in der Anthropic Console oder wähle unter «Konto» ein anderes Modell, dann starte das Briefing neu."),
+        LlmFailure.NoCredit => (
+            "Das Guthaben deines Anthropic-Kontos ist aufgebraucht.",
+            "Lade es in der Anthropic Console auf und starte das Briefing dann neu."),
+        LlmFailure.RateLimited => (
+            "Anthropic hat gerade zu viele Anfragen mit deinem Schlüssel erhalten.",
+            "Warte einige Minuten und starte das Briefing dann neu."),
+        _ => (
+            "Anthropic ist gerade überlastet oder gestört.",
+            "Versuche es später mit einem neuen Briefing noch einmal."),
     };
 
     private static string Times(int count) => count switch

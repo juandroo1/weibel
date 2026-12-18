@@ -8,7 +8,7 @@
    form; the technical messages are in StartTechnicalDetails. *@
 <Card Title="Bereit für ein Briefing" TitleId="bereit" Class="@Class" data-testid="bereit">
     <div aria-live="polite" class="mt-3">
-        <ReadinessLine Items="StartReadiness.Items(Servers, Model, Settings.Weibel.McpSettings)" />
+        <ReadinessLine Items="StartReadiness.Items(Servers, Model, Settings.Weibel.McpSettings, PersonalModel)" />
     </div>
 </Card>
 
@@ -20,6 +20,10 @@
     /// <summary>Readiness of the language model, or null while it is checked.</summary>
     [Parameter]
     public LlmReadinessResult? Model { get; set; }
+
+    /// <summary>With accounts: the line of the person's key and model (spec 004, AK-5.2).</summary>
+    [Parameter]
+    public ReadinessItem? PersonalModel { get; set; }
 
     [Parameter]
     public string? Class { get; set; }

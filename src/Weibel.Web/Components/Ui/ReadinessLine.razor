@@ -10,9 +10,17 @@
                     <span aria-hidden="true" class="@DotClass(item)"></span>@StateText(item.State)
                 </span>
             </div>
+            @if (item.State == ReadinessState.Ready && item.Note is not null)
+            {
+                <p class="mt-1 text-sm text-muted" data-testid="bereit-notiz">@item.Note</p>
+            }
             @if (item.State == ReadinessState.NotReady && item.Hint is not null)
             {
-                <p class="mt-1 text-sm text-muted">@item.Hint</p>
+                <p class="mt-1 text-sm text-muted">@item.Hint @if (item.LinkHref is not null)
+                    {
+                        <a href="@item.LinkHref" class="font-semibold text-accent underline">@item.LinkText</a>
+                    }
+                </p>
             }
         </li>
     }

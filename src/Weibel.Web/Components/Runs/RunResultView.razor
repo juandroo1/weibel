@@ -61,6 +61,10 @@ else
                         }
 
                         @Entry("Gestartet", Place(summary.Origin), "gestartet")
+                        @if (model is not null)
+                        {
+                            @Entry("Modell", Weibel.Web.Accounts.WeibelModels.DisplayName(model), "modell")
+                        }
                         @if (summary.ApprovedAt is { } at)
                         {
                             @Entry("Freigegeben", SwissTime.Format(at), "freigegeben")
@@ -82,6 +86,9 @@ else
 @code {
     private bool loaded;
     private DateTimeOffset? createdAt;
+
+    /// <summary>The model a person chose for the briefing (spec 004, AK-4.4); null for briefings without accounts.</summary>
+    private string? model;
     private RunSummary? summary;
     private RenderedBriefing? rendered;
     private IReadOnlyList<RunFile> present = [];
@@ -111,7 +118,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         (present, missing) = RunFiles.Of(Store, RunId);
-        createdAt = (await Store.LoadAsync(RunId))?.CreatedAt;
+        var record = await Store.LoadAsync(RunId);
+        createdAt = record?.CreatedAt;
+        model = record?.Model;
         var directory = Store.RunDirectory(RunId);
         if (present.Any(file => file.Name == RunOutput.ReportFile))
         {

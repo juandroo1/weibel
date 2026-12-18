@@ -25,7 +25,7 @@
 @* Two columns from 1024 pixels: the form on the left, readiness and technical details on the right; on phones the
    readiness comes first, the technical details last (design B, spec 003). *@
 <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
-    <StartConditions Servers="servers" Model="model" Class="lg:col-start-2 lg:row-start-1" />
+    <StartConditions Servers="servers" Model="model" PersonalModel="PersonalLine" Class="lg:col-start-2 lg:row-start-1" />
 
     <EditForm EditContext="editContext" OnValidSubmit="Submitted" OnInvalidSubmit="Rejected" class="karte space-y-7 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Angaben zum Termin" novalidate>
         <IntakeValidator />
@@ -107,7 +107,13 @@
                 <p class="text-sm text-muted">Dauert meist wenige Minuten. Du kannst die Seite schliessen.</p>
             </div>
 
-            @if (model is { IsReady: false } notReady)
+            @if (PersonalLine is { State: ReadinessState.NotReady } missing)
+            {
+                <Notice Kind="NoticeKind.Error" Title="Gerade kann kein Briefing entstehen." id="kein-start" Class="mt-4">
+                    <p>@missing.Hint <a href="konto" class="font-semibold text-accent underline">Zum Konto</a></p>
+                </Notice>
+            }
+            else if (model is { IsReady: false } notReady)
             {
                 <Notice Kind="NoticeKind.Error" Title="Gerade kann kein Briefing entstehen." id="kein-start" Class="mt-4">
                     <p>@StartReadiness.ModelHint(notReady)</p>
@@ -133,13 +139,17 @@
                 }
                 else if (startError is not null)
                 {
-                    <p class="font-semibold text-error" data-testid="startfehler">@startError</p>
+                    <p class="font-semibold text-error" data-testid="startfehler">@startError @if (ownRun is { } own)
+                        {
+                            <a href="@($"runs/{own}")" class="text-accent underline">Zum Briefing in Arbeit</a>
+                        }
+                    </p>
                 }
             </div>
         </div>
     </EditForm>
 
-    <StartTechnicalDetails Servers="servers" Model="model" Class="lg:col-start-2 lg:row-start-2" />
+    <StartTechnicalDetails Servers="servers" Model="model" PersonalModel="@(personal is null ? null : WeibelModels.Normalize(form.Model))" CostLimit="personal?.MaxCostUsd" Class="lg:col-start-2 lg:row-start-2" />
 </div>
 
 <RecentRuns />
@@ -166,6 +176,12 @@
     private bool starting;
     private string? startError;
     private RunId? busyRun;
+
+    /// <summary>The person's own briefing in work after a refused start (spec 004, AK-5.4).</summary>
+    private RunId? ownRun;
+
+    /// <summary>With accounts: key and model of the person (spec 004, AK-5.2); null without accounts.</summary>
+    private PersonalReadiness? personalReady;
     private bool optionsOpen;
     private string? focusPending;
 
@@ -214,7 +230,8 @@
         if (settings is not null && Authentication is not null && (await Authentication).User is { Identity.IsAuthenticated: true } user)
         {
             person = user;
-            personal = await settings.GetAsync(user);
+            personalReady = await Services.GetRequiredService<PersonalRuns>().ReadinessAsync(user);
+            personal = personalReady?.Settings ?? await settings.GetAsync(user);
             form.Model = personal.Model;
         }
     }
@@ -222,7 +239,18 @@
     /// <summary>A run that blocks a new start (AK-1.5): known from the coordinator or from a refused start.</summary>
     private RunId? Busy => Coordinator.ActiveRuns.Count >= Coordinator.MaxActiveRuns ? Coordinator.ActiveRuns[0] : busyRun;
 
-    private bool CannotStart => model is { IsReady: false } || StartReadiness.NoServerIn(servers) || Busy is not null;
+    private bool CannotStart => PersonalLine is { State: ReadinessState.NotReady } || model is { IsReady: false } || StartReadiness.NoServerIn(servers) || Busy is not null;
+
+    /// <summary>
+    /// With accounts the line «Sprachmodell» shows the model of the form and the own key, or what is missing (spec 004,
+    /// AK-5.2); the server's model does not matter then.
+    /// </summary>
+    private ReadinessItem? PersonalLine => person is null ? null : StartReadiness.Personal(
+        WeibelModels.Normalize(form.Model),
+        personalReady is null ? PersonalRuns.NoAccountMessage
+            : !personalReady.HasKey ? PersonalRuns.NoKeyMessage
+            : personalReady.Unreadable ? PersonalRuns.KeyUnreadableMessage
+            : null);
 
     private string? StartBlockedId => CannotStart ? "kein-start" : null;
 
@@ -278,8 +306,12 @@
             try
             {
                 var serverCheck = Status.GetAsync(disposed.Token);
-                model = await Model.GetAsync(disposed.Token);
-                StateHasChanged();
+                if (person is null)
+                {
+                    model = await Model.GetAsync(disposed.Token);
+                    StateHasChanged();
+                }
+
                 servers = await serverCheck;
                 StateHasChanged();
             }
@@ -317,9 +349,10 @@
 
         starting = true;
         startError = null;
+        ownRun = null;
         try
         {
-            var result = await Coordinator.StartAsync(input, disposed.Token);
+            var result = await Coordinator.StartAsync(input, person, form.Model, disposed.Token);
             switch (result.Outcome)
             {
                 case StartOutcome.Started:
@@ -330,7 +363,11 @@
                     startError = result.ActiveRun is null ? "Es werden schon so viele Briefings erstellt wie erlaubt. Versuche es später noch einmal." : null;
                     break;
                 case StartOutcome.NoModel:
-                    startError = StartReadiness.ModelNotReady;
+                    startError = person is null ? StartReadiness.ModelNotReady : result.Message;
+                    break;
+                case StartOutcome.BusyOwn:
+                    ownRun = result.ActiveRun;
+                    startError = result.Message;
                     break;
                 case StartOutcome.NoServer:
                     startError = StartReadiness.NoServer;
