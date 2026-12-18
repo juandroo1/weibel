@@ -1,0 +1,112 @@
+using System.Net;
+
+using AngleSharp.Html.Parser;
+
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.Extensions.DependencyInjection;
+
+using Weibel.Tests.Shared;
+using Weibel.Web.Accounts;
+using Weibel.Web.Hosting;
+
+namespace Weibel.Web.Tests;
+
+/// <summary>
+/// The web UI in the mode accounts, driven like a browser without script: pages with GET, forms with their hidden
+/// fields (antiforgery token, <c>_handler</c>) as POST, cookies kept, no redirect followed.
+/// </summary>
+internal sealed class AccountTestClient
+{
+    public const string Password = "ein langes Passwort 42";
+
+    public AccountTestClient(WebFactory web)
+    {
+        Web = web;
+        Http = web.CreateDefaultClient(new CookieContainerHandler(Cookies));
+    }
+
+    public CookieContainer Cookies { get; } = new();
+
+    public WebFactory Web { get; }
+
+    public HttpClient Http { get; }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public static WebFactory Accounts(RunFixture fixture) => new(fixture, (WebAuth.Variable, "accounts"));
+
+    public async Task<string> PageAsync(string path)
+    {
+        using var response = await Http.GetAsync(path, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync(Token).Decoded();
+    }
+
+    /// <summary>Fills the form of the page (the one whose action ends with <paramref name="action"/>, else the one with a <c>_handler</c>) and sends it.</summary>
+    public async Task<HttpResponseMessage> SubmitAsync(string path, IReadOnlyDictionary<string, string> fields, string? action = null)
+    {
+        var fieldsOfPage = HiddenFields(await PageAsync(path), action);
+        foreach (var (name, value) in fields)
+        {
+            fieldsOfPage[name] = value;
+        }
+
+        return await Http.PostAsync(action ?? path, new FormUrlEncodedContent(fieldsOfPage), Token);
+    }
+
+    public static Dictionary<string, string> HiddenFields(string html, string? action = null)
+    {
+        var document = new HtmlParser().ParseDocument(html);
+        var form = document.QuerySelectorAll("form").Single(form => action is null
+            ? form.QuerySelector("input[name=_handler]") is not null
+            : (form.GetAttribute("action") ?? string.Empty).EndsWith(action.TrimStart('/'), StringComparison.Ordinal));
+        return form.QuerySelectorAll("input[type=hidden]").ToDictionary(input => input.GetAttribute("name")!, input => input.GetAttribute("value") ?? string.Empty);
+    }
+
+    public Task<HttpResponseMessage> SignInAsync(string email, string password = Password, string path = AccountStore.SignInPath) =>
+        SubmitAsync(path, new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password });
+
+    public async Task SignedInAsync(string email, string password = Password)
+    {
+        using var response = await SignInAsync(email, password);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+    }
+
+    public Task<HttpResponseMessage> SignOutAsync() =>
+        SubmitAsync("/konto", new Dictionary<string, string>(), AccountPipeline.SignOutPath);
+
+    /// <summary>The value of the session cookie, null without a session.</summary>
+    public string? SessionCookie => Cookies.GetCookies(Http.BaseAddress!)[AccountStore.CookieName]?.Value;
+
+    /// <summary>Another client with only a copy of a session cookie, as someone who copied it.</summary>
+    public static HttpClient WithCookie(WebFactory web, string sessionCookie)
+    {
+        var client = web.CreateDefaultClient();
+        client.DefaultRequestHeaders.Add("Cookie", $"{AccountStore.CookieName}={sessionCookie}");
+        return client;
+    }
+
+    public static async Task<WeibelUser> CreateAccountAsync(WebFactory web, string email, string password = Password, bool admin = false, bool mustChange = false)
+    {
+        await using var scope = web.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<WeibelUser>>();
+        var user = new WeibelUser { UserName = email, Email = email, CreatedAt = RunFixture.Now, MustChangePassword = mustChange };
+        var result = await users.CreateAsync(user, password);
+        Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(error => error.Description)));
+        Assert.True((await users.AddToRoleAsync(user, admin ? WeibelRoles.Administrator : WeibelRoles.User)).Succeeded);
+        return user;
+    }
+
+    public static async Task<T> WithUsersAsync<T>(WebFactory web, Func<UserManager<WeibelUser>, Task<T>> action)
+    {
+        await using var scope = web.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<UserManager<WeibelUser>>());
+    }
+}
+
+/// <summary>Blazor writes characters outside ASCII in dynamic text as references (<c>&amp;#xFC;</c>); tests compare the text.</summary>
+internal static class HtmlText
+{
+    public static async Task<string> Decoded(this Task<string> html) => WebUtility.HtmlDecode(await html);
+}

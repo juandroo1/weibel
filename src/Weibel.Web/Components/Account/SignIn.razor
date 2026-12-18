@@ -3,26 +3,91 @@
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
 @using Microsoft.AspNetCore.Authorization
-@using Weibel.Web.Hosting
-@inject WebSettings Settings
+@using Weibel.Web.Accounts
+@using Weibel.Web.Components.Forms
+@inject IServiceProvider Services
 @inject NavigationManager Navigation
 
-@* Placeholder of task 0.2 (spec 004, decision log): task 0.3 replaces it with the sign-in. *@
+@* Static with a form POST: identity sets the cookie only outside the interactive connection (plan.md, section 3). *@
 <PageTitle>Anmelden – Weibel</PageTitle>
 
 <Card>
     <h1 class="text-2xl font-semibold tracking-tight">Anmelden</h1>
-    <p class="mt-3" data-testid="anmeldung-folgt">Die Anmeldung mit Konto folgt in Kürze.</p>
-    <p class="mt-2 text-muted">Bis dahin läuft Weibel nur lokal auf deinem Rechner, dort ohne Anmeldung.</p>
+    <p class="mt-2 text-muted">Mit deinem Konto für Weibel.</p>
+
+    @if (message is not null)
+    {
+        <Notice Kind="NoticeKind.Error" Live="true" Class="mt-5" data-testid="anmeldung-fehler">@message</Notice>
+    }
+
+    <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" OnInvalidSubmit="ClearPassword" FormName="anmelden" class="mt-5 space-y-5" novalidate>
+        <DataAnnotationsValidator />
+        <Field Id="email" For="@nameof(SignInInput.Email)" Label="E-Mail-Adresse" Context="describedBy">
+            <InputText id="email" type="email" @bind-Value="Input.Email" aria-describedby="@describedBy" autocomplete="username" class="feld" />
+        </Field>
+        <Field Id="passwort" For="@nameof(SignInInput.Password)" Label="Passwort" Context="describedBy">
+            <InputText id="passwort" type="password" @bind-Value="Input.Password" aria-describedby="@describedBy" autocomplete="current-password" class="feld" />
+        </Field>
+        <Button Variant="ButtonVariant.Primary" Type="submit" Class="w-full">Anmelden</Button>
+    </EditForm>
 </Card>
 
 @code {
-    /// <summary>Without accounts there is nothing to sign in to.</summary>
-    protected override void OnInitialized()
+    public const string WrongCombination = "E-Mail-Adresse oder Passwort stimmt nicht.";
+
+    public const string Locked = "Zu viele Fehlversuche: Das Konto ist für 15 Minuten gesperrt.";
+
+    private AccountService? accounts;
+    private string? message;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private SignInInput Input { get; set; } = default!;
+
+    /// <summary>Set by the cookie when a page needed an account; only local addresses count (AK-1.1).</summary>
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
     {
-        if (Settings.Auth == WebAuthMode.Local)
+        Input ??= new();
+
+        // Without accounts there is nothing to sign in to.
+        accounts = Services.GetService<AccountService>();
+        if (accounts is null)
         {
             Navigation.NavigateTo("");
+            return;
+        }
+
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            if (!await accounts.AnyAccountAsync())
+            {
+                Navigation.NavigateTo(AccountPipeline.SetupPath.TrimStart('/'));
+            }
+            else if (HttpContext.User.Identity?.IsAuthenticated == true)
+            {
+                Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl));
+            }
         }
     }
+
+    private async Task SignInAsync()
+    {
+        var outcome = await accounts!.SignInAsync(Input.Email, Input.Password);
+        if (outcome == SignInOutcome.Success)
+        {
+            Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl));
+            return;
+        }
+
+        message = outcome == SignInOutcome.LockedOut ? Locked : WrongCombination;
+        ClearPassword();
+    }
+
+    /// <summary>The password never goes back into the page.</summary>
+    private void ClearPassword() => Input.Password = string.Empty;
 }

@@ -101,8 +101,9 @@ jobs:
           weibel check --no-model
 
       # Web UI against the mocks in the mode accounts (spec 004): both servers answer with their tools, the language
-      # model comes per person, so /health is Healthy; every page leads to the sign-in, which loads with Blazor's
-      # script. The case «language model not ready» of the mode local is a test in Weibel.Web.Tests.
+      # model comes per person, so /health is Healthy; every page leads to the sign-in, and without an account the
+      # sign-in leads to the first setup, whose code is in the log. The case «language model not ready» of the mode
+      # local is a test in Weibel.Web.Tests.
       - name: Start web UI against the mocks
         env:
           PARLAMENT_MCP_URL: http://mock-parlament:8080/mcp
@@ -114,7 +115,9 @@ jobs:
           curl -fsS http://127.0.0.1:18080/health | tee health.json
           jq -e '.status == "Healthy" and ([.servers[].status] == ["Healthy", "Healthy"]) and .llm.status == "Healthy" and .llm.description == "pro Person"' health.json
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:18080/)" = "302 http://127.0.0.1:18080/konto/anmelden?ReturnUrl=%2F"
-          curl -fsS http://127.0.0.1:18080/konto/anmelden | grep -q '<title>Anmelden – Weibel</title>'
+          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:18080/konto/anmelden)" = "302 http://127.0.0.1:18080/einrichtung"
+          curl -fsS http://127.0.0.1:18080/einrichtung | grep -q '<title>Ersteinrichtung – Weibel</title>'
+          docker compose --profile web logs weibel-web | grep -q 'Einrichtungscode'
           curl -fsS -o /dev/null http://127.0.0.1:18080/_framework/blazor.web.js
 
       - name: Container logs
