@@ -351,7 +351,7 @@ Mit `dotnet run` legt sie die Briefings in `data/` im Hauptordner ab und schickt
 - Content-Security-Policy ohne Inline-Skripte, Antiforgery, Spans der Seitenaufrufe im Aspire Dashboard (Service `weibel-web`).
 - Barrierefreiheit: ganz mit der Tastatur bedienbar (Sprunglink «Zum Inhalt», sichtbarer Fokus), zugängliche Namen und Live-Regionen für Status und Fortschritt, ab 360 Pixeln Breite ohne seitliches Scrollen, auf dem Telefon bleibt die Leiste mit «Freigeben» unten sichtbar. Geprüft mit axe (WCAG 2.2 AA, keine schweren Verstösse).
 
-Der Durchgang im Browser (`tests/Weibel.Browser.Tests`) spielt die Persona durch: Formular, Fortschritt, Ablehnung mit Kommentar, Freigabe trotz Mangel, Kalenderdatei, Übersicht der Briefings; auf 1280 Pixeln nur mit der Tastatur, auf 360 Pixeln mit Touch, auf jeder Seite axe. Er braucht Chromium von Playwright, einmalig:
+Der Durchgang im Browser (`tests/Weibel.Browser.Tests`) spielt die Persona durch: Formular, Fortschritt, Ablehnung mit Kommentar, Freigabe trotz Mangel, Kalenderdatei, Übersicht der Briefings. Ein zweiter Durchgang geht die Konten durch (Spec 004): Ersteinrichtung, Schlüssel, Modell, Zwei-Faktor mit QR-Code, Verwaltung mit Einmal-Passwort und Rückfrage beim Löschen, Anmelden mit Einmal-Passwort und «Passwort festlegen», Anmelden mit Code. Beide auf 1280 Pixeln nur mit der Tastatur, auf 360 Pixeln mit Touch, auf jeder Seite axe und die Prüfung gegen seitliches Scrollen. Er braucht Chromium von Playwright, einmalig:
 
 ```bash
 dotnet build
