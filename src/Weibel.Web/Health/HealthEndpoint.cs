@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 using Weibel.Core.Mcp;
+using Weibel.Web.Hosting;
 
 namespace Weibel.Web.Health;
 
@@ -59,10 +60,18 @@ public static class HealthEndpoint
         }
     }
 
-    private sealed class LlmHealthCheck(LlmStatus status) : IHealthCheck
+    /// <summary>Description of the language model with accounts: each person brings key and model (spec 004, plan.md, section 2).</summary>
+    public const string PerPerson = "pro Person";
+
+    private sealed class LlmHealthCheck(LlmStatus status, WebSettings settings) : IHealthCheck
     {
         public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
         {
+            if (settings.Auth == WebAuthMode.Accounts)
+            {
+                return HealthCheckResult.Healthy(PerPerson);
+            }
+
             var result = await status.GetAsync(cancellationToken);
             return result.IsReady ? HealthCheckResult.Healthy(result.Detail) : HealthCheckResult.Degraded(result.Detail);
         }

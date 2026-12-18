@@ -1,0 +1,28 @@
+@page "/konto/anmelden"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using Microsoft.AspNetCore.Authorization
+@using Weibel.Web.Hosting
+@inject WebSettings Settings
+@inject NavigationManager Navigation
+
+@* Placeholder of task 0.2 (spec 004, decision log): task 0.3 replaces it with the sign-in. *@
+<PageTitle>Anmelden – Weibel</PageTitle>
+
+<Card>
+    <h1 class="text-2xl font-semibold tracking-tight">Anmelden</h1>
+    <p class="mt-3" data-testid="anmeldung-folgt">Die Anmeldung mit Konto folgt in Kürze.</p>
+    <p class="mt-2 text-muted">Bis dahin läuft Weibel nur lokal auf deinem Rechner, dort ohne Anmeldung.</p>
+</Card>
+
+@code {
+    /// <summary>Without accounts there is nothing to sign in to.</summary>
+    protected override void OnInitialized()
+    {
+        if (Settings.Auth == WebAuthMode.Local)
+        {
+            Navigation.NavigateTo("");
+        }
+    }
+}
