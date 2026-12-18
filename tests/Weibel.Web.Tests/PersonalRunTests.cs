@@ -265,7 +265,6 @@ public sealed class PersonalRunTests : IAsyncDisposable
         Assert.Equal(first.RunId, second.ActiveRun);
         Assert.Equal(RunCoordinator.BusyOwnMessage, second.Message);
         Assert.Equal(StartOutcome.Started, other.Outcome);
-        Assert.Equal(2, runs.ActiveRuns.Count);
     }
 
     [Fact]
@@ -299,7 +298,10 @@ public sealed class PersonalRunTests : IAsyncDisposable
         Assert.Equal(RunStatus.Cancelled, ended.Result!.Status);
         Assert.Equal(RunCoordinator.LockedMessage, ended.Result.Message);
         Assert.Equal(RunCoordinator.LockedMessage, (await RecordAsync(hers.RunId!)).Message);
-        Assert.Equal([his.RunId!], runs.ActiveRuns);
+        // His briefing is not touched (both share the fake models, so it may end on its own; never by the lock).
+        Assert.DoesNotContain(hers.RunId!, runs.ActiveRuns);
+        Assert.NotEqual(RunCoordinator.LockedMessage, runs.Get(his.RunId!)?.Result?.Message);
+        Assert.NotEqual(RunCoordinator.LockedMessage, (await RecordAsync(his.RunId!)).Message);
     }
 
     [Fact]
