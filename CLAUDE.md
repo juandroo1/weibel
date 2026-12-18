@@ -157,7 +157,7 @@ Bei jedem Pull Request (auch bei jedem weiteren Push in dessen Branch), bei jede
 
 1. Job `build-test`: `dotnet build -warnaserror`, `dotnet format --verify-no-changes`, `dotnet test`.
 2. Job `docker`: `docker compose --profile evals --profile web build` (alle Images).
-3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks in der Betriebsart `accounts`: `/health` meldet `Healthy` (beide Server `Healthy`, Sprachmodell «pro Person»), `/` leitet auf `/konto/anmelden` weiter, die Anmeldeseite lädt. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
+3. Smoke-Test im Job `docker`: `docker compose --profile test up -d --wait`, dann `weibel check` gegen die Mocks (mit `--no-model`): Tool-Listen der beiden Server werden korrekt geladen. Danach `weibel-web` gegen die Mocks in der Betriebsart `accounts`: `/health` meldet `Healthy` (beide Server `Healthy`, Sprachmodell «pro Person»), `/` leitet auf `/konto/anmelden` weiter, ohne Konto führt die Anmeldung auf die Ersteinrichtung `/einrichtung`, und der Einrichtungscode steht im Log. Danach immer `docker compose --profile evals --profile test --profile web down -v`.
 
 Workflow: `.github/workflows/ci.yml`. Pushes auf Branches ohne Pull Request lösen keinen Lauf aus (keine doppelten Läufe). Die CI braucht keine Secrets.
 
