@@ -29,6 +29,10 @@ public static class AccountTelemetry
     public const string RoleChanged = "account.role_changed";
     public const string OneTimePassword = "account.one_time_password";
     public const string Deleted = "account.deleted";
+    public const string TwoFactorEnabled = "account.two_factor_enabled";
+    public const string TwoFactorDisabled = "account.two_factor_disabled";
+    public const string RecoveryCodes = "account.recovery_codes";
+    public const string TwoFactorReset = "account.two_factor_reset";
 
     /// <summary>Tag with the pseudonym of the administrator who acted on the account.</summary>
     public const string ActorTag = "weibel.actor";

@@ -29,7 +29,8 @@ public sealed record AccountRow(
     bool HasApiKey,
     DateTimeOffset? LastSignInAt,
     bool IsSelf,
-    bool IsLastAdministrator);
+    bool IsLastAdministrator,
+    bool TwoFactor);
 
 /// <summary>Result of an action of the administration; with the one-time password if one was created.</summary>
 public sealed record AdminResult(bool Succeeded, string? Error = null, string? OneTimePassword = null)
@@ -84,7 +85,8 @@ public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time)
                 user.ApiKeyProtected is not null,
                 user.LastSignInAt,
                 user.Id == acting.Id,
-                isAdministrator && !IsLockedByAdministrator(user) && activeAdministrators == 1);
+                isAdministrator && !IsLockedByAdministrator(user) && activeAdministrators == 1,
+                user.TwoFactorEnabled);
         })];
     }
 
@@ -178,6 +180,18 @@ public sealed class AccountAdmin(IServiceScopeFactory scopes, TimeProvider time)
             await users.UpdateAsync(target);
             AccountTelemetry.Record(AccountTelemetry.OneTimePassword, target.Id, acting.Id);
             return AdminResult.Ok(password);
+        });
+
+    /// <summary>
+    /// Resets the two-factor sign-in (AK-8.5, phone lost): off, without key and recovery codes; the person signs in
+    /// with the password alone and can set it up again. Its sessions end.
+    /// </summary>
+    public Task<AdminResult> ResetTwoFactorAsync(ClaimsPrincipal actor, string accountId) =>
+        OnOtherAccountAsync(actor, accountId, protectLastAdministrator: false, async (users, acting, target) =>
+        {
+            await AccountService.SwitchOffAsync(users, target);
+            AccountTelemetry.Record(AccountTelemetry.TwoFactorReset, target.Id, acting.Id);
+            return AdminResult.Ok();
         });
 
     /// <summary>Deletes the account with its key (AK-2.5); its briefings follow with task 1.4.</summary>

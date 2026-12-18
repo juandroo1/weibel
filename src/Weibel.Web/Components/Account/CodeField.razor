@@ -1,0 +1,31 @@
+@using Weibel.Web.Components.Forms
+
+@* A field for a code with the message of the page (wrong code) or of the form (empty); in an EditForm. *@
+<Field Id="@Id" For="@nameof(CodeInput.Code)" Label="@Label" Context="describedBy">
+    <InputText id="@Id" @bind-Value="Value.Code" aria-describedby="@Described(describedBy)" aria-invalid="@(Error is null ? null : "true")"
+               autocomplete="one-time-code" spellcheck="false" class="feld font-mono" />
+</Field>
+@if (Error is not null)
+{
+    <p id="@ErrorId" class="-mt-3 text-sm font-semibold text-error">@Error</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public CodeInput Value { get; set; } = default!;
+
+    /// <summary>A message after the code was checked, e.g. a wrong code.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    private string ErrorId => $"{Id}-pruefung";
+
+    private string? Described(string? fromField) =>
+        Error is null ? fromField : string.Join(' ', new[] { fromField, ErrorId }.Where(id => id is not null));
+}

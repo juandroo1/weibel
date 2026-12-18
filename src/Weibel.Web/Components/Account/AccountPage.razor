@@ -1,6 +1,9 @@
 @page "/konto"
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Weibel.Web.Accounts
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 @* The account (spec 004): for now the e-mail address and the password; key, model and cost limit follow with tasks 1.1 and 1.2. *@
 <PageTitle>Konto – Weibel</PageTitle>
@@ -16,10 +19,26 @@
         </dl>
         <a href="konto/passwort" class="knopf-neben mt-5">Passwort ändern</a>
     </Card>
+
+    <Card Title="Zwei-Faktor-Anmeldung" TitleId="zwei-faktor-titel" Class="mt-6 max-w-2xl">
+        <p class="mt-3">
+            @if (twoFactor)
+            {
+                <span class="abzeichen bg-ok-soft text-ok" data-testid="zwei-faktor-status">eingeschaltet</span>
+            }
+            else
+            {
+                <span class="abzeichen border border-line bg-card text-muted" data-testid="zwei-faktor-status">ausgeschaltet</span>
+            }
+        </p>
+        <p class="mt-3 text-muted">Ein Code aus einer Authenticator-App zusätzlich zum Passwort. Freiwillig.</p>
+        <a href="konto/zwei-faktor" class="knopf-neben mt-5">@(twoFactor ? "Verwalten" : "Einrichten")</a>
+    </Card>
 }
 
 @code {
     private string? email;
+    private bool twoFactor;
 
     /// <summary>Null without accounts (mode local).</summary>
     [CascadingParameter]
@@ -33,6 +52,11 @@
             return;
         }
 
-        email = (await Authentication).User.Identity?.Name;
+        var user = (await Authentication).User;
+        email = user.Identity?.Name;
+        if (Services.GetService<UserManager<WeibelUser>>() is { } users && await users.GetUserAsync(user) is { } account)
+        {
+            twoFactor = account.TwoFactorEnabled;
+        }
     }
 }

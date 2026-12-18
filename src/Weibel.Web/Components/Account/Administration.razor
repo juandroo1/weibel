@@ -73,6 +73,7 @@
                         </div>
                         <p class="mt-1 text-sm text-muted">
                             API-Schlüssel: @(row.HasApiKey ? "hinterlegt" : "nicht hinterlegt")
+                            · Zwei-Faktor: <span data-testid="zwei-faktor">@(row.TwoFactor ? "eingeschaltet" : "ausgeschaltet")</span>
                             · Letzte Anmeldung: @(row.LastSignInAt is { } last ? RunListItem.When(last, Clock) : "noch nie")
                         </p>
 
@@ -104,6 +105,10 @@
                                         @(row.IsAdministrator ? "Zum Benutzer machen" : "Zum Administrator machen")
                                     </Button>
                                     <Button OnClick="() => NewPasswordAsync(row)" Disabled="busy">Neues Einmal-Passwort</Button>
+                                    @if (row.TwoFactor)
+                                    {
+                                        <Button OnClick="() => RunAsync(admin => admin.ResetTwoFactorAsync(User, row.Id))" Disabled="busy">Zwei-Faktor zurücksetzen</Button>
+                                    }
                                     <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(row)" Disabled="busy">Löschen</Button>
                                 </div>
                             }

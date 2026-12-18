@@ -1,0 +1,176 @@
+@page "/konto/zwei-faktor"
+@attribute [ExcludeFromInteractiveRouting]
+@using Weibel.Web.Accounts
+@using Weibel.Web.Components.Forms
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+
+@* The two-factor sign-in of the own account (AK-8.1 to AK-8.4). Static with form POSTs: switching changes the
+   security stamp, and the new session cookie goes out with the answer (decision log, task 0.5). *@
+<PageTitle>Zwei-Faktor-Anmeldung – Weibel</PageTitle>
+
+@if (state is not null)
+{
+    <div class="mx-auto max-w-xl">
+        <a href="konto" class="knopf-link -ml-3"><Icon Name="IconName.ArrowLeft" Class="size-4" /> Konto</a>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight">Zwei-Faktor-Anmeldung</h1>
+        <p class="mt-2 text-muted">Mit einer Authenticator-App auf dem Telefon genügt ein gestohlenes Passwort allein nicht mehr. Sie ist freiwillig.</p>
+
+        @if (notice is not null)
+        {
+            <Notice Kind="NoticeKind.Success" Live="true" Class="mt-6" data-testid="zwei-faktor-meldung">@notice</Notice>
+        }
+
+        @if (codes is not null)
+        {
+            <Card Title="Deine Wiederherstellungscodes" TitleId="codes-titel" Class="mt-6" data-testid="wiederherstellungscodes">
+                <p class="mt-2">Bewahre sie sicher auf, zum Beispiel ausgedruckt. Ohne Telefon meldest du dich mit einem davon an; jeder gilt nur einmal. Sie werden nur jetzt angezeigt.</p>
+                <ul class="mt-4 grid grid-cols-2 gap-2 font-mono text-[15px] font-semibold sm:grid-cols-3">
+                    @foreach (var recoveryCode in codes)
+                    {
+                        <li class="rounded-lg border border-line bg-canvas px-3 py-2 text-center select-all">@recoveryCode</li>
+                    }
+                </ul>
+                <a href="konto" class="knopf-haupt mt-5">Fertig</a>
+            </Card>
+        }
+        else if (key is not null)
+        {
+            <Card Title="App einrichten" TitleId="einrichten-titel" Class="mt-6">
+                <ol class="mt-3 list-decimal space-y-2 pl-5">
+                    <li>Öffne deine Authenticator-App, z. B. Microsoft Authenticator oder Google Authenticator.</li>
+                    <li>Scanne den QR-Code oder gib den Schlüssel von Hand ein.</li>
+                    <li>Gib den sechsstelligen Code ein, den die App für Weibel zeigt.</li>
+                </ol>
+                <div class="mt-5 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+                    <img src="@AuthenticatorQr.DataUri(AuthenticatorQr.Uri(email!, key))" alt="QR-Code für die Authenticator-App" width="176" height="176" class="size-44 rounded-lg border border-line" data-testid="qr-code" />
+                    <div>
+                        <p class="text-sm text-muted">Schlüssel</p>
+                        <p class="mt-1 font-mono text-[15px] font-semibold break-all select-all" data-testid="schluessel">@AuthenticatorQr.Readable(key)</p>
+                    </div>
+                </div>
+                <EditForm Model="Confirm" method="post" OnValidSubmit="ConfirmAsync" FormName="bestaetigen" class="mt-6 space-y-5" novalidate>
+                    <DataAnnotationsValidator />
+                    <CodeField Id="bestaetigen-code" Label="Code aus der App" Value="Confirm" Error="@confirmError" />
+                    <Button Variant="ButtonVariant.Primary" Type="submit">Bestätigen und einschalten</Button>
+                </EditForm>
+            </Card>
+        }
+        else if (!state.Enabled)
+        {
+            <Card Class="mt-6">
+                <p><span class="abzeichen border border-line bg-card text-muted" data-testid="zwei-faktor-status">ausgeschaltet</span></p>
+                <p class="mt-3">Du brauchst eine Authenticator-App auf dem Telefon. Nach dem Einschalten fragt Weibel bei jeder Anmeldung nach dem Passwort zusätzlich einen Code aus der App.</p>
+                <form method="post" @formname="einrichten" @onsubmit="StartAsync" class="mt-5">
+                    <AntiforgeryToken />
+                    <Button Variant="ButtonVariant.Primary" Type="submit">Einrichten</Button>
+                </form>
+            </Card>
+        }
+        else
+        {
+            <Card Class="mt-6">
+                <p><span class="abzeichen bg-ok-soft text-ok" data-testid="zwei-faktor-status">eingeschaltet</span></p>
+                <p class="mt-3" data-testid="codes-uebrig">Noch @state.RecoveryCodesLeft von @AccountService.RecoveryCodeCount Wiederherstellungscodes.</p>
+            </Card>
+
+            <Card Title="Neue Wiederherstellungscodes" TitleId="neue-codes-titel" Class="mt-6">
+                <p class="mt-2 text-muted">Die bisherigen gelten danach nicht mehr.</p>
+                <EditForm Model="Renew" method="post" OnValidSubmit="RenewAsync" FormName="neue-codes" class="mt-4 space-y-5" novalidate>
+                    <DataAnnotationsValidator />
+                    <CodeField Id="neue-codes-code" Label="Code aus der App oder Wiederherstellungscode" Value="Renew" Error="@renewError" />
+                    <Button Type="submit">Neue Codes erzeugen</Button>
+                </EditForm>
+            </Card>
+
+            <Card Title="Ausschalten" TitleId="ausschalten-titel" Class="mt-6">
+                <p class="mt-2 text-muted">Danach genügt wieder das Passwort. Die App und die Wiederherstellungscodes gelten nicht mehr.</p>
+                <EditForm Model="Disable" method="post" OnValidSubmit="DisableAsync" FormName="ausschalten" class="mt-4 space-y-5" novalidate>
+                    <DataAnnotationsValidator />
+                    <CodeField Id="ausschalten-code" Label="Code aus der App oder Wiederherstellungscode" Value="Disable" Error="@disableError" />
+                    <Button Variant="ButtonVariant.Danger" Type="submit">Ausschalten</Button>
+                </EditForm>
+            </Card>
+        }
+    </div>
+}
+
+@code {
+    public const string WrongCode = "Der Code stimmt nicht. Prüfe, ob die Uhr des Telefons stimmt, und gib den aktuellen Code ein.";
+
+    private AccountService? accounts;
+    private TwoFactorState? state;
+    private string? email;
+    private string? key;
+    private IReadOnlyList<string>? codes;
+    private string? notice;
+    private string? confirmError;
+    private string? renewError;
+    private string? disableError;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "bestaetigen")]
+    private CodeInput Confirm { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "neue-codes")]
+    private CodeInput Renew { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "ausschalten")]
+    private CodeInput Disable { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Confirm ??= new();
+        Renew ??= new();
+        Disable ??= new();
+        accounts = Services.GetService<AccountService>();
+        if (accounts is null)
+        {
+            Navigation.NavigateTo("");
+            return;
+        }
+
+        email = HttpContext.User.Identity?.Name;
+        state = await accounts.TwoFactorAsync(HttpContext.User);
+
+        // A key that waits for its first code stays visible after a reload.
+        key = await accounts.PendingKeyAsync(HttpContext.User);
+    }
+
+    private async Task StartAsync() => key = await accounts!.StartTwoFactorAsync(HttpContext.User);
+
+    private async Task ConfirmAsync()
+    {
+        codes = await accounts!.ConfirmTwoFactorAsync(HttpContext.User, Confirm.Code);
+        Confirm.Code = string.Empty;
+        if (codes is null)
+        {
+            confirmError = WrongCode;
+            key = await accounts.PendingKeyAsync(HttpContext.User);
+            return;
+        }
+
+        notice = "Die Zwei-Faktor-Anmeldung ist eingeschaltet.";
+        state = await accounts.TwoFactorAsync(HttpContext.User);
+    }
+
+    private async Task RenewAsync()
+    {
+        codes = await accounts!.NewRecoveryCodesAsync(HttpContext.User, Renew.Code);
+        Renew.Code = string.Empty;
+        renewError = codes is null ? WrongCode : null;
+        notice = codes is null ? null : "Neue Wiederherstellungscodes erzeugt; die bisherigen gelten nicht mehr.";
+        state = await accounts.TwoFactorAsync(HttpContext.User);
+    }
+
+    private async Task DisableAsync()
+    {
+        var done = await accounts!.DisableTwoFactorAsync(HttpContext.User, Disable.Code);
+        Disable.Code = string.Empty;
+        disableError = done ? null : WrongCode;
+        notice = done ? "Die Zwei-Faktor-Anmeldung ist ausgeschaltet." : null;
+        state = await accounts.TwoFactorAsync(HttpContext.User);
+    }
+}
